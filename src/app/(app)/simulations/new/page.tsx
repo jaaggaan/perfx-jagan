@@ -2,6 +2,7 @@ import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { startSimulation } from "@/app/actions/simulation";
 import { Button, Card, DemoBanner, Field, PageHeader } from "@/components/ui";
+import { can } from "@/lib/permissions";
 import { DEFAULT_COST_CAP_INR, GOALS, OPTIONS_MAX, OPTIONS_MIN, PRESETS } from "@/lib/config";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -20,6 +21,7 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
     <div className="max-w-3xl space-y-6">
       <PageHeader title="New simulation" subtitle={`Pick ${OPTIONS_MIN} to ${OPTIONS_MAX} options. Mix option sets and single creatives.`} />
       <DemoBanner>The audience is currently 100 fictional test personas, so results are a demo of the flow, not a prediction.</DemoBanner>
+      {!can(ctx, "run_simulations") ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Your role can view simulations but not start them.</p> : null}
       {!ctx.hasConsent ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Give data consent on the Brand page before running simulations.</p> : null}
       <form action={startSimulation} className="space-y-6">
         {hypothesis ? <input type="hidden" name="hypothesis_id" value={hypothesis.id} /> : null}
@@ -112,7 +114,7 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
           </div>
         </Card>
 
-        <Button disabled={!ctx.hasConsent}>Run simulation</Button>
+        <Button disabled={!ctx.hasConsent || !can(ctx, "run_simulations")}>Run simulation</Button>
       </form>
     </div>
   );

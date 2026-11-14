@@ -14,7 +14,7 @@ Next.js 16 (App Router) · Supabase (Postgres, Google + magic-link login, file s
 
 ### 1. Supabase project
 1. Create a project at supabase.com (region: Mumbai `ap-south-1`).
-2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`.
+2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_roles.sql`.
 3. **SQL Editor** → paste and run `supabase/seed_test_personas.sql` (loads the 100 test personas).
 4. **Project settings → API**: copy the Project URL, `anon` key and `service_role` key.
 
@@ -31,7 +31,12 @@ console.anthropic.com → API keys → create one. Add a spend limit there as we
 2. Add environment variables (see `.env.example`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_SITE_URL`.
 3. Deploy.
 
-### 5. Make yourself an admin
+### 5. Background runs (every minute)
+Vercel's free plan only allows daily cron jobs, so Supabase triggers the runner instead (free).
+1. Add a long random `CRON_SECRET` in Vercel env vars and redeploy.
+2. Open `supabase/cron_setup.sql`, replace the URL and secret, run it in the SQL Editor.
+
+### 6. Make yourself an admin
 Sign in once, then in Supabase **SQL Editor**:
 ```sql
 update public.profiles set is_admin = true where email = 'you@example.com';
@@ -48,12 +53,12 @@ npm run dev
 ## How a simulation runs
 - Each option (10–30 per run) is shown to a batch of 10 personas per Claude call (Haiku 5.5).
 - **Quick** = 50 personas × 1 run; **Deep** = 100 personas × 2 runs. Settings live in `src/lib/config.ts`.
-- The run page drives the work in small steps (so it fits Vercel's time limits). **Keep the page open** while it runs.
+- Work runs in small steps (so it fits Vercel's time limits): every minute in the background, and faster while the run page is open.
 - Every run stores its engine, prompt, persona-set and model versions, every LLM call (tokens, ₹ cost) and every persona reaction.
 - A hard ₹ cost cap per run stops it and reports what was collected.
 
 ## Score API (gym-ready interface)
-Create a key in **Settings → Score API keys**, then:
+Create a key in **Settings → Score API keys** (Founder/CMO or Agency strategist). Send 1–30 options per request:
 ```bash
 curl -X POST https://YOUR-APP/api/v1/score \
   -H "Authorization: Bearer pfx_..." -H "Content-Type: application/json" \
@@ -73,11 +78,30 @@ curl https://YOUR-APP/api/v1/score/SIMULATION_ID -H "Authorization: Bearer pfx_.
 | Auto-tagging, copy generation | `src/lib/engine/tagging.ts`, `copy.ts` |
 | Screens | `src/app/(app)/…` |
 
+## Roles
+| Action | Founder/CMO | Perf marketer | Creative lead | Agency strategist |
+|---|---|---|---|---|
+| Team, roles, invites | ✓ | | | |
+| API keys | ✓ | | | ✓ |
+| Consent give / withdraw | ✓ | | | |
+| Delete brand data | ✓ | | | |
+| Brand profile edit | ✓ | ✓ | | ✓ |
+| Past-ad CSV upload | ✓ | ✓ | | ✓ |
+| Upload / tag creatives | ✓ | ✓ | ✓ | ✓ |
+| Run simulations | ✓ | ✓ | | ✓ |
+| Blind pick | ✓ | ✓ | ✓ | ✓ |
+| Approve options | ✓ | ✓ | | ✓ |
+| Studio, hypotheses | ✓ | ✓ | ✓ | ✓ |
+| Deploy / test plans | ✓ | ✓ | | ✓ |
+| Ledger edit | ✓ | ✓ | | ✓ |
+| View everything | ✓ | ✓ | ✓ | ✓ |
+
+Enforced in server actions (`src/lib/permissions.ts`) and in the database (`0002_roles.sql`). PerfX admins can do everything.
+
 ## Known limits in Pre-V0
 - Audience = fictional test personas; results are demos, not predictions.
 - No calibration, so "simulated click rate" is not a CTR forecast; ledger hit/miss is set by hand.
 - Videos are judged from their written description (no frame decoding yet).
 - Meta and Shopify are CSV / manual (API needs Meta App Review, V1).
-- Roles are recorded but not enforced: every workspace member can do everything.
 - No email or WhatsApp notifications.
 - The DPDP consent text is a draft; replace it with lawyer-reviewed text before real pilots.

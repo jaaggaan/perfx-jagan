@@ -57,7 +57,7 @@ export function RunProgress({ simulationId, initial }: { simulationId: string; i
       </div>
       <div className="mt-3 flex justify-between text-xs text-stone-500">
         <span>Cost so far: ₹{p.costInr.toFixed(2)} of ₹{p.costCapInr} cap</span>
-        <span>Keep this page open while it runs.</span>
+        <span>You can close this page; the run continues in the background.</span>
       </div>
       {err ? <p className="mt-3 text-sm text-red-600">{err}</p> : null}
     </div>

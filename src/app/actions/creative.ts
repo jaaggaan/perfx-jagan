@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireBrand } from "@/lib/context";
 import { autoTagCreative } from "@/lib/engine/tagging";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { assertCan } from "@/lib/permissions";
 
 export async function createCreative(input: {
   name: string;
@@ -16,6 +18,7 @@ export async function createCreative(input: {
   language?: string;
 }) {
   const ctx = await requireBrand();
+  assertCan(ctx, "creatives");
   if (input.file_path && !input.file_path.startsWith(ctx.brand.id + "/")) throw new Error("Bad file path");
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -36,8 +39,8 @@ export async function createCreative(input: {
     .single();
   if (error) throw error;
 
-  // Link any past ads with the same ad name
-  await supabase
+  // Link any past ads with the same ad name (system step, allowed for every role)
+  await createAdminClient()
     .from("past_ads")
     .update({ creative_id: data.id })
     .eq("brand_id", ctx.brand.id)
@@ -54,6 +57,7 @@ export async function createCreative(input: {
 
 export async function updateCreative(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "creatives");
   const id = String(formData.get("id"));
   const supabase = await createClient();
   const tagKeys = ["hook", "format", "angle", "offer", "language", "faces", "on_screen_text", "cta"];
@@ -79,6 +83,7 @@ export async function updateCreative(formData: FormData) {
 
 export async function autoTag(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "creatives");
   const id = String(formData.get("id"));
   const supabase = await createClient();
   const { data } = await supabase.from("creatives").select("id").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
@@ -89,6 +94,7 @@ export async function autoTag(formData: FormData) {
 
 export async function deleteCreative(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "creatives");
   const id = String(formData.get("id"));
   const supabase = await createClient();
   const { data } = await supabase.from("creatives").select("file_path").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
@@ -100,6 +106,7 @@ export async function deleteCreative(formData: FormData) {
 
 export async function createOptionSet(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "creatives");
   const supabase = await createClient();
   const name = String(formData.get("name") ?? "").trim() || "Untitled set";
   const creativeIds = formData.getAll("creative_id").map(String);
@@ -137,6 +144,7 @@ export async function createOptionSet(formData: FormData) {
 
 export async function deleteOptionSet(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "creatives");
   const supabase = await createClient();
   await supabase.from("option_sets").delete().eq("id", String(formData.get("id"))).eq("brand_id", ctx.brand.id);
   revalidatePath("/creative");

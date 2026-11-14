@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireBrand } from "@/lib/context";
+import { assertCan } from "@/lib/permissions";
 
 const n = (v: FormDataEntryValue | null) => {
   const s = String(v ?? "").replace(/[₹,%\s]/g, "");
@@ -11,6 +12,7 @@ const n = (v: FormDataEntryValue | null) => {
 
 export async function createTestPlan(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "deploy");
   const supabase = await createClient();
   const simulationId = String(formData.get("simulation_id"));
   const { data: approval } = await supabase
@@ -43,6 +45,7 @@ export async function createTestPlan(formData: FormData) {
 
 export async function setPlanStatus(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "deploy");
   const supabase = await createClient();
   const id = String(formData.get("id"));
   await supabase.from("test_plans").update({ status: String(formData.get("status")) }).eq("id", id).eq("brand_id", ctx.brand.id);
@@ -52,6 +55,7 @@ export async function setPlanStatus(formData: FormData) {
 /** Records live results for one option and writes the actual CTR to its ledger entry (with history). */
 export async function recordResult(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "deploy");
   const supabase = await createClient();
   const planId = String(formData.get("test_plan_id"));
   const optionId = String(formData.get("option_id"));

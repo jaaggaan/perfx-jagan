@@ -7,6 +7,7 @@ import { RunProgress } from "@/components/run-progress";
 import { cancelSimulation, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
 import { Badge, Button, Card, DemoBanner, LinkButton, PageHeader, date, inr, pct } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
+import { can } from "@/lib/permissions";
 
 type Seg = Record<string, { n: number; click_rate: number }>;
 
@@ -52,7 +53,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
               <LinkButton href={`/creative/studio?from=${sim.id}`} variant="secondary">Brief from winner</LinkButton>
               <LinkButton href={`/deploy?sim=${sim.id}`} variant="secondary">Plan micro-test</LinkButton>
             </>
-          ) : isRunning ? (
+          ) : isRunning && can(ctx, "run_simulations") ? (
             <form action={cancelSimulation}><input type="hidden" name="simulation_id" value={sim.id} /><Button variant="danger">Cancel</Button></form>
           ) : null
         }
@@ -167,6 +168,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
           </Card>
 
           <Card title="Approve options to take forward">
+            {can(ctx, "approve") ? (
             <form action={saveApproval} className="space-y-3">
               <input type="hidden" name="simulation_id" value={sim.id} />
               <div className="grid gap-1 text-sm md:grid-cols-2">
@@ -180,6 +182,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
               <input name="note" className="input" placeholder="Note (why these, what to change)" />
               <Button>{latestApproval ? "Save new version" : "Approve"}</Button>
             </form>
+            ) : <p className="text-sm text-stone-500">Your role can view approvals but not change them.</p>}
             {approvals?.length ? (
               <div className="mt-4">
                 <div className="label">Approval history (every change is kept)</div>

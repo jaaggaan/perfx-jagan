@@ -5,6 +5,7 @@ import { cancelInvite, inviteMember, removeMember, updateMemberRole } from "@/ap
 import { createApiKey, revokeApiKey } from "@/app/actions/misc";
 import { Badge, Button, Card, Field, PageHeader, Stat, date, inr } from "@/components/ui";
 import { ROLES } from "@/lib/config";
+import { can } from "@/lib/permissions";
 
 export default async function SettingsPage() {
   const ctx = await getContext();
@@ -20,6 +21,8 @@ export default async function SettingsPage() {
     brandIds.length ? supabase.from("brand_consents").select("*, brands(name)").in("brand_id", brandIds).order("accepted_at", { ascending: false }) : Promise.resolve({ data: [] }),
   ]);
   const newKey = (await cookies()).get("perfx_new_key")?.value;
+  const canTeam = can(ctx, "manage_team");
+  const canKeys = can(ctx, "api_keys");
   const monthStart = new Date();
   monthStart.setDate(1);
   const monthSims = (sims ?? []).filter((s) => new Date(s.created_at) >= monthStart);
@@ -38,13 +41,15 @@ export default async function SettingsPage() {
                 <tr key={m.user_id}>
                   <td>{p?.full_name ?? p?.email ?? m.user_id}{m.user_id === ctx.userId ? " (you)" : ""}<div className="text-xs text-stone-400">{p?.email}</div></td>
                   <td>
+                    {!canTeam ? ROLES[m.role as keyof typeof ROLES] : (
                     <form action={updateMemberRole} className="flex gap-2">
                       <input type="hidden" name="user_id" value={m.user_id} />
                       <select name="role" defaultValue={m.role} className="input w-56">{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                       <Button variant="secondary">Save</Button>
                     </form>
+                    )}
                   </td>
-                  <td>{m.user_id !== ctx.userId ? <form action={removeMember}><input type="hidden" name="user_id" value={m.user_id} /><Button variant="ghost">Remove</Button></form> : null}</td>
+                  <td>{canTeam && m.user_id !== ctx.userId ? <form action={removeMember}><input type="hidden" name="user_id" value={m.user_id} /><Button variant="ghost">Remove</Button></form> : null}</td>
                 </tr>
               );
             })}
@@ -52,17 +57,18 @@ export default async function SettingsPage() {
               <tr key={i.id}>
                 <td>{i.email} <Badge tone="amber">invited</Badge></td>
                 <td>{ROLES[i.role as keyof typeof ROLES]}</td>
-                <td><form action={cancelInvite}><input type="hidden" name="id" value={i.id} /><Button variant="ghost">Cancel</Button></form></td>
+                <td>{canTeam ? <form action={cancelInvite}><input type="hidden" name="id" value={i.id} /><Button variant="ghost">Cancel</Button></form> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {canTeam ? (
         <form action={inviteMember} className="mt-4 flex items-end gap-2">
           <Field label="Invite by email"><input name="email" type="email" required className="input w-72" /></Field>
           <Field label="Role"><select name="role" className="input">{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <Button>Invite</Button>
         </form>
-        <p className="mt-2 text-xs text-stone-500">Everyone in the workspace can do everything in Pre-V0; roles are recorded for later permissions.</p>
+        ) : <p className="mt-3 text-xs text-stone-500">Only the Founder / CMO can invite people or change roles.</p>}
       </Card>
 
       <Card title="Usage">
@@ -85,6 +91,7 @@ export default async function SettingsPage() {
         </table>
       </Card>
 
+      {canKeys ? (
       <Card title="Score API keys">
         <p className="mb-3 text-sm text-stone-600">
           Lets an outside tool or a future agent submit ads for scoring: <code className="rounded bg-stone-100 px-1">POST /api/v1/score</code>, then poll <code className="rounded bg-stone-100 px-1">GET /api/v1/score/&#123;id&#125;</code> with <code className="rounded bg-stone-100 px-1">Authorization: Bearer pfx_…</code>.
@@ -106,6 +113,7 @@ export default async function SettingsPage() {
           </tbody>
         </table>
       </Card>
+      ) : null}
     </div>
   );
 }

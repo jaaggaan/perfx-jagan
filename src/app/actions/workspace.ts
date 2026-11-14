@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BRAND_COOKIE, WS_COOKIE, getContext } from "@/lib/context";
 import { ROLES, type RoleKey } from "@/lib/config";
+import { assertCan } from "@/lib/permissions";
 
 const cookieOpts = { path: "/", httpOnly: true, sameSite: "lax" as const, maxAge: 60 * 60 * 24 * 365 };
 
@@ -35,6 +36,7 @@ export async function switchBrand(formData: FormData) {
 export async function inviteMember(formData: FormData) {
   const ctx = await getContext();
   if (!ctx.workspace) throw new Error("No workspace");
+  assertCan(ctx, "manage_team");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const role = String(formData.get("role") ?? "performance_marketer") as RoleKey;
   if (!email.includes("@")) throw new Error("Enter a valid email");
@@ -60,6 +62,7 @@ export async function inviteMember(formData: FormData) {
 export async function updateMemberRole(formData: FormData) {
   const ctx = await getContext();
   if (!ctx.workspace) return;
+  assertCan(ctx, "manage_team");
   const userId = String(formData.get("user_id"));
   const role = String(formData.get("role")) as RoleKey;
   if (!(role in ROLES)) throw new Error("Invalid role");
@@ -71,6 +74,7 @@ export async function updateMemberRole(formData: FormData) {
 export async function removeMember(formData: FormData) {
   const ctx = await getContext();
   if (!ctx.workspace) return;
+  assertCan(ctx, "manage_team");
   const userId = String(formData.get("user_id"));
   if (userId === ctx.userId) throw new Error("You can't remove yourself");
   const supabase = await createClient();
@@ -79,6 +83,7 @@ export async function removeMember(formData: FormData) {
 }
 
 export async function cancelInvite(formData: FormData) {
+  assertCan(await getContext(), "manage_team");
   const supabase = await createClient();
   await supabase.from("workspace_invites").delete().eq("id", String(formData.get("id")));
   revalidatePath("/settings");

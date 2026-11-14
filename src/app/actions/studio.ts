@@ -5,11 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { requireBrand } from "@/lib/context";
 import { generateCopy } from "@/lib/engine/copy";
 import { VERSIONS } from "@/lib/config";
+import { assertCan } from "@/lib/permissions";
 
 const s = (v: FormDataEntryValue | null) => String(v ?? "").trim() || null;
 
 export async function createBrief(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "studio");
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("briefs")
@@ -33,6 +35,7 @@ export async function createBrief(formData: FormData) {
 
 export async function generateForBrief(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "studio");
   const supabase = await createClient();
   const id = String(formData.get("brief_id"));
   const { data: brief } = await supabase.from("briefs").select("*").eq("id", id).eq("brand_id", ctx.brand.id).single();
@@ -74,6 +77,7 @@ export async function generateForBrief(formData: FormData) {
 }
 
 export async function toggleKeep(formData: FormData) {
+  assertCan(await requireBrand(), "studio");
   const supabase = await createClient();
   const id = String(formData.get("id"));
   const kept = formData.get("kept") === "true";
@@ -83,6 +87,7 @@ export async function toggleKeep(formData: FormData) {
 
 export async function requestProduction(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "studio");
   const supabase = await createClient();
   const briefId = String(formData.get("brief_id"));
   await supabase.from("production_requests").insert({
@@ -97,6 +102,7 @@ export async function requestProduction(formData: FormData) {
 
 export async function setRequestStatus(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "studio");
   const supabase = await createClient();
   const id = String(formData.get("id"));
   const status = String(formData.get("status"));

@@ -3,6 +3,7 @@ import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { updateLedgerEntry } from "@/app/actions/misc";
 import { Badge, Card, EmptyState, PageHeader, Stat, date, pct } from "@/components/ui";
+import { can } from "@/lib/permissions";
 
 export default async function LedgerPage() {
   const ctx = await requireBrand();
@@ -47,6 +48,7 @@ export default async function LedgerPage() {
                   <td>{pct(e.predicted)} <span className="text-xs text-stone-400">({pct(e.band_low, 0)}–{pct(e.band_high, 0)})</span></td>
                   <td colSpan={4}>
                     <form action={updateLedgerEntry} className="flex items-center gap-2">
+                      <fieldset disabled={!can(ctx, "ledger_edit")} className="contents">
                       <input type="hidden" name="id" value={e.id} />
                       <input name="actual_ctr" defaultValue={e.actual_ctr ?? ""} placeholder="CTR %" className="input w-20" />
                       <select name="status" defaultValue={e.status} className="input w-36">
@@ -63,7 +65,8 @@ export default async function LedgerPage() {
                         <option value="external">external</option>
                       </select>
                       <span className="w-10 text-xs text-stone-500">{(e.ledger_history as unknown as { count: number }[])[0]?.count ?? 0}</span>
-                      <button className="text-xs text-indigo-700">Save</button>
+                      {can(ctx, "ledger_edit") ? <button className="text-xs text-indigo-700">Save</button> : null}
+                      </fieldset>
                     </form>
                   </td>
                 </tr>

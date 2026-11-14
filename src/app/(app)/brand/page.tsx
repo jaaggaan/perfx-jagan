@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { saveBrand, importPastAds, withdrawConsent, deletePastAds, rematchPastAds } from "@/app/actions/brand";
 import { Badge, Button, Card, Field, PageHeader, Stat, date, inr } from "@/components/ui";
 import { CONSENT_TEXT } from "@/lib/config";
+import { can } from "@/lib/permissions";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -14,6 +15,10 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   const isNew = sp.new === "1" || !ctx.brand;
   const b = isNew ? null : ctx.brand;
   const supabase = await createClient();
+  const canEdit = can(ctx, "edit_brand");
+  const canConsent = can(ctx, "consent");
+  const canUpload = can(ctx, "upload_past_ads");
+  const canDelete = can(ctx, "delete_data");
 
   let ads: { ad_name: string; spend_inr: number | null; ctr: number | null; roas: number | null; creative_id: string | null; start_date: string | null }[] = [];
   let imports: { id: string; file_name: string | null; row_count: number; matched_count: number; created_at: string }[] = [];
@@ -44,7 +49,9 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
       {sp.imported ? <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Imported {sp.imported} ads.</p> : null}
 
       <Card title="Brand profile">
+        {!canEdit ? <p className="mb-3 text-sm text-stone-500">View only: your role cannot edit the brand profile.</p> : null}
         <form action={saveBrand} className="grid grid-cols-2 gap-4">
+          <fieldset disabled={!canEdit} className="contents">
           {b ? <input type="hidden" name="id" value={b.id} /> : null}
           <Field label="Brand name *"><input name="name" required defaultValue={b?.name ?? ""} className="input" /></Field>
           <Field label="Website"><input name="website" defaultValue={b?.website ?? ""} className="input" placeholder="https://" /></Field>
@@ -93,13 +100,16 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
             <p className="text-stone-600">{CONSENT_TEXT}</p>
             {ctx.hasConsent && b ? (
               <p className="mt-2"><Badge tone="green">Consent given</Badge></p>
-            ) : (
+            ) : canConsent ? (
               <label className="mt-3 flex items-center gap-2">
                 <input type="checkbox" name="consent" /> We agree to the above on behalf of the brand
               </label>
+            ) : (
+              <p className="mt-2 text-xs text-amber-700">Consent must be given by the workspace Founder / CMO.</p>
             )}
           </div>
-          <div className="col-span-2"><Button>{isNew ? "Create brand" : "Save"}</Button></div>
+          {canEdit ? <div className="col-span-2"><Button>{isNew ? "Create brand" : "Save"}</Button></div> : null}
+          </fieldset>
         </form>
       </Card>
 
@@ -108,6 +118,8 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
           <Card title="Past ads (CSV from Meta Ads Manager)">
             {!ctx.hasConsent ? (
               <p className="text-sm text-stone-500">Give data consent above before uploading past ads.</p>
+            ) : !canUpload ? (
+              <p className="text-sm text-stone-500">Your role can view but not upload past-ad data.</p>
             ) : (
               <form action={importPastAds} className="flex flex-wrap items-end gap-3">
                 <Field label="CSV export"><input type="file" name="file" accept=".csv" required className="text-sm" /></Field>
@@ -137,7 +149,7 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
             ) : null}
           </Card>
 
-          <Card title="Data health" actions={ads.length ? <form action={rematchPastAds}><Button variant="secondary">Re-match creatives</Button></form> : null}>
+          <Card title="Data health" actions={ads.length && canUpload ? <form action={rematchPastAds}><Button variant="secondary">Re-match creatives</Button></form> : null}>
             <div className="grid grid-cols-4 gap-3">
               <Stat label="Past ads" value={ads.length} />
               <Stat label="With results" value={withResults.length} />
@@ -148,12 +160,14 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
             <p className="mt-2 text-xs text-stone-400">Thresholds (10 / 30 ads with results) are Pre-V0 placeholders; set the real rule in V0.</p>
           </Card>
 
+          {canConsent || canDelete ? (
           <Card title="Data rights">
             <div className="flex gap-3">
-              {ctx.hasConsent ? <form action={withdrawConsent}><Button variant="danger">Withdraw consent</Button></form> : null}
-              {ads.length ? <form action={deletePastAds}><Button variant="danger">Delete all past-ad data</Button></form> : null}
+              {ctx.hasConsent && canConsent ? <form action={withdrawConsent}><Button variant="danger">Withdraw consent</Button></form> : null}
+              {ads.length && canDelete ? <form action={deletePastAds}><Button variant="danger">Delete all past-ad data</Button></form> : null}
             </div>
           </Card>
+          ) : null}
         </>
       ) : null}
     </div>

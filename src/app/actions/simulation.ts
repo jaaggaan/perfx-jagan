@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireBrand } from "@/lib/context";
 import { createSimulation, type NewOption } from "@/lib/engine/run";
+import { assertCan } from "@/lib/permissions";
 import { DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type GoalKey, type PresetKey } from "@/lib/config";
 
 export async function startSimulation(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "run_simulations");
   if (!ctx.hasConsent) throw new Error("Give data consent on the Brand page before running simulations.");
   const supabase = await createClient();
 
@@ -89,28 +91,29 @@ export async function startSimulation(formData: FormData) {
 
 export async function setBlindPick(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "blind_pick");
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
   const optionId = String(formData.get("option_id") ?? "");
-  await supabase
-    .from("simulations")
-    .update({ blind_pick_option_id: optionId || null, blind_pick_by: ctx.userId, blind_pick_at: new Date().toISOString() })
-    .eq("id", simId)
-    .eq("brand_id", ctx.brand.id);
+  const { error } = await supabase.rpc("set_blind_pick", { sim: simId, option: optionId || null });
+  if (error) throw error;
   revalidatePath(`/simulations/${simId}`);
 }
 
 export async function skipBlindPick(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "blind_pick");
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
-  await supabase.from("simulations").update({ blind_pick_by: ctx.userId, blind_pick_at: new Date().toISOString() }).eq("id", simId).eq("brand_id", ctx.brand.id);
+  const { error } = await supabase.rpc("set_blind_pick", { sim: simId, option: null });
+  if (error) throw error;
   revalidatePath(`/simulations/${simId}`);
 }
 
 /** Saves an approval as a new version (full history) and syncs the ledger. */
 export async function saveApproval(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "approve");
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
   const optionIds = formData.getAll("option_id").map(String);
@@ -161,6 +164,7 @@ export async function saveApproval(formData: FormData) {
 
 export async function cancelSimulation(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "run_simulations");
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
   await supabase.from("simulations").update({ status: "cancelled" }).eq("id", simId).eq("brand_id", ctx.brand.id).eq("status", "running");

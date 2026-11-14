@@ -4,10 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { requireBrand, getContext } from "@/lib/context";
 import { newApiKey } from "@/lib/apikeys";
 import { cookies } from "next/headers";
+import { assertCan } from "@/lib/permissions";
 
 /** Ledger edits are allowed, and every change is kept in ledger_history. */
 export async function updateLedgerEntry(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "ledger_edit");
   const supabase = await createClient();
   const id = String(formData.get("id"));
   const { data: before } = await supabase.from("ledger_entries").select("*").eq("id", id).eq("brand_id", ctx.brand.id).single();
@@ -31,6 +33,7 @@ export async function updateLedgerEntry(formData: FormData) {
 
 export async function addHypothesis(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "studio");
   const supabase = await createClient();
   const text = String(formData.get("text") ?? "").trim();
   if (!text) return;
@@ -46,6 +49,7 @@ export async function addHypothesis(formData: FormData) {
 
 export async function setHypothesisStatus(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "studio");
   const supabase = await createClient();
   await supabase.from("hypotheses").update({ status: String(formData.get("status")) }).eq("id", String(formData.get("id"))).eq("brand_id", ctx.brand.id);
   revalidatePath("/discovery");
@@ -54,6 +58,7 @@ export async function setHypothesisStatus(formData: FormData) {
 export async function createApiKey(formData: FormData) {
   const ctx = await getContext();
   if (!ctx.workspace) return;
+  assertCan(ctx, "api_keys");
   const supabase = await createClient();
   const { key, hash, prefix } = newApiKey();
   await supabase.from("score_api_keys").insert({
@@ -69,6 +74,7 @@ export async function createApiKey(formData: FormData) {
 }
 
 export async function revokeApiKey(formData: FormData) {
+  assertCan(await getContext(), "api_keys");
   const supabase = await createClient();
   await supabase.from("score_api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", String(formData.get("id")));
   revalidatePath("/settings");

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { workspaceFromRequest } from "@/lib/apikeys";
 import { createSimulation } from "@/lib/engine/run";
-import { DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN } from "@/lib/config";
+import { DEFAULT_COST_CAP_INR, OPTIONS_MAX } from "@/lib/config";
 
 /**
  * Score interface (gym-ready): an external caller or a future PerfX agent submits ad options
@@ -30,7 +30,7 @@ const Body = z.object({
         tags: z.record(z.string(), z.unknown()).optional(),
       }),
     )
-    .min(OPTIONS_MIN)
+    .min(1) // the API takes 1–30 (agents may score a single ad); the app keeps 10–30
     .max(OPTIONS_MAX),
 });
 

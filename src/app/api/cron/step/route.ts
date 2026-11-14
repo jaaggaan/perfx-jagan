@@ -1,0 +1,37 @@
+import { NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { stepSimulation } from "@/lib/engine/run";
+
+export const maxDuration = 60;
+const BUDGET_MS = 45_000; // stop starting new steps after this, so the function ends in time
+
+function authorised(req: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const got = Buffer.from(req.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+/**
+ * Background runner: called every minute by Supabase pg_cron (see supabase/cron_setup.sql).
+ * Advances every running simulation, so runs continue with no page open.
+ * Safe alongside an open run page: jobs are claimed with row locks, never run twice.
+ */
+export async function POST(req: Request) {
+  if (!authorised(req)) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
+  const started = Date.now();
+  const db = createAdminClient();
+  let steps = 0;
+
+  while (Date.now() - started < BUDGET_MS) {
+    const { data: running } = await db.from("simulations").select("id").eq("status", "running").order("created_at").limit(10);
+    if (!running?.length) break;
+    await Promise.all(running.map((s) => stepSimulation(s.id).catch(() => null)));
+    steps += running.length;
+  }
+  return NextResponse.json({ ok: true, steps, ms: Date.now() - started });
+}
+
+export const GET = POST;

@@ -5,6 +5,7 @@ import { signedUrls } from "@/lib/thumbs";
 import { Thumb } from "@/components/thumb";
 import { recordResult, setPlanStatus } from "@/app/actions/deploy";
 import { Badge, Button, Card, PageHeader, inr, pct } from "@/components/ui";
+import { can } from "@/lib/permissions";
 
 export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,6 +19,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
     supabase.from("test_results").select("*").eq("test_plan_id", id).order("recorded_at", { ascending: false }),
     supabase.from("sim_results").select("option_id, rank, click_rate, click_low, click_high").in("option_id", plan.option_ids),
   ]);
+  const canDeploy = can(ctx, "deploy");
   const urls = await signedUrls((options ?? []).map((o) => (o.creatives as unknown as { file_path: string | null } | null)?.file_path));
 
   return (
@@ -26,7 +28,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         title={plan.name}
         subtitle={`${plan.option_ids.length} ads · ${inr(plan.budget_per_ad_inr)} per ad · ${plan.days} days${plan.cities ? ` · ${plan.cities}` : ""}`}
         actions={
-          <form action={setPlanStatus} className="flex items-center gap-2">
+          !canDeploy ? <Badge>{plan.status}</Badge> : <form action={setPlanStatus} className="flex items-center gap-2">
             <input type="hidden" name="id" value={plan.id} />
             <Badge tone={plan.status === "done" ? "green" : plan.status === "live" ? "indigo" : "gray"}>{plan.status}</Badge>
             <select name="status" defaultValue={plan.status} className="rounded border border-stone-300 px-2 py-1 text-sm">
@@ -54,7 +56,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
                     {sr ? <Badge>sim #{sr.rank} · click {pct(sr.click_rate)}</Badge> : null}
                     {latest ? <Badge tone="green">actual CTR {latest.ctr !== null ? `${Number(latest.ctr).toFixed(2)}%` : "–"} · spend {inr(latest.spend_inr)}</Badge> : null}
                   </div>
-                  <form action={recordResult} className="mt-2 grid grid-cols-6 gap-2">
+                  {canDeploy ? <form action={recordResult} className="mt-2 grid grid-cols-6 gap-2">
                     <input type="hidden" name="test_plan_id" value={plan.id} />
                     <input type="hidden" name="option_id" value={o.id} />
                     <input name="spend_inr" placeholder="Spend ₹" className="input" />
@@ -63,7 +65,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
                     <input name="cpa_inr" placeholder="CPA ₹" className="input" />
                     <input name="roas" placeholder="ROAS" className="input" />
                     <Button variant="secondary">Save</Button>
-                  </form>
+                  </form> : null}
                 </div>
               </div>
             );

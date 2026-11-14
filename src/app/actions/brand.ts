@@ -6,6 +6,7 @@ import Papa from "papaparse";
 import { createClient } from "@/lib/supabase/server";
 import { BRAND_COOKIE, getContext, requireBrand } from "@/lib/context";
 import { CONSENT_TEXT, CONSENT_VERSION } from "@/lib/config";
+import { assertCan } from "@/lib/permissions";
 
 const num = (v: FormDataEntryValue | null) => {
   const s = String(v ?? "").replace(/[₹,%\s]/g, "");
@@ -20,6 +21,7 @@ const list = (v: FormDataEntryValue | null) =>
 export async function saveBrand(formData: FormData) {
   const ctx = await getContext();
   if (!ctx.workspace) redirect("/welcome");
+  assertCan(ctx, "edit_brand");
   const supabase = await createClient();
 
   const products = String(formData.get("products") ?? "")
@@ -64,7 +66,7 @@ export async function saveBrand(formData: FormData) {
     (await cookies()).set(BRAND_COOKIE, brandId, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
   }
 
-  if (formData.get("consent") === "on") {
+  if (formData.get("consent") === "on" && (ctx.isAdmin || ctx.workspace.role === "founder_cmo")) {
     const { data: existing } = await supabase.from("brand_consents").select("id").eq("brand_id", brandId).is("withdrawn_at", null).limit(1);
     if (!existing?.length)
       await supabase.from("brand_consents").insert({ brand_id: brandId, consent_version: CONSENT_VERSION, consent_text: CONSENT_TEXT, accepted_by: ctx.userId });
@@ -75,6 +77,7 @@ export async function saveBrand(formData: FormData) {
 
 export async function withdrawConsent() {
   const ctx = await requireBrand();
+  assertCan(ctx, "consent");
   const supabase = await createClient();
   await supabase
     .from("brand_consents")
@@ -87,6 +90,7 @@ export async function withdrawConsent() {
 /** Deletes all uploaded past-ad data for the brand (DPDP deletion on request). */
 export async function deletePastAds() {
   const ctx = await requireBrand();
+  assertCan(ctx, "delete_data");
   const supabase = await createClient();
   await supabase.from("past_ad_imports").delete().eq("brand_id", ctx.brand.id);
   await supabase.from("past_ads").delete().eq("brand_id", ctx.brand.id);
@@ -137,6 +141,7 @@ const toDate = (v: unknown) => {
 
 export async function importPastAds(formData: FormData) {
   const ctx = await requireBrand();
+  assertCan(ctx, "upload_past_ads");
   if (!ctx.hasConsent) throw new Error("Brand consent is required before uploading data");
   const file = formData.get("file") as File | null;
   if (!file || file.size === 0) throw new Error("Choose a CSV file");
@@ -209,6 +214,7 @@ export async function importPastAds(formData: FormData) {
 /** Re-runs the ad-name match after new creatives are uploaded. */
 export async function rematchPastAds() {
   const ctx = await requireBrand();
+  assertCan(ctx, "upload_past_ads");
   const supabase = await createClient();
   const [{ data: creatives }, { data: ads }] = await Promise.all([
     supabase.from("creatives").select("id, name").eq("brand_id", ctx.brand.id),

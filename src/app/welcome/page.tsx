@@ -19,8 +19,8 @@ export default async function WelcomePage() {
           <input name="name" required placeholder="e.g. Acme Foods" className="input" />
         </label>
         <label className="block">
-          <span className="label">Your role</span>
-          <select name="role" className="input" defaultValue="performance_marketer">
+          <span className="label">Your role (pick Founder / CMO to manage the team, consent and API keys)</span>
+          <select name="role" className="input" defaultValue="founder_cmo">
             {Object.entries(ROLES).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}

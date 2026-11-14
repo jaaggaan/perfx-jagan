@@ -3,6 +3,7 @@ import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { createTestPlan } from "@/app/actions/deploy";
 import { Badge, Button, Card, EmptyState, Field, PageHeader, date, inr } from "@/components/ui";
+import { can } from "@/lib/permissions";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -24,7 +25,9 @@ export default async function DeployPage({ searchParams }: { searchParams: SP })
       </p>
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card title="New test plan">
-          {withApproval.length ? (
+          {!can(ctx, "deploy") ? (
+            <p className="text-sm text-stone-500">Your role can view test plans but not create them.</p>
+          ) : withApproval.length ? (
             <form action={createTestPlan} className="space-y-3">
               <Field label="From simulation (approved options)">
                 <select name="simulation_id" className="input" defaultValue={sp.sim}>

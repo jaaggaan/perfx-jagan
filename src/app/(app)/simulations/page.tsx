@@ -3,6 +3,7 @@ import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, EmptyState, LinkButton, PageHeader, date, inr } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
+import { can } from "@/lib/permissions";
 
 const STATUS_TONE: Record<string, "gray" | "green" | "amber" | "red" | "indigo"> = {
   running: "indigo",
@@ -25,7 +26,7 @@ export default async function SimulationsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Simulations" subtitle="Test 10 to 30 ad options on the audience before spending." actions={<LinkButton href="/simulations/new">New simulation</LinkButton>} />
+      <PageHeader title="Simulations" subtitle="Test 10 to 30 ad options on the audience before spending." actions={can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">New simulation</LinkButton> : null} />
       {sims?.length ? (
         <div className="rounded-lg border border-stone-200 bg-white">
           <table className="table">
