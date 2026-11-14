@@ -1,0 +1,75 @@
+import { notFound } from "next/navigation";
+import { requireBrand } from "@/lib/context";
+import { createClient } from "@/lib/supabase/server";
+import { signedUrls } from "@/lib/thumbs";
+import { Thumb } from "@/components/thumb";
+import { recordResult, setPlanStatus } from "@/app/actions/deploy";
+import { Badge, Button, Card, PageHeader, inr, pct } from "@/components/ui";
+
+export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const ctx = await requireBrand();
+  const supabase = await createClient();
+  const { data: plan } = await supabase.from("test_plans").select("*").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!plan) notFound();
+
+  const [{ data: options }, { data: results }, { data: simResults }] = await Promise.all([
+    supabase.from("simulation_options").select("id, label, creatives(file_path, kind, name)").in("id", plan.option_ids),
+    supabase.from("test_results").select("*").eq("test_plan_id", id).order("recorded_at", { ascending: false }),
+    supabase.from("sim_results").select("option_id, rank, click_rate, click_low, click_high").in("option_id", plan.option_ids),
+  ]);
+  const urls = await signedUrls((options ?? []).map((o) => (o.creatives as unknown as { file_path: string | null } | null)?.file_path));
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={plan.name}
+        subtitle={`${plan.option_ids.length} ads · ${inr(plan.budget_per_ad_inr)} per ad · ${plan.days} days${plan.cities ? ` · ${plan.cities}` : ""}`}
+        actions={
+          <form action={setPlanStatus} className="flex items-center gap-2">
+            <input type="hidden" name="id" value={plan.id} />
+            <Badge tone={plan.status === "done" ? "green" : plan.status === "live" ? "indigo" : "gray"}>{plan.status}</Badge>
+            <select name="status" defaultValue={plan.status} className="rounded border border-stone-300 px-2 py-1 text-sm">
+              <option value="planned">planned</option>
+              <option value="live">live</option>
+              <option value="done">done</option>
+            </select>
+            <Button variant="secondary">Update</Button>
+          </form>
+        }
+      />
+      <Card title="Results by ad">
+        <p className="mb-3 text-xs text-stone-500">Enter numbers from Ads Manager. CTR is worked out from clicks ÷ impressions and written to the ledger.</p>
+        <div className="space-y-4">
+          {(options ?? []).map((o) => {
+            const c = o.creatives as unknown as { file_path: string | null; kind: string; name: string } | null;
+            const sr = simResults?.find((r) => r.option_id === o.id);
+            const latest = results?.find((r) => r.option_id === o.id);
+            return (
+              <div key={o.id} className="grid grid-cols-[48px_1fr] gap-3 border-b border-stone-100 pb-4">
+                <Thumb url={c?.file_path ? urls.get(c.file_path) : undefined} kind={c?.kind ?? "image"} name={o.label} size="sm" />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-medium">{o.label}</span>
+                    {sr ? <Badge>sim #{sr.rank} · click {pct(sr.click_rate)}</Badge> : null}
+                    {latest ? <Badge tone="green">actual CTR {latest.ctr !== null ? `${Number(latest.ctr).toFixed(2)}%` : "–"} · spend {inr(latest.spend_inr)}</Badge> : null}
+                  </div>
+                  <form action={recordResult} className="mt-2 grid grid-cols-6 gap-2">
+                    <input type="hidden" name="test_plan_id" value={plan.id} />
+                    <input type="hidden" name="option_id" value={o.id} />
+                    <input name="spend_inr" placeholder="Spend ₹" className="input" />
+                    <input name="impressions" placeholder="Impressions" className="input" />
+                    <input name="clicks" placeholder="Link clicks" className="input" />
+                    <input name="cpa_inr" placeholder="CPA ₹" className="input" />
+                    <input name="roas" placeholder="ROAS" className="input" />
+                    <Button variant="secondary">Save</Button>
+                  </form>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </div>
+  );
+}

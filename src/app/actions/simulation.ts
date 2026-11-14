@@ -1,0 +1,168 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { requireBrand } from "@/lib/context";
+import { createSimulation, type NewOption } from "@/lib/engine/run";
+import { DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type GoalKey, type PresetKey } from "@/lib/config";
+
+export async function startSimulation(formData: FormData) {
+  const ctx = await requireBrand();
+  if (!ctx.hasConsent) throw new Error("Give data consent on the Brand page before running simulations.");
+  const supabase = await createClient();
+
+  const goal = String(formData.get("goal") ?? "pick_winner") as GoalKey;
+  if (goal === "backtest") throw new Error("Back-tests run from the Admin area.");
+  const preset = String(formData.get("preset") ?? "quick") as PresetKey;
+  if (!(preset in PRESETS)) throw new Error("Invalid preset");
+
+  const setIds = formData.getAll("set_id").map(String);
+  const creativeIds = formData.getAll("creative_id").map(String);
+
+  const options: NewOption[] = [];
+  if (setIds.length) {
+    const { data: items } = await supabase
+      .from("option_set_items")
+      .select("label, headline, primary_text, offer, language, creative_id, option_sets!inner(brand_id), creatives(kind, description, tags)")
+      .in("option_set_id", setIds)
+      .eq("option_sets.brand_id", ctx.brand.id);
+    for (const i of items ?? []) {
+      const c = i.creatives as unknown as { kind: string; description: string | null; tags: Record<string, unknown> } | null;
+      options.push({
+        label: i.label ?? "Option",
+        creative_id: i.creative_id,
+        description: c?.description ?? null,
+        headline: i.headline,
+        primary_text: i.primary_text,
+        offer: i.offer,
+        language: i.language,
+        format: c?.kind ?? null,
+        tags: c?.tags ?? {},
+      });
+    }
+  }
+  if (creativeIds.length) {
+    const { data: creatives } = await supabase.from("creatives").select("*").in("id", creativeIds).eq("brand_id", ctx.brand.id);
+    for (const c of creatives ?? []) {
+      options.push({
+        label: c.name,
+        creative_id: c.id,
+        description: c.description,
+        headline: c.headline,
+        primary_text: c.primary_text,
+        offer: c.offer,
+        language: c.language,
+        format: c.kind,
+        tags: c.tags ?? {},
+      });
+    }
+  }
+  if (options.length < OPTIONS_MIN || options.length > OPTIONS_MAX)
+    throw new Error(`A simulation compares ${OPTIONS_MIN} to ${OPTIONS_MAX} options; you picked ${options.length}.`);
+  const missing = options.filter((o) => !o.description && !Object.keys(o.tags ?? {}).length);
+  if (missing.length)
+    throw new Error(`These options have no description or tags, so the audience can't "see" them: ${missing.map((m) => m.label).join(", ")}. Add a description or run auto-tag.`);
+
+  const capRaw = Number(formData.get("cost_cap_inr"));
+  const simId = await createSimulation({
+    brandId: ctx.brand.id,
+    name: String(formData.get("name") ?? "").trim() || `Simulation ${new Date().toLocaleDateString("en-IN")}`,
+    goal,
+    preset,
+    costCapInr: capRaw > 0 ? capRaw : DEFAULT_COST_CAP_INR,
+    createdBy: ctx.userId,
+    context: {
+      placement: String(formData.get("placement") ?? "") || undefined,
+      season: String(formData.get("season") ?? "") || undefined,
+      competitors: String(formData.get("competitors") ?? "") || undefined,
+      brand_familiarity: String(formData.get("brand_familiarity") ?? "") || undefined,
+    },
+    options,
+  });
+
+  const hypothesisId = String(formData.get("hypothesis_id") ?? "");
+  if (hypothesisId) await supabase.from("hypotheses").update({ status: "simulated" }).eq("id", hypothesisId).eq("brand_id", ctx.brand.id);
+  if (creativeIds.length) await supabase.from("creatives").update({ status: "simulated" }).in("id", creativeIds).eq("status", "draft");
+
+  redirect(`/simulations/${simId}`);
+}
+
+export async function setBlindPick(formData: FormData) {
+  const ctx = await requireBrand();
+  const supabase = await createClient();
+  const simId = String(formData.get("simulation_id"));
+  const optionId = String(formData.get("option_id") ?? "");
+  await supabase
+    .from("simulations")
+    .update({ blind_pick_option_id: optionId || null, blind_pick_by: ctx.userId, blind_pick_at: new Date().toISOString() })
+    .eq("id", simId)
+    .eq("brand_id", ctx.brand.id);
+  revalidatePath(`/simulations/${simId}`);
+}
+
+export async function skipBlindPick(formData: FormData) {
+  const ctx = await requireBrand();
+  const supabase = await createClient();
+  const simId = String(formData.get("simulation_id"));
+  await supabase.from("simulations").update({ blind_pick_by: ctx.userId, blind_pick_at: new Date().toISOString() }).eq("id", simId).eq("brand_id", ctx.brand.id);
+  revalidatePath(`/simulations/${simId}`);
+}
+
+/** Saves an approval as a new version (full history) and syncs the ledger. */
+export async function saveApproval(formData: FormData) {
+  const ctx = await requireBrand();
+  const supabase = await createClient();
+  const simId = String(formData.get("simulation_id"));
+  const optionIds = formData.getAll("option_id").map(String);
+  const note = String(formData.get("note") ?? "").trim() || null;
+
+  const { data: sim } = await supabase.from("simulations").select("*").eq("id", simId).eq("brand_id", ctx.brand.id).single();
+  if (!sim) throw new Error("Not found");
+
+  const { data: last } = await supabase.from("approvals").select("version").eq("simulation_id", simId).order("version", { ascending: false }).limit(1);
+  const version = (last?.[0]?.version ?? 0) + 1;
+  const { error } = await supabase.from("approvals").insert({ simulation_id: simId, version, approved_option_ids: optionIds, note, changed_by: ctx.userId });
+  if (error) throw error;
+
+  const { data: results } = await supabase.from("sim_results").select("*").eq("simulation_id", simId);
+  const { data: existing } = await supabase.from("ledger_entries").select("*").eq("simulation_id", simId);
+  const existingByOption = new Map((existing ?? []).map((e) => [e.option_id, e]));
+  const versions = { engine: sim.engine_version, prompt: sim.prompt_version, personas: sim.persona_set_version, model: sim.model, approval_version: version };
+
+  for (const optionId of optionIds) {
+    const r = results?.find((x) => x.option_id === optionId);
+    if (!r || existingByOption.has(optionId)) continue;
+    const { data: entry } = await supabase
+      .from("ledger_entries")
+      .insert({
+        brand_id: ctx.brand.id,
+        simulation_id: simId,
+        option_id: optionId,
+        metric: "sim_click_rate",
+        predicted: r.click_rate,
+        band_low: r.click_low,
+        band_high: r.click_high,
+        is_demo: sim.is_demo,
+        versions,
+      })
+      .select("*")
+      .single();
+    if (entry) await supabase.from("ledger_history").insert({ entry_id: entry.id, changed_by: ctx.userId, before: null, after: entry });
+  }
+  for (const [optionId, entry] of existingByOption) {
+    if (!optionIds.includes(optionId)) {
+      await supabase.from("ledger_history").insert({ entry_id: entry.id, changed_by: ctx.userId, before: entry, after: { removed_by_approval_version: version } });
+      await supabase.from("ledger_entries").delete().eq("id", entry.id);
+    }
+  }
+  revalidatePath(`/simulations/${simId}`);
+  revalidatePath("/ledger");
+}
+
+export async function cancelSimulation(formData: FormData) {
+  const ctx = await requireBrand();
+  const supabase = await createClient();
+  const simId = String(formData.get("simulation_id"));
+  await supabase.from("simulations").update({ status: "cancelled" }).eq("id", simId).eq("brand_id", ctx.brand.id).eq("status", "running");
+  revalidatePath(`/simulations/${simId}`);
+}

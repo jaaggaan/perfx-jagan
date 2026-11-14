@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PerfX — Pre-V0 platform
 
-## Getting Started
+The full PerfX tool with a **test-only audience** (100 fictional personas). It shows the end-to-end flow:
+brand setup → past ads → creatives → simulation → results → approval → micro-test → ledger.
+The real audience (AI twins / synthetic users) and the test layer (calibration, back-test proof) are added in V0.
 
-First, run the development server:
+> Every simulation result in Pre-V0 is labelled **"Demo, not a prediction"**.
 
+## Stack
+
+Next.js 16 (App Router) · Supabase (Postgres, Google + magic-link login, file storage) · Claude API · Vercel.
+
+## Setup (about 30 minutes)
+
+### 1. Supabase project
+1. Create a project at supabase.com (region: Mumbai `ap-south-1`).
+2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`.
+3. **SQL Editor** → paste and run `supabase/seed_test_personas.sql` (loads the 100 test personas).
+4. **Project settings → API**: copy the Project URL, `anon` key and `service_role` key.
+
+### 2. Login
+1. **Authentication → URL configuration**: set Site URL to your Vercel URL (e.g. `https://perfx-app.vercel.app`) and add `https://perfx-app.vercel.app/auth/callback` and `http://localhost:3000/auth/callback` to Redirect URLs.
+2. **Authentication → Providers → Email**: on (magic link).
+3. **Authentication → Providers → Google**: on. Create an OAuth client in Google Cloud Console (APIs & Services → Credentials → OAuth client ID → Web application), add the callback URL Supabase shows you as an authorised redirect URI, then paste the client ID and secret into Supabase.
+
+### 3. Claude API key
+console.anthropic.com → API keys → create one. Add a spend limit there as well.
+
+### 4. Vercel
+1. Import the GitHub repo.
+2. Add environment variables (see `.env.example`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_SITE_URL`.
+3. Deploy.
+
+### 5. Make yourself an admin
+Sign in once, then in Supabase **SQL Editor**:
+```sql
+update public.profiles set is_admin = true where email = 'you@example.com';
+```
+Admins see the **Admin** tab: run monitor, back-tests, test personas, versions.
+
+### Local development
 ```bash
+cp .env.example .env.local   # fill in the values
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## How a simulation runs
+- Each option (10–30 per run) is shown to a batch of 10 personas per Claude call (Haiku 5.5).
+- **Quick** = 50 personas × 1 run; **Deep** = 100 personas × 2 runs. Settings live in `src/lib/config.ts`.
+- The run page drives the work in small steps (so it fits Vercel's time limits). **Keep the page open** while it runs.
+- Every run stores its engine, prompt, persona-set and model versions, every LLM call (tokens, ₹ cost) and every persona reaction.
+- A hard ₹ cost cap per run stops it and reports what was collected.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Score API (gym-ready interface)
+Create a key in **Settings → Score API keys**, then:
+```bash
+curl -X POST https://YOUR-APP/api/v1/score \
+  -H "Authorization: Bearer pfx_..." -H "Content-Type: application/json" \
+  -d '{"brand_id":"...","preset":"quick","options":[{"label":"A","description":"Reel: founder face-to-camera, Hindi..."}, ...]}'
+# then poll
+curl https://YOUR-APP/api/v1/score/SIMULATION_ID -H "Authorization: Bearer pfx_..."
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Where things are
+| Area | Path |
+|---|---|
+| Database schema + access rules | `supabase/migrations/0001_init.sql` |
+| Test personas | `supabase/seed_test_personas.sql` |
+| Settings, presets, prices, versions | `src/lib/config.ts` |
+| Simulation engine | `src/lib/engine/run.ts` |
+| Prompts | `src/lib/engine/prompts.ts` |
+| Auto-tagging, copy generation | `src/lib/engine/tagging.ts`, `copy.ts` |
+| Screens | `src/app/(app)/…` |
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Known limits in Pre-V0
+- Audience = fictional test personas; results are demos, not predictions.
+- No calibration, so "simulated click rate" is not a CTR forecast; ledger hit/miss is set by hand.
+- Videos are judged from their written description (no frame decoding yet).
+- Meta and Shopify are CSV / manual (API needs Meta App Review, V1).
+- Roles are recorded but not enforced: every workspace member can do everything.
+- No email or WhatsApp notifications.
+- The DPDP consent text is a draft; replace it with lawyer-reviewed text before real pilots.

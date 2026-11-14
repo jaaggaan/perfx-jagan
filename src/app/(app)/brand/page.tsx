@@ -1,0 +1,161 @@
+import { getContext } from "@/lib/context";
+import { createClient } from "@/lib/supabase/server";
+import { saveBrand, importPastAds, withdrawConsent, deletePastAds, rematchPastAds } from "@/app/actions/brand";
+import { Badge, Button, Card, Field, PageHeader, Stat, date, inr } from "@/components/ui";
+import { CONSENT_TEXT } from "@/lib/config";
+
+type SP = Promise<Record<string, string | undefined>>;
+
+const TIERS = ["Tier 1", "Tier 2", "Tier 3"];
+
+export default async function BrandPage({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const ctx = await getContext();
+  const isNew = sp.new === "1" || !ctx.brand;
+  const b = isNew ? null : ctx.brand;
+  const supabase = await createClient();
+
+  let ads: { ad_name: string; spend_inr: number | null; ctr: number | null; roas: number | null; creative_id: string | null; start_date: string | null }[] = [];
+  let imports: { id: string; file_name: string | null; row_count: number; matched_count: number; created_at: string }[] = [];
+  if (b) {
+    const [a, i] = await Promise.all([
+      supabase.from("past_ads").select("ad_name, spend_inr, ctr, roas, creative_id, start_date").eq("brand_id", b.id),
+      supabase.from("past_ad_imports").select("id, file_name, row_count, matched_count, created_at").eq("brand_id", b.id).order("created_at", { ascending: false }),
+    ]);
+    ads = a.data ?? [];
+    imports = i.data ?? [];
+  }
+
+  const withResults = ads.filter((a) => a.ctr !== null || a.roas !== null);
+  const matched = ads.filter((a) => a.creative_id);
+  const spend = ads.reduce((s, a) => s + (Number(a.spend_inr) || 0), 0);
+  const healthVerdict =
+    withResults.length >= 30 ? { tone: "green" as const, text: "Enough history to calibrate per brand (V0)" } :
+    withResults.length >= 10 ? { tone: "amber" as const, text: "Some history: brand data + category priors" } :
+    { tone: "red" as const, text: "Thin history: cold start with category priors" };
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <PageHeader
+        title={isNew ? "Add a brand" : b!.name}
+        subtitle={isNew ? "One form: what the simulation needs to know about the brand." : "Brand profile, consent and past-ad data."}
+      />
+      {sp.saved ? <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Saved.</p> : null}
+      {sp.imported ? <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Imported {sp.imported} ads.</p> : null}
+
+      <Card title="Brand profile">
+        <form action={saveBrand} className="grid grid-cols-2 gap-4">
+          {b ? <input type="hidden" name="id" value={b.id} /> : null}
+          <Field label="Brand name *"><input name="name" required defaultValue={b?.name ?? ""} className="input" /></Field>
+          <Field label="Website"><input name="website" defaultValue={b?.website ?? ""} className="input" placeholder="https://" /></Field>
+          <Field label="Category"><input name="category" defaultValue={b?.category ?? ""} className="input" placeholder="e.g. Skincare, Snacks, Apparel" /></Field>
+          <Field label="Brand stage">
+            <select name="brand_stage" defaultValue={b?.brand_stage ?? ""} className="input">
+              <option value="">–</option>
+              <option value="new">New / little-known</option>
+              <option value="known">Known brand</option>
+            </select>
+          </Field>
+          <div className="col-span-2">
+            <Field label="Products and prices" hint="One per line: Product name - price">
+              <textarea name="products" rows={3} className="input" defaultValue={(b?.products ?? []).map((p) => `${p.name}${p.price ? ` - ${p.price}` : ""}`).join("\n")} />
+            </Field>
+          </div>
+          <Field label="Average order value (₹)"><input name="aov_inr" defaultValue={b?.aov_inr ?? ""} className="input" /></Field>
+          <Field label="COD share of orders (%)"><input name="cod_share_pct" defaultValue={b?.cod_share_pct ?? ""} className="input" /></Field>
+          <Field label="Target cities"><input name="target_cities" defaultValue={b?.target_cities ?? ""} className="input" placeholder="e.g. Pan-India, Lucknow, Jaipur" /></Field>
+          <div>
+            <span className="label">City tiers</span>
+            <div className="flex gap-4 pt-2 text-sm">
+              {TIERS.map((t) => (
+                <label key={t} className="flex items-center gap-1.5">
+                  <input type="checkbox" name="target_tiers" value={t} defaultChecked={b?.target_tiers?.includes(t)} /> {t}
+                </label>
+              ))}
+            </div>
+          </div>
+          <Field label="Ad languages" hint="Comma separated"><input name="languages" defaultValue={(b?.languages ?? []).join(", ")} className="input" placeholder="Hindi, English, Hinglish" /></Field>
+          <Field label="Age range"><input name="age_range" defaultValue={b?.age_range ?? ""} className="input" placeholder="22-40" /></Field>
+          <Field label="Gender focus"><input name="genders" defaultValue={b?.genders ?? ""} className="input" placeholder="All / Women / Men" /></Field>
+          <Field label="Primary KPI">
+            <select name="kpi" defaultValue={b?.kpi ?? ""} className="input">
+              <option value="">–</option>
+              <option>ROAS</option>
+              <option>CPA</option>
+              <option>CTR</option>
+            </select>
+          </Field>
+          <Field label="KPI target"><input name="kpi_target" defaultValue={b?.kpi_target ?? ""} className="input" /></Field>
+          <Field label="Monthly Meta budget (₹)"><input name="monthly_budget_inr" defaultValue={b?.monthly_budget_inr ?? ""} className="input" /></Field>
+
+          <div className="col-span-2 rounded-md border border-stone-200 bg-stone-50 p-3 text-sm">
+            <div className="mb-2 font-medium">Data consent (DPDP)</div>
+            <p className="text-stone-600">{CONSENT_TEXT}</p>
+            {ctx.hasConsent && b ? (
+              <p className="mt-2"><Badge tone="green">Consent given</Badge></p>
+            ) : (
+              <label className="mt-3 flex items-center gap-2">
+                <input type="checkbox" name="consent" /> We agree to the above on behalf of the brand
+              </label>
+            )}
+          </div>
+          <div className="col-span-2"><Button>{isNew ? "Create brand" : "Save"}</Button></div>
+        </form>
+      </Card>
+
+      {b ? (
+        <>
+          <Card title="Past ads (CSV from Meta Ads Manager)">
+            {!ctx.hasConsent ? (
+              <p className="text-sm text-stone-500">Give data consent above before uploading past ads.</p>
+            ) : (
+              <form action={importPastAds} className="flex flex-wrap items-end gap-3">
+                <Field label="CSV export"><input type="file" name="file" accept=".csv" required className="text-sm" /></Field>
+                <Field label="History window">
+                  <select name="window_months" defaultValue="12" className="input">
+                    <option value="6">Last 6 months</option>
+                    <option value="12">Last 12 months</option>
+                    <option value="24">Last 24 months</option>
+                  </select>
+                </Field>
+                <Button>Import</Button>
+              </form>
+            )}
+            <p className="mt-3 text-xs text-stone-500">
+              Export from Ads Manager at ad level with: Ad name, Campaign name, Reporting starts/ends, Amount spent, Impressions, Link clicks, CTR, Cost per result, Purchase ROAS.
+              Rows are linked to uploaded creatives when the ad name matches the creative name.
+            </p>
+            {imports.length ? (
+              <table className="table mt-4">
+                <thead><tr><th>File</th><th>Ads</th><th>Matched to creatives</th><th>Imported</th></tr></thead>
+                <tbody>
+                  {imports.map((i) => (
+                    <tr key={i.id}><td>{i.file_name}</td><td>{i.row_count}</td><td>{i.matched_count}</td><td>{date(i.created_at)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </Card>
+
+          <Card title="Data health" actions={ads.length ? <form action={rematchPastAds}><Button variant="secondary">Re-match creatives</Button></form> : null}>
+            <div className="grid grid-cols-4 gap-3">
+              <Stat label="Past ads" value={ads.length} />
+              <Stat label="With results" value={withResults.length} />
+              <Stat label="Matched to creatives" value={matched.length} hint="needed to simulate past ads" />
+              <Stat label="Spend covered" value={inr(spend)} />
+            </div>
+            <p className="mt-3 text-sm"><Badge tone={healthVerdict.tone}>{healthVerdict.text}</Badge></p>
+            <p className="mt-2 text-xs text-stone-400">Thresholds (10 / 30 ads with results) are Pre-V0 placeholders; set the real rule in V0.</p>
+          </Card>
+
+          <Card title="Data rights">
+            <div className="flex gap-3">
+              {ctx.hasConsent ? <form action={withdrawConsent}><Button variant="danger">Withdraw consent</Button></form> : null}
+              {ads.length ? <form action={deletePastAds}><Button variant="danger">Delete all past-ad data</Button></form> : null}
+            </div>
+          </Card>
+        </>
+      ) : null}
+    </div>
+  );
+}
