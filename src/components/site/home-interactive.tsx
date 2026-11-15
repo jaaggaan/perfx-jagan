@@ -100,8 +100,8 @@ export function HeroDemo() {
             className={`group overflow-hidden rounded-2xl border text-left transition ${i === active ? "border-[#9c8cff] ring-2 ring-[#9c8cff]/40" : "border-line opacity-70 hover:opacity-100"}`}
           >
             <div className={`relative h-16 bg-gradient-to-br ${a.bg} p-2`}>
-              <span className="rounded-md bg-black/30 px-1.5 py-0.5 text-[10px] font-medium text-white">{a.tag}</span>
-              <span className="absolute bottom-1.5 right-2 text-[10px] text-white/80">{a.lang}</span>
+              <span className="rounded-md bg-black/30 px-1.5 py-0.5 text-[10px] font-medium text-[#fff]">{a.tag}</span>
+              <span className="absolute bottom-1.5 right-2 text-[10px] text-[#ffffffcc]">{a.lang}</span>
             </div>
             <div className="px-2 py-1.5 text-[11px] leading-tight">{a.title}</div>
           </button>
@@ -272,7 +272,7 @@ export function ShopperExplorer() {
         {list.map((p, k) => (
           <div key={p.n} className="glass lift rounded-2xl p-4">
             <div className="flex items-center gap-3">
-              <span className={`grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br ${GRADS[k % GRADS.length]} text-[15px] font-semibold text-white`}>{p.n[0]}</span>
+              <span className={`grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br ${GRADS[k % GRADS.length]} text-[15px] font-semibold text-[#fff]`}>{p.n[0]}</span>
               <div className="min-w-0">
                 <div className="text-[15px] font-semibold">
                   {p.n}, {p.age}
@@ -327,7 +327,7 @@ export function ABTester() {
           const share = side === "a" ? t.sa : t.sb;
           return (
             <div key={side} className={`relative rounded-2xl border p-5 transition ${win ? "border-[#65a30d] bg-[#65a30d]/[0.06]" : "border-line bg-panel"}`}>
-              {win ? <span className="absolute -top-3 right-4 rounded-full bg-[#65a30d] px-3 py-1 text-[11px] font-semibold text-white">Wins</span> : null}
+              {win ? <span className="absolute -top-3 right-4 rounded-full bg-[#65a30d] px-3 py-1 text-[11px] font-semibold text-[#fff]">Wins</span> : null}
               <span className="font-mono text-[12px] text-faint">{side.toUpperCase()}</span>
               <div className="mt-1 text-[20px] font-semibold tracking-tight">{side === "a" ? t.a : t.b}</div>
               <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-stone-100">
