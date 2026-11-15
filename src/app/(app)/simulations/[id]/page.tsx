@@ -9,6 +9,7 @@ import { askAudienceAction, cancelSimulation, createShareLink, revokeShareLink, 
 import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { CopyLink, PrintButton } from "@/components/share-tools";
 import { MAX_QUESTIONS_PER_SIM } from "@/lib/config";
+import { hasSignal, MIN_STOPS, stopsOf } from "@/lib/signal";
 import { Badge, Button, Card, DemoBanner, LinkButton, PageHeader, date, inr } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
 import { can } from "@/lib/permissions";
@@ -109,6 +110,13 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
 
       {showResults && results.length ? (
         <>
+          {!hasSignal(results) ? (
+            <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+              <strong>No clear winner.</strong> Fewer than {MIN_STOPS} people stopped for any ad (best: {Math.max(...results.map(stopsOf))} of {Math.max(...results.map((r) => Number(r.n)))}).
+              The gaps between ads are a few people, so a re-run can flip the order. Usually this means the audience isn&apos;t the one these ads are made for:
+              check the target on the Audience step, or test ads closer to what this audience cares about.
+            </div>
+          ) : null}
           <Card>
             <PickComparison results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} blindPickSkipped={!sim.blind_pick_option_id} />
           </Card>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { hasSignal } from "@/lib/signal";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, EmptyState, LinkButton, PageHeader, Tabs, date, inr } from "@/components/ui";
@@ -12,7 +13,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
   const supabase = await createClient();
   const { data: sims, error } = await supabase
     .from("simulations")
-    .select("id, name, goal, preset, status, created_at, cost_inr, is_demo, agents_per_run, blind_pick_at, blind_pick_option_id, simulation_options!simulation_id(count), sim_results(rank, option_id, win_chance, simulation_options(label)), approvals(count)")
+    .select("id, name, goal, preset, status, created_at, cost_inr, is_demo, agents_per_run, blind_pick_at, blind_pick_option_id, simulation_options!simulation_id(count), sim_results(rank, option_id, win_chance, n, stop_rate, simulation_options(label)), approvals(count)")
     .eq("brand_id", ctx.brand.id)
     .neq("goal", "backtest")
     .order("created_at", { ascending: false });
@@ -60,7 +61,8 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
             </thead>
             <tbody>
               {shown.map((s) => {
-                const top = (s.sim_results as unknown as { rank: number; win_chance: number | null; simulation_options: { label: string } | null }[]).find((r) => r.rank === 1);
+                const top = (s.sim_results as unknown as { rank: number; win_chance: number | null; n: number; stop_rate: number; simulation_options: { label: string } | null }[]).find((r) => r.rank === 1);
+                  const clear = hasSignal(s.sim_results as unknown as { n: number; stop_rate: number }[]);
                 const count = (s.simulation_options as unknown as { count: number }[])[0]?.count ?? 0;
                 const st = label(s);
                 const hidden = needsPick(s);
@@ -72,8 +74,8 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
                     </td>
                     <td className="text-muted">{GOALS[s.goal as GoalKey]}</td>
                     <td><Badge tone={st.tone}>{st.t}</Badge></td>
-                    <td className="max-w-56 truncate">{hidden ? <span className="text-faint">Hidden until you pick</span> : top?.simulation_options?.label ?? "–"}</td>
-                    <td className="font-mono">{!hidden && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
+                    <td className="max-w-56 truncate">{hidden ? <span className="text-faint">Hidden until you pick</span> : !clear && top ? <span className="text-faint">No clear winner</span> : top?.simulation_options?.label ?? "–"}</td>
+                    <td className="font-mono">{!hidden && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
                     <td className="font-mono">{s.agents_per_run ?? "–"}</td>
                     {ctx.isAdmin ? <td className="font-mono text-xs text-faint">{inr(s.cost_inr, 2)}</td> : null}
                     <td className="text-faint">{date(s.created_at)}</td>

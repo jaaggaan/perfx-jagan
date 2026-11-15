@@ -1,4 +1,5 @@
 import "server-only";
+import { MIN_STOPS } from "@/lib/signal";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   DEFAULT_COST_CAP_INR,
@@ -402,7 +403,7 @@ export async function stepSimulation(simulationId: string) {
           model: sim.model,
           system: sim.goal === "get_leads" ? REACTION_SYSTEM_LEADS : REACTION_SYSTEM,
           content: reactionUserPrompt(ctx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line]))),
-          maxTokens: 170 * batch.length + 200,
+          maxTokens: 260 * batch.length + 300,
         });
         const parsed = extractJson<Reaction[]>(res.text);
         const byCode = new Map(parsed.map((r) => [r.code, normalise(r)]));
@@ -522,6 +523,7 @@ export async function aggregateSimulation(simulationId: string) {
   // Main score: the target audience with everyone counted equally (how survey panels and Aaru-style simulations report).
   // The Meta-delivery-weighted score is kept only as an experimental number until real delivery data calibrates it (V0).
   const boots = bootstrapOverall(groups, weights, 400, false);
+  const signal = groups.some((rs) => rs.filter((r) => r.stopped).length >= MIN_STOPS);
 
   const rows = opts.map((o, i) => {
     const rs = groups[i];
@@ -580,8 +582,9 @@ export async function aggregateSimulation(simulationId: string) {
       score,
       score_low: boots[i].low,
       score_high: boots[i].high,
-      win_chance: boots[i].winChance,
-      confidence: confidenceLabel(boots[i].low, boots[i].high),
+      // Without enough reaction, "chance of being #1" is noise: don't claim it
+      win_chance: signal ? boots[i].winChance : null,
+      confidence: signal ? confidenceLabel(boots[i].low, boots[i].high, boots[i].winChance) : "low",
       top_reasons: [
         ...pick((r) => r.clicked, 3).map((t) => ({ kind: "for", text: t })),
         ...pick((r) => !r.stopped, 2).map((t) => ({ kind: "against", text: t })),

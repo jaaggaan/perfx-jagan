@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { hasSignal } from "@/lib/signal";
 import { getContext } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, LinkButton, PageHeader, date } from "@/components/ui";
@@ -24,7 +25,7 @@ export default async function HomePage() {
     supabase.from("past_ads").select("id", { count: "exact", head: true }).eq("brand_id", b.id),
     supabase
       .from("simulations")
-      .select("id, name, status, goal, created_at, done_calls, total_calls, agents_per_run, approvals(count), sim_results(rank, win_chance, simulation_options(label))")
+      .select("id, name, status, goal, created_at, done_calls, total_calls, agents_per_run, approvals(count), sim_results(rank, win_chance, n, stop_rate, simulation_options(label))")
       .eq("brand_id", b.id)
       .neq("goal", "backtest")
       .order("created_at", { ascending: false })
@@ -167,7 +168,8 @@ export default async function HomePage() {
               </thead>
               <tbody>
                 {list.map((s) => {
-                  const top = (s.sim_results as unknown as { rank: number; win_chance: number | null; simulation_options: { label: string } | null }[]).find((r) => r.rank === 1);
+                  const top = (s.sim_results as unknown as { rank: number; win_chance: number | null; n: number; stop_rate: number; simulation_options: { label: string } | null }[]).find((r) => r.rank === 1);
+                  const clear = hasSignal(s.sim_results as unknown as { n: number; stop_rate: number }[]);
                   const isRunning = ACTIVE.includes(s.status);
                   const isAwaiting = awaiting.some((a) => a.id === s.id);
                   return (
@@ -180,8 +182,8 @@ export default async function HomePage() {
                       <td>
                         {isRunning ? <Badge tone="indigo">Running</Badge> : isAwaiting ? <Badge tone="amber">Needs review</Badge> : s.status === "failed" ? <Badge tone="red">Stopped</Badge> : <Badge tone="green">Ready</Badge>}
                       </td>
-                      <td className="max-w-56 truncate">{isAwaiting ? <span className="text-stone-400">Open to review</span> : top?.simulation_options?.label ?? "–"}</td>
-                      <td className="font-mono">{!isAwaiting && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
+                      <td className="max-w-56 truncate">{isAwaiting ? <span className="text-stone-400">Open to review</span> : !clear && top ? <span className="text-faint">No clear winner</span> : top?.simulation_options?.label ?? "–"}</td>
+                      <td className="font-mono">{!isAwaiting && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
                       <td className="text-stone-400">{date(s.created_at)}</td>
                     </tr>
                   );

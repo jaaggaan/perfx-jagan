@@ -233,11 +233,14 @@ export function bootstrapOverall(groups: ScoredReaction[][], w: Record<StageKey,
   });
 }
 
-/** 🔴 Draft thresholds on the width of the 90% range (score points). */
-export function confidenceLabel(low: number, high: number): "high" | "medium" | "low" {
+/**
+ * 🔴 Draft thresholds. Confidence needs BOTH a narrow range and a clear lead:
+ * a tiny range on near-zero scores is not confidence.
+ */
+export function confidenceLabel(low: number, high: number, winChance = 1): "high" | "medium" | "low" {
   const width = high - low;
-  if (width <= 8) return "high";
-  if (width <= 16) return "medium";
+  if (width <= 8 && winChance >= 0.8) return "high";
+  if (width <= 16 && winChance >= 0.6) return "medium";
   return "low";
 }
 

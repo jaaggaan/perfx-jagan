@@ -3,6 +3,7 @@ import { Badge, pct } from "@/components/ui";
 import { weightsFor, type StageKey } from "@/lib/engine/scoring";
 import { describeTarget, type Target } from "@/lib/engine/audience";
 import { CAMPAIGN_TYPES } from "@/lib/config";
+import { hasSignal } from "@/lib/signal";
 
 export type ResultRow = {
   id: string;
@@ -156,7 +157,7 @@ export function PickComparison({ results, labelOf, blindPickId, blindPickSkipped
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-faint" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       <div className="min-w-0">
         <div className="eyebrow">The audience&apos;s pick</div>
-        <div className="mt-1 text-[15px] font-semibold text-lime-ink">{labelOf(top.option_id)}</div>
+        <div className="mt-1 text-[15px] font-semibold text-lime-ink">{hasSignal(results) ? labelOf(top.option_id) : "No clear winner"}</div>
         <div className="mt-0.5 text-xs text-faint">
           Score {n0(top.score)} ({n0(top.score_low)}–{n0(top.score_high)}){top.win_chance !== null ? ` · #1 in ${pct(top.win_chance, 0)} of re-draws` : ""}
         </div>
