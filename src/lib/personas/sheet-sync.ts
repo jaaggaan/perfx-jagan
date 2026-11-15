@@ -1,11 +1,11 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { VERSIONS } from "@/lib/config";
-import { appendRows, getRow1, setRow1, sheetsConfigured } from "@/lib/google-sheets";
+import { appendRows, ensureTab, getRow1, setRow1, sheetsConfigured } from "@/lib/google-sheets";
 import { SHEET_HEADER, sheetRow } from "./sheet-row";
 
 const SHEET_ID = process.env.PERSONA_SHEET_ID ?? "1E3RCZV-6JBfx9u45FJTTN3Ip8DtDppBaz76GoBFTi-8"; // PerfX Master Sheet
-const TAB = process.env.PERSONA_SHEET_TAB ?? "Test Personas";
+const TAB = process.env.PERSONA_SHEET_TAB ?? "Audience Pool"; // data-built people; "Test Personas" = archived first 100
 
 /**
  * Copies every persona not yet in the master sheet (built during runs or by the nightly agent) to the
@@ -16,9 +16,11 @@ export async function syncPendingPersonas(limit = 200) {
   const db = createAdminClient();
   const { data } = await db.from("personas").select("*").eq("set_version", VERSIONS.personaSet).is("sheet_synced_at", null).in("pool_status", ["provisional", "active"]).order("enriched_at").limit(limit);
   if (!data?.length) return { synced: 0 };
+  await ensureTab(SHEET_ID, TAB);
   const header = await getRow1(SHEET_ID, TAB);
+  if (!header.length) await setRow1(SHEET_ID, TAB, SHEET_HEADER);
   // Only ever extend the header (new columns at the end); never reorder what's there
-  if (header.length < SHEET_HEADER.length && SHEET_HEADER.slice(0, header.length).every((h, i) => h === header[i] || i === 9)) await setRow1(SHEET_ID, TAB, [...header, ...SHEET_HEADER.slice(header.length)]);
+  else if (header.length < SHEET_HEADER.length && SHEET_HEADER.slice(0, header.length).every((h, i) => h === header[i] || i === 9)) await setRow1(SHEET_ID, TAB, [...header, ...SHEET_HEADER.slice(header.length)]);
   await appendRows(SHEET_ID, TAB, data.map(sheetRow));
   await db.from("personas").update({ sheet_synced_at: new Date().toISOString() }).in("id", data.map((p) => p.id));
   return { synced: data.length };

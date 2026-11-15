@@ -67,3 +67,11 @@ export async function appendRows(sheetId: string, tab: string, rows: string[][])
   if (!rows.length) return;
   await api(`${sheetId}/values/${rng(tab, "A1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: "POST", body: JSON.stringify({ values: rows }) });
 }
+
+/** Creates the tab if the spreadsheet doesn't have it yet. */
+export async function ensureTab(sheetId: string, tab: string) {
+  const meta = (await api(`${sheetId}?fields=sheets.properties.title`)) as { sheets?: { properties: { title: string } }[] };
+  if ((meta.sheets ?? []).some((x) => x.properties.title === tab)) return false;
+  await api(`${sheetId}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ addSheet: { properties: { title: tab, gridProperties: { frozenRowCount: 1, frozenColumnCount: 2 } } } }] }) });
+  return true;
+}
