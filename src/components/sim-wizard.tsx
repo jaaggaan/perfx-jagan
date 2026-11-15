@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { AudienceFields } from "@/components/audience-fields";
 import { Thumb } from "@/components/thumb";
+import { PendingButton } from "@/components/button";
 
 type Goal = { key: string; label: string; desc: string };
 type SetRow = { id: string; name: string; count: number };
@@ -260,9 +261,9 @@ export function SimWizard({
               Continue
             </button>
           ) : (
-            <button disabled={!canRun || !countOk} className="btn-go ml-auto h-10 rounded-xl px-5 text-sm font-semibold disabled:opacity-50">
+            <PendingButton disabled={!canRun || !countOk} className="btn-go ml-auto h-10 rounded-xl px-5 text-sm font-semibold disabled:opacity-50">
               Run simulation
-            </button>
+            </PendingButton>
           )}
         </div>
       </section>

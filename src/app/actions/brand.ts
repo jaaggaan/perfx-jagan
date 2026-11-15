@@ -60,9 +60,15 @@ export async function saveBrand(formData: FormData) {
     const { error } = await supabase.from("brands").update(row).eq("id", id);
     if (error) throw error;
   } else {
-    const { data, error } = await supabase.from("brands").insert({ ...row, created_by: ctx.userId }).select("id").single();
-    if (error) throw error;
-    brandId = data.id;
+    const since = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const { data: dupe } = await supabase.from("brands").select("id").eq("workspace_id", ctx.workspace.id).ilike("name", row.name).gte("created_at", since).limit(1).maybeSingle();
+    if (dupe) {
+      brandId = dupe.id; // same brand sent twice (double click on a slow save): keep the first
+    } else {
+      const { data, error } = await supabase.from("brands").insert({ ...row, created_by: ctx.userId }).select("id").single();
+      if (error) throw error;
+      brandId = data.id;
+    }
     (await cookies()).set(BRAND_COOKIE, brandId, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
   }
 

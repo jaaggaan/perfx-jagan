@@ -1,3 +1,4 @@
+import { PendingButton } from "@/components/button";
 import { redirect } from "next/navigation";
 import { getContext } from "@/lib/context";
 import { createWorkspace } from "@/app/actions/workspace";
@@ -28,7 +29,7 @@ export default async function WelcomePage() {
             ))}
           </select>
         </label>
-        <button className="btn-primary h-11 w-full rounded-xl text-sm font-semibold">Create workspace</button>
+        <PendingButton className="btn-primary h-11 w-full rounded-xl text-sm font-semibold disabled:opacity-60">Create workspace</PendingButton>
         <p className="text-xs text-stone-400">Invited by a colleague? Ask them to add your email in Settings → Team; you will join automatically.</p>
       </form>
     </main>

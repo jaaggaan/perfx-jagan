@@ -29,43 +29,8 @@ export function Card({ title, children, actions, className = "" }: { title?: Rea
   );
 }
 
-const buttonStyles = {
-  primary: "btn-primary font-semibold",
-  secondary: "border border-line-strong bg-stone-50 text-stone-900 hover:bg-stone-100",
-  danger: "border border-red-200 bg-transparent text-red-600 hover:bg-red-50",
-  ghost: "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
-};
-
-export function Button({
-  children,
-  variant = "primary",
-  type = "submit",
-  name,
-  value,
-  disabled,
-  formAction,
-}: {
-  children: ReactNode;
-  variant?: keyof typeof buttonStyles;
-  type?: "submit" | "button";
-  name?: string;
-  value?: string;
-  disabled?: boolean;
-  formAction?: (formData: FormData) => void | Promise<void>;
-}) {
-  return (
-    <button
-      type={type}
-      name={name}
-      value={value}
-      disabled={disabled}
-      formAction={formAction}
-      className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm transition disabled:opacity-50 ${buttonStyles[variant]}`}
-    >
-      {children}
-    </button>
-  );
-}
+export { Button } from "@/components/button";
+import { buttonStyles } from "@/components/button-styles";
 
 export function LinkButton({ href, children, variant = "primary" }: { href: string; children: ReactNode; variant?: keyof typeof buttonStyles }) {
   return (
