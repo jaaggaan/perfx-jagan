@@ -98,9 +98,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const errorView =
     error === "NO_ACCOUNT" ? (
       <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        There&apos;s no PerfX account for this email yet.{" "}
+        This email doesn&apos;t have access to PerfX yet.{" "}
         <Link href={`/signup?email=${encodeURIComponent(email)}`} className="font-semibold underline">
-          Create one
+          Request access
         </Link>
         .
       </p>
@@ -164,7 +164,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     <div className="flex flex-col gap-6">
       <div>
         <h2 className="text-[28px] font-semibold tracking-[-0.02em]">{mode === "signup" ? "Create your PerfX account" : "Log in to PerfX"}</h2>
-        <p className="mt-2 text-[15px] text-stone-500">{mode === "signup" ? "Just your work email. We'll send a code, no password to remember." : "We'll email you a one-time code. No password."}</p>
+        <p className="mt-2 text-[15px] text-stone-500">{mode === "signup" ? "Just your work email. We'll send a code, no password to remember." : "Use the work email you were invited with. We'll email you a one-time code, no password."}</p>
       </div>
       <form onSubmit={onDetails} className="flex flex-col gap-3">
         {mode === "signup" ? (
@@ -208,9 +208,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </>
         ) : (
           <>
-            New to PerfX?{" "}
+            PerfX is invite-only. No access yet?{" "}
             <Link href="/signup" className="font-medium text-violet-ink">
-              Create an account
+              Request access
             </Link>{" "}
             or{" "}
             <Link href="/contact" className="font-medium text-violet-ink">

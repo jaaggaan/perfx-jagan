@@ -4,6 +4,7 @@ import { submitContact, type ContactState } from "@/app/actions/contact";
 
 const TOPICS: [string, string][] = [
   ["demo", "Book a demo"],
+  ["access", "Request access"],
   ["pilot", "Apply for a pilot"],
   ["growth", "Growth plan"],
   ["agency", "Agency plan"],

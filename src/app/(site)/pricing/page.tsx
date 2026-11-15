@@ -32,7 +32,7 @@ const PLANS = [
 
 const FAQ = [
   ["Why no prices on the page?", "We're in early access and set each plan up with the brand. Tell us your monthly ad spend and how often you launch new ads, and we'll come back with a price."],
-  ["Can I try it first?", "Yes. Create an account with your work email and explore, or apply for a pilot on your real campaigns."],
+  ["Can I sign up myself?", "PerfX is invite-only for now. Request access or apply for a pilot, and we set your account up with you."],
   ["Do I need to connect Meta?", "No. It's optional. Connecting lets us learn from your past results and check our predictions against what actually ran."],
 ];
 

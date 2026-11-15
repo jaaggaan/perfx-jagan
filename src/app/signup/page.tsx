@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getTheme } from "@/lib/theme";
 import { AuthShell } from "@/components/site/auth-shell";
-import { AuthForm } from "@/components/site/auth-form";
+import { RequestAccess } from "@/components/site/request-access";
 
-export const metadata: Metadata = { title: "Sign up · PerfX" };
+export const metadata: Metadata = { title: "Request access · PerfX" };
 
 export default async function SignupPage() {
   const supabase = await createClient();
@@ -15,7 +15,7 @@ export default async function SignupPage() {
   if (user) redirect("/home");
   return (
     <AuthShell theme={await getTheme()}>
-      <AuthForm mode="signup" />
+      <RequestAccess />
     </AuthShell>
   );
 }

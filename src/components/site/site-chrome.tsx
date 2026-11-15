@@ -43,7 +43,7 @@ export function SiteHeader({ signedIn, theme }: { signedIn: boolean; theme: Them
                 Log in
               </Link>
               <Link href="/signup" className="btn-primary rounded-xl px-4 py-2 text-[14px] font-semibold">
-                Sign up
+                Request access
               </Link>
             </>
           )}
@@ -72,7 +72,7 @@ const FOOTER = [
   { title: "Product", links: [["How it works", "/#how"], ["What you can test", "/#test"], ["Built for India", "/#india"], ["Accuracy", "/#proof"]] },
   { title: "Company", links: [["About", "/about"], ["Pricing", "/pricing"], ["Contact", "/contact"]] },
   { title: "Resources", links: [["FAQ", "/#faq"], ["Privacy and data", "/privacy"]] },
-  { title: "Get started", links: [["Sign up", "/signup"], ["Log in", "/login"], ["Book a demo", "/contact"]] },
+  { title: "Get started", links: [["Request access", "/signup"], ["Log in", "/login"], ["Book a demo", "/contact"]] },
 ];
 
 export function SiteFooter() {
@@ -97,7 +97,7 @@ export function SiteFooter() {
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-5 text-[12px] text-faint">
           <span>© {new Date().getFullYear()} PerfX</span>
-          <span>Early access. Predictions are estimates, shown with their confidence.</span>
+          <span>Invite-only early access. Predictions are estimates, shown with their confidence.</span>
           <Link href="/privacy" className="ml-auto hover:text-fg">
             Privacy
           </Link>

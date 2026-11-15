@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { generatePersonasAction, startBacktest } from "@/app/actions/admin";
 import { SOURCES as SKELETON_SOURCES, SKELETON_VERSION } from "@/lib/personas/skeleton";
 import { EnrichButton } from "@/components/enrich-button";
+import { GrantAccessForm } from "@/components/grant-access-form";
+import { revokeAccess, restoreAccess } from "@/app/actions/access";
 import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
 import { Badge, Button, Card, Field, PageHeader, Tabs, date, inr } from "@/components/ui";
 import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR } from "@/lib/config";
@@ -184,12 +186,12 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
   }
 
   if (tab === "leads") {
-    const { data: leads } = await db.from("contact_requests").select("id, name, email, company, role, ad_spend, topic, message, created_at").order("created_at", { ascending: false }).limit(200);
+    const { data: leads } = await db.from("contact_requests").select("id, name, email, company, role, ad_spend, topic, message, status, created_at").order("created_at", { ascending: false }).limit(200);
     body = (
       <Card title={`Website contact requests · ${leads?.length ?? 0}`}>
         {leads?.length ? (
           <table className="table">
-            <thead><tr><th>When</th><th>Name</th><th>Email</th><th>Company</th><th>Topic</th><th>Ad spend</th><th>Message</th></tr></thead>
+            <thead><tr><th>When</th><th>Name</th><th>Email</th><th>Company</th><th>Topic</th><th>Ad spend</th><th>Message</th><th>Access</th></tr></thead>
             <tbody>
               {leads.map((l) => (
                 <tr key={l.id}>
@@ -200,6 +202,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
                   <td><Badge tone="indigo">{l.topic ?? "demo"}</Badge></td>
                   <td>{l.ad_spend}</td>
                   <td className="max-w-xs whitespace-pre-wrap text-xs">{l.message}</td>
+                  <td>{l.status === "contacted" ? <Badge tone="green">done</Badge> : <GrantAccessForm compact email={l.email} name={l.name} company={l.company ?? ""} contactId={l.id} />}</td>
                 </tr>
               ))}
             </tbody>
@@ -208,6 +211,52 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
           <p className="text-sm text-stone-500">No requests yet. They arrive from the Contact page on the website.</p>
         )}
       </Card>
+    );
+  }
+
+  if (tab === "access") {
+    const { data: list } = await db.auth.admin.listUsers({ page: 1, perPage: 500 });
+    const { data: members } = await db.from("workspace_members").select("user_id, workspaces(name)");
+    const wsByUser = (members ?? []).reduce<Record<string, string[]>>((m, r) => {
+      const n = (r.workspaces as unknown as { name: string } | null)?.name;
+      if (n) (m[r.user_id] ??= []).push(n);
+      return m;
+    }, {});
+    const users = [...(list?.users ?? [])].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+    body = (
+      <div className="space-y-6">
+        <Card title="Give someone access">
+          <p className="mb-4 text-sm text-stone-500">PerfX is invite-only: public sign-up is off. Add a work email here and that person can log in at /login with a code. Workspace owners can also invite teammates from Settings → Team.</p>
+          <GrantAccessForm />
+        </Card>
+        <Card title={`People with access · ${users.length}`}>
+          <table className="table">
+            <thead><tr><th>Email</th><th>Name / company</th><th>Workspaces</th><th>Added</th><th>Last log-in</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {users.map((u) => {
+                const meta = (u.user_metadata ?? {}) as { full_name?: string; company?: string; access_given_by?: string };
+                const banned = !!(u as { banned_until?: string | null }).banned_until && new Date((u as { banned_until?: string }).banned_until!) > new Date();
+                return (
+                  <tr key={u.id}>
+                    <td>{u.email}</td>
+                    <td>{meta.full_name ?? ""}{meta.company ? <div className="text-xs text-stone-500">{meta.company}</div> : null}</td>
+                    <td className="text-xs">{(wsByUser[u.id] ?? []).join(", ") || "—"}</td>
+                    <td>{date(u.created_at)}{meta.access_given_by ? <div className="text-xs text-stone-500">by {meta.access_given_by}</div> : null}</td>
+                    <td>{u.last_sign_in_at ? date(u.last_sign_in_at) : "Never"}</td>
+                    <td>{banned ? <Badge tone="red">access removed</Badge> : <Badge tone="green">active</Badge>}</td>
+                    <td>
+                      <form action={banned ? restoreAccess : revokeAccess}>
+                        <input type="hidden" name="user_id" value={u.id} />
+                        <button className="text-xs font-medium text-indigo-700 hover:underline">{banned ? "Restore" : "Remove access"}</button>
+                      </form>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Card>
+      </div>
     );
   }
 
@@ -246,6 +295,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
           { key: "backtest", label: "Back-test", href: "/admin?tab=backtest" },
           { key: "personas", label: "Population", href: "/admin?tab=personas" },
           { key: "versions", label: "Versions", href: "/admin?tab=versions" },
+          { key: "access", label: "Access", href: "/admin?tab=access" },
           { key: "leads", label: "Website requests", href: "/admin?tab=leads" },
         ]}
       />

@@ -48,7 +48,7 @@ const FAQ = [
   { q: "What do I need to start?", a: "Your ads and a description of your buyer. Connecting your Meta ad account is optional and lets us learn from your past results." },
   { q: "Is my data safe?", a: "Your data is encrypted, used only for your brand, and only with your consent. We never sell it or use it to train public models. See Privacy and data." },
   { q: "Which channels do you cover?", a: "Meta (Facebook and Instagram) today. Google and YouTube are next." },
-  { q: "What does it cost?", a: "We're onboarding a small number of brands and agencies in early access. See Pricing or book a demo." },
+  { q: "What does it cost?", a: "PerfX is invite-only while we onboard a small number of brands and agencies. See Pricing, request access or book a demo." },
 ];
 
 export default function SiteHome() {
@@ -69,7 +69,7 @@ export default function SiteHome() {
           </p>
           <div data-hero className="flex flex-wrap gap-3">
             <Link href="/signup" className="btn-primary rounded-xl px-6 py-3 text-[15px] font-semibold">
-              Get started
+              Request access
             </Link>
             <Link href="/contact" className="rounded-xl border border-line-strong px-6 py-3 text-[15px] font-medium hover:bg-stone-100">
               Book a demo
@@ -194,10 +194,10 @@ export default function SiteHome() {
         <div data-reveal data-theme="dark" className="relative overflow-hidden rounded-3xl border border-line bg-[#07080c] px-8 py-14 text-center text-fg">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_300px_at_50%_0%,rgba(139,123,255,0.3),transparent_70%)]" aria-hidden="true" />
           <h2 className="relative text-3xl font-semibold tracking-[-0.03em] md:text-[40px]">See which of your ads would win.</h2>
-          <p className="relative mx-auto mt-3 max-w-xl text-[16px] text-muted">Create an account in a minute with just your work email, or let us walk you through it.</p>
+          <p className="relative mx-auto mt-3 max-w-xl text-[16px] text-muted">PerfX is invite-only for now. Request access, or let us walk you through it on a call.</p>
           <div className="relative mt-7 flex flex-wrap justify-center gap-3">
             <Link href="/signup" className="btn-primary rounded-xl px-6 py-3 text-[15px] font-semibold">
-              Sign up
+              Request access
             </Link>
             <Link href="/contact" className="rounded-xl border border-line-strong px-6 py-3 text-[15px] font-medium hover:bg-white/10">
               Book a demo
