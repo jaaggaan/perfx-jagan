@@ -7,7 +7,7 @@ import { questionSetSpec } from "@/lib/engine/prompts";
 import { embedTexts, embeddingsEnabled } from "@/lib/engine/embed";
 import { describeTarget, type Target } from "@/lib/engine/audience";
 import { META_INTERESTS, PERSONA_GROUPS, PROFILE_KEYS, QUESTION_SET_VERSION } from "./schema";
-import { SKELETON_VERSION, buildCells, rngFrom, sampleSkeleton, segmentKey, type Skeleton } from "./skeleton";
+import { CHANNEL, SKELETON_VERSION, buildCells, rngFrom, sampleSkeleton, segmentKey, type Skeleton } from "./skeleton";
 import { matchesTarget, type AudiencePersona } from "@/lib/engine/audience";
 
 const SPEC = questionSetSpec(PERSONA_GROUPS);
@@ -192,7 +192,7 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
       profile,
       question_set_version: QUESTION_SET_VERSION,
       enriched_at: new Date().toISOString(),
-      generated_for: { target, prompt_version: VERSIONS.generatePrompt, model: MODELS.reactions, skeleton_version: SKELETON_VERSION },
+      generated_for: { target, prompt_version: VERSIONS.generatePrompt, model: MODELS.reactions, skeleton_version: SKELETON_VERSION, channel: CHANNEL },
       created_by_simulation: simulationId,
       origin: "generated",
       pool_status: "provisional",

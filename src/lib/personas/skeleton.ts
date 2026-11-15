@@ -8,7 +8,7 @@
  */
 import type { Target } from "@/lib/engine/audience";
 
-export const SKELETON_VERSION = "skel-1.1-sourced";
+export const SKELETON_VERSION = "skel-1.2-meta";
 
 /**
  * Every table below comes from a public source (listed in SOURCES and shown in Admin).
@@ -19,7 +19,8 @@ export const SOURCES = [
   { key: "tiers", label: "Tier = HRA class", source: "Ministry of Finance HRA classification (7th CPC, 2017): X = 8 cities (Tier 1), Y = 5–50 lakh (Tier 2), Z = rest (Tier 3)." },
   { key: "tier_mix", label: "Tier mix when the target is open", source: "IAMAI–Kantar Internet in India 2024: internet users by town class — top 9 metros 14%, small metros 9%, <10 lakh towns 22%, rural 55%." },
   { key: "rural_place", label: "Rural: which state", source: "Census 2011 state populations (weight). The village is placed near a listed town of that state. State rural share is not applied (proxy)." },
-  { key: "gender", label: "Gender (consumers)", source: "IAMAI–Kantar Internet in India 2024: 53% male, 47% female internet users." },
+  { key: "meta_mix", label: "Age × gender (consumers, Meta audience)", source: "DataReportal Digital 2024 India: Facebook, Messenger and Instagram users by age and gender — 18–24: men 22.6%, women 10.3%; 25–34: 25.4% / 10.7%; 35–44: 11.6% / 4.4%; 45–54: 4.7% / 2.0%; 55–64: 2.1% / 1.0%; 65+: 1.4% / 0.6%." },
+  { key: "gender", label: "Gender (general audience, not used for Meta runs)", source: "IAMAI–Kantar Internet in India 2024: 53% male, 47% female internet users." },
   { key: "age", label: "Age by tier", source: "IRS 2019 via IAMAI Digital in India 2019: internet users by age — metro 50L+ (Tier 1), urban (Tier 2), all-India (Tier 3), rural (Rural). Under-18 removed." },
   { key: "income", label: "Household income by tier", source: "PRICE ICE 360° 2021, Table 4 (households by income class, urban). Rural from the same table (rural households). Tier 1 uses PRICE's metro share of rich households (metros ≈8% of households hold 50% of Super Rich, 39% Sheer, 36% Clear, 32% Near Rich); other classes scaled from urban." },
   { key: "prices", label: "Rupees in today's prices", source: "RBI Handbook: CPI Combined (2012=100) average 155.3 in 2020-21 and 192.6 in 2024-25, so PRICE incomes are multiplied by 1.24 (2024-25 rupees)." },
@@ -142,6 +143,18 @@ const WORK_TYPE = {
 export const B2B_SIZES = ["Micro (turnover up to ₹10 Cr)", "Small (₹10–100 Cr)", "Medium (₹100–500 Cr)", "Large (over ₹500 Cr)"] as const;
 const UDYAM_MIX: W<string> = [[B2B_SIZES[0], 53581929], [B2B_SIZES[1], 544250], [B2B_SIZES[2], 41973]];
 const B2B_WOMEN_PCT = 20.5;
+
+/** Who is on Meta in India (DataReportal 2024): share of users by age band × gender. Used for every consumer persona. */
+const META_AGE_GENDER: [[number, number], "M" | "F", number][] = [
+  [[18, 24], "M", 22.6], [[18, 24], "F", 10.3],
+  [[25, 34], "M", 25.4], [[25, 34], "F", 10.7],
+  [[35, 44], "M", 11.6], [[35, 44], "F", 4.4],
+  [[45, 54], "M", 4.7], [[45, 54], "F", 2.0],
+  [[55, 64], "M", 2.1], [[55, 64], "F", 1.0],
+  [[65, 65], "M", 1.4], [[65, 65], "F", 0.6],
+];
+/** Channel whose audience mix new people follow. Meta now; others (YouTube, general research) later. */
+export const CHANNEL = "meta";
 const B2B_ROLE_LIST = ["Founder / owner", "Marketing head / CMO", "Performance marketing manager", "Brand manager", "Business head", "E-commerce / D2C manager", "Sales head"];
 export const B2B_INDUSTRIES = ["D2C / consumer brand", "retail", "real estate", "fintech / NBFC", "education", "healthcare", "hospitality / F&B", "manufacturing", "SaaS / tech", "professional services"];
 
@@ -227,11 +240,24 @@ function sampleWork(rnd: () => number, gender: "F" | "M", age: number, income: n
 export function sampleSkeleton(target: Target, rnd: () => number, cell?: { gender?: "F" | "M"; band?: [number, number]; tier?: Tier }): Skeleton {
   const type = target.customer_type === "b2b" ? "b2b" : "b2c";
   const allowed = (target.genders?.length ? target.genders : ["F", "M"]).filter((g): g is "F" | "M" => g === "F" || g === "M");
-  const genderWeights: W<"F" | "M"> = type === "b2b" ? [["F", B2B_WOMEN_PCT], ["M", 100 - B2B_WOMEN_PCT]] : [["F", 47], ["M", 53]];
-  const gender = cell?.gender ?? pick(rnd, genderWeights.filter(([g]) => allowed.includes(g)));
   const tiers = (target.tiers?.length ? target.tiers : TIERS) as Tier[];
   const tier = cell?.tier ?? pick(rnd, tiers.map((t) => [t, TIER_MIX[t]] as [Tier, number]));
-  const age = sampleAge(rnd, tier, target.age_min ?? (type === "b2b" ? 22 : 18), target.age_max ?? 65, cell?.band);
+  let gender: "F" | "M";
+  let age: number;
+  if (type === "b2c") {
+    // Consumers: age and gender together, in Meta's India audience proportions, inside the target
+    const lo = Math.max(target.age_min ?? 18, cell?.band?.[0] ?? 0);
+    const hi = Math.min(target.age_max ?? 65, cell?.band?.[1] ?? 99);
+    const rows = META_AGE_GENDER.filter(([[a, b], g]) => (cell?.gender ? g === cell.gender : allowed.includes(g)) && b >= lo && a <= hi)
+      .map(([[a, b], g, w]) => [[[Math.max(a, lo), Math.min(b, hi)], g], w * ((Math.min(b, hi) - Math.max(a, lo) + 1) / (b - a + 1))] as [[[number, number], "F" | "M"], number]);
+    const [band, g] = rows.length ? pick(rnd, rows) : [[lo, Math.max(lo, hi)] as [number, number], cell?.gender ?? allowed[0] ?? "M"];
+    gender = g;
+    age = between(rnd, band);
+  } else {
+    const genderWeights: W<"F" | "M"> = [["F", B2B_WOMEN_PCT], ["M", 100 - B2B_WOMEN_PCT]];
+    gender = cell?.gender ?? pick(rnd, genderWeights.filter(([x]) => allowed.includes(x)));
+    age = sampleAge(rnd, tier, target.age_min ?? 22, target.age_max ?? 65, cell?.band);
+  }
   let pool = CITIES[tier];
   if (target.languages?.length) {
     const wanted = target.languages.map((l) => l.toLowerCase());

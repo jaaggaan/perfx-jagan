@@ -23,6 +23,9 @@ export function CustomerTab({ brand, canEdit, metaConnected, msg }: { brand: Rec
         </div>
         <p className="mt-2 text-lg font-semibold leading-snug">{describeTarget(t)}</p>
         {t.description ? <p className="mt-1 text-sm text-muted">“{t.description}”</p> : null}
+        {t.customer_type !== "b2b" && !t.income_min ? (
+          <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">Add a minimum household income (price level) below. Without it your audience includes every income level in India, and most people can&apos;t afford a premium product.</p>
+        ) : null}
         <p className="mt-2 text-xs text-faint">Every new simulation starts with this customer; you can change it for a single run. PerfX builds people like them from Indian population data.</p>
       </section>
 

@@ -35,7 +35,7 @@ const TARGET_SCHEMA = {
   required: ["customer_type", "description"],
 };
 
-const RULES = `Rules: India only. Leave a field out when there is no real basis for it (empty = everyone). Genders "F"/"M"; both or empty = everyone.
+const RULES = `Rules: India only. For consumer brands ALWAYS set income_min (household ₹ per month) from the price level: roughly the household income at which the product's price is an easy buy (e.g. ₹2,500 dresses → about ₹60,000; ₹300 snacks → leave low). Say the price point you used in the description. Leave a field out when there is no real basis for it (empty = everyone). Genders "F"/"M"; both or empty = everyone.
 Tiers: Tier 1 = 8 metros, Tier 2 = cities of 5–50 lakh, Tier 3 = smaller towns, Rural = villages. B2B only if the brand sells to businesses.`;
 
 function clean(t: Target): Target {
