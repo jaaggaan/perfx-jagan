@@ -18,18 +18,20 @@ function istHour() {
  */
 export async function nightlyTopUpTick() {
   const h = istHour();
-  if (h < WINDOW_IST[0] || h >= WINDOW_IST[1]) return { skipped: "outside window" };
   const db = createAdminClient();
+  // "seed:" rows build the starter pool straight away; everything else waits for the night window
+  const night = h >= WINDOW_IST[0] && h < WINDOW_IST[1];
   const since = new Date(Date.now() - 12 * 3600_000).toISOString();
   const { count: builtTonight } = await db.from("personas").select("id", { count: "exact", head: true }).eq("origin", "generated").is("created_by_simulation", null).gte("enriched_at", since);
-  if ((builtTonight ?? 0) >= MAX_PER_NIGHT) return { skipped: "nightly cap reached" };
+  if (night && (builtTonight ?? 0) >= MAX_PER_NIGHT) return { skipped: "nightly cap reached" };
 
   const { data: demand } = await db.from("segment_demand").select("*").order("requests", { ascending: false }).limit(20);
   for (const d of demand ?? []) {
+    if (!night && !String(d.segment_key).startsWith("seed:")) continue;
     if (d.last_topped_up_at && Date.now() - new Date(d.last_topped_up_at).getTime() < 20 * 3600_000) continue;
     const target = d.target as Target;
     const want = target.customer_type === "b2b" ? PRESETS.deep.agentsB2b : PRESETS.deep.agents;
-    const { data: pool } = await db.from("personas").select("id, code, age, gender, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status").eq("set_version", VERSIONS.personaSet).eq("persona_type", target.customer_type ?? "b2c").limit(5000);
+    const { data: pool } = await db.from("personas").select("id, code, age, gender, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status").eq("set_version", VERSIONS.personaSet).eq("persona_type", target.customer_type ?? "b2c").in("pool_status", ["provisional", "active"]).limit(5000);
     const have = ((pool ?? []) as AudiencePersona[]).filter((p) => matchesTarget(p, target)).length;
     if (have >= want) {
       await db.from("segment_demand").update({ last_topped_up_at: new Date().toISOString() }).eq("segment_key", d.segment_key);

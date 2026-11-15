@@ -276,3 +276,60 @@ export function pickCell(rnd: () => number, cells: ReturnType<typeof gapCells>) 
   if (!cells.length) return undefined;
   return pick(rnd, cells.map((c) => [c, 1 / (c.have + 1)] as [typeof c, number]));
 }
+
+/* ───────── One method: the real data mix decides both who we build and who sees the ads ───────── */
+
+const BAND_RANGE: Record<string, [number, number]> = { "18-24": [18, 24], "25-34": [25, 34], "35-44": [35, 44], "45-54": [45, 54], "55+": [55, 65] };
+
+export function cellOf(p: { tier: string | null; gender: string | null; age: number | null }) {
+  return `${p.tier ?? "?"}|${p.gender ?? "?"}|${p.age ? ageBand(p.age) : "?"}`;
+}
+
+/** Share of each tier × gender × age-band cell that the sourced data expects for this target. */
+export function expectedMix(target: Target, samples = 3000) {
+  const rnd = rngFrom(`mix-${JSON.stringify({ ...target, description: undefined })}`);
+  const counts = new Map<string, number>();
+  for (let i = 0; i < samples; i++) {
+    const s = sampleSkeleton(target, rnd);
+    const k = cellOf(s);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return new Map([...counts].map(([k, n]) => [k, n / samples]));
+}
+
+/** Build plan: which cells to fill so the pool for this target moves toward the data mix. */
+export function buildCells(target: Target, existing: { tier: string | null; gender: string | null; age: number | null }[], count: number) {
+  const mix = expectedMix(target);
+  const have = new Map<string, number>();
+  for (const p of existing) have.set(cellOf(p), (have.get(cellOf(p)) ?? 0) + 1);
+  const total = existing.length + count;
+  const plan: { tier: Tier; gender: "F" | "M"; band: [number, number] }[] = [];
+  const deficit = new Map([...mix].map(([k, share]) => [k, Math.max(0, share * total - (have.get(k) ?? 0))]));
+  for (let i = 0; i < count; i++) {
+    const [k] = [...deficit].sort((a, b) => b[1] - a[1])[0] ?? [];
+    if (!k) break;
+    deficit.set(k, (deficit.get(k) ?? 0) - 1);
+    const [tier, gender, band] = k.split("|");
+    plan.push({ tier: tier as Tier, gender: gender as "F" | "M", band: BAND_RANGE[band] ?? [18, 65] });
+  }
+  return plan;
+}
+
+/** Picks `need` people from the matched pool in the proportions the data expects (no group over-represented). */
+export function balancedPick<T extends { id: string; tier: string | null; gender: string | null; age: number | null }>(matched: T[], target: Target, need: number, seed: string) {
+  const rnd = rngFrom(seed);
+  const shuffled = [...matched];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1)); // Fisher–Yates: every order equally likely
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  if (shuffled.length <= need) return shuffled.map((p) => p.id);
+  const mix = expectedMix(target);
+  const byCell = new Map<string, T[]>();
+  for (const p of shuffled) byCell.set(cellOf(p), [...(byCell.get(cellOf(p)) ?? []), p]);
+  const out: string[] = [];
+  for (const [k, share] of mix) out.push(...(byCell.get(k) ?? []).splice(0, Math.round(share * need)).map((p) => p.id));
+  const used = new Set(out);
+  for (const p of shuffled) if (out.length < need && !used.has(p.id)) out.push(p.id);
+  return out.slice(0, need);
+}

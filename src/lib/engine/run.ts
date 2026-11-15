@@ -32,6 +32,7 @@ import {
   type Target,
 } from "./audience";
 import { buildPersonas } from "@/lib/personas/builder";
+import { balancedPick } from "@/lib/personas/skeleton";
 import { callClaude, extractJson } from "./claude";
 import { anchorEmbeddings, embedTexts, embeddingsEnabled } from "./embed";
 import {
@@ -71,23 +72,6 @@ export type NewOption = {
   past_ad_id?: string | null;
 };
 
-/** Deterministic shuffle so a simulation's persona sample can be reproduced from its id. */
-function seededShuffle<T>(items: T[], seed: string) {
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  const rand = () => {
-    h ^= h << 13;
-    h ^= h >>> 17;
-    h ^= h << 5;
-    return ((h >>> 0) % 1_000_000) / 1_000_000;
-  };
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
 /**
  * Creates the simulation and its options, then prepares the audience. If enough personas match the
@@ -257,7 +241,8 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
 
   await noteDemand(target);
 
-  const sample = seededShuffle(matched.map((p) => p.id), simulationId).slice(0, need);
+  // Pick people in the proportions the real data expects for this target (no group over-represented)
+  const sample = balancedPick(matched, target, need, simulationId);
   const states = assignBrandStates(sample, sim.audience_mix as Mix, simulationId);
   await db.from("sim_audience").insert(states.map((s) => ({ simulation_id: simulationId, ...s })));
 

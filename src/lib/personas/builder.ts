@@ -7,7 +7,8 @@ import { questionSetSpec } from "@/lib/engine/prompts";
 import { embedTexts, embeddingsEnabled } from "@/lib/engine/embed";
 import { describeTarget, type Target } from "@/lib/engine/audience";
 import { META_INTERESTS, PERSONA_GROUPS, PROFILE_KEYS, QUESTION_SET_VERSION } from "./schema";
-import { SKELETON_VERSION, gapCells, pickCell, rngFrom, sampleSkeleton, segmentKey, type Skeleton } from "./skeleton";
+import { SKELETON_VERSION, buildCells, rngFrom, sampleSkeleton, segmentKey, type Skeleton } from "./skeleton";
+import { matchesTarget, type AudiencePersona } from "@/lib/engine/audience";
 
 const SPEC = questionSetSpec(PERSONA_GROUPS);
 const B2B_KEYS = ["role", "company_size", "revenue_band", "industry", "buying_process", "measured_on", "agency_attitude", "channels_used"] as const;
@@ -95,18 +96,15 @@ export async function buildPersonas(target: Target, count: number, simulationId:
   // Who we already have in this segment (for the gap plan and duplicate checks)
   const { data: existing } = await db
     .from("personas")
-    .select("gender, age, tier, summary")
+    .select("id, code, gender, age, tier, summary, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status")
     .eq("set_version", VERSIONS.personaSet)
     .eq("persona_type", type)
-    .neq("pool_status", "rejected")
+    .in("pool_status", ["provisional", "active"])
     .limit(2000);
-  const cells = gapCells(target, existing ?? []);
-
-  const skeletons: Skeleton[] = Array.from({ length: count }, () => {
-    const cell = pickCell(rnd, cells);
-    if (cell) cell.have++; // spread the build across thin cells
-    return sampleSkeleton({ ...target, customer_type: type }, rnd, cell);
-  });
+  // Fill the cells where this target's pool is furthest below the real data mix
+  const inTarget = ((existing ?? []) as unknown as AudiencePersona[]).filter((p) => matchesTarget(p, { ...target, customer_type: type }));
+  const plan = buildCells({ ...target, customer_type: type }, inTarget, count);
+  const skeletons: Skeleton[] = Array.from({ length: count }, (_, i) => sampleSkeleton({ ...target, customer_type: type }, rnd, plan[i]));
 
   let cost = 0;
   const built: { s: Skeleton; p: Record<string, unknown> }[] = [];

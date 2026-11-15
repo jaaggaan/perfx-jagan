@@ -14,7 +14,7 @@ const TAB = process.env.PERSONA_SHEET_TAB ?? "Test Personas";
 export async function syncPendingPersonas(limit = 200) {
   if (!sheetsConfigured()) return { skipped: "sheet not connected" };
   const db = createAdminClient();
-  const { data } = await db.from("personas").select("*").eq("set_version", VERSIONS.personaSet).is("sheet_synced_at", null).neq("pool_status", "rejected").order("enriched_at").limit(limit);
+  const { data } = await db.from("personas").select("*").eq("set_version", VERSIONS.personaSet).is("sheet_synced_at", null).in("pool_status", ["provisional", "active"]).order("enriched_at").limit(limit);
   if (!data?.length) return { synced: 0 };
   const header = await getRow1(SHEET_ID, TAB);
   // Only ever extend the header (new columns at the end); never reorder what's there

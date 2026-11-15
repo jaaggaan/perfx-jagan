@@ -60,7 +60,7 @@ export function describeTarget(t: Target) {
 
 /** Interest filter is soft: a persona with no interest tags yet (not enriched) still counts. */
 export function matchesTarget(p: AudiencePersona, t: Target) {
-  if (p.pool_status === "rejected") return false;
+  if (p.pool_status === "rejected" || p.pool_status === "archived") return false; // one method: only data-built people are used
   if ((p.persona_type ?? "b2c") !== (t.customer_type ?? "b2c")) return false;
   if (t.customer_type === "b2b") {
     const prof = (p.profile ?? {}) as Record<string, unknown>;
