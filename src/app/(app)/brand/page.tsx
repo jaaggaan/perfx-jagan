@@ -27,11 +27,11 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   const canUpload = can(ctx, "upload_past_ads");
   const canDelete = can(ctx, "delete_data");
 
-  let ads: { ad_name: string; level: string; source: string; spend_inr: number | null; ctr: number | null; roas: number | null; creative_id: string | null; start_date: string | null }[] = [];
+  let ads: { ad_name: string; level: string; source: string; spend_inr: number | null; ctr: number | null; roas: number | null; results: number | null; creative_id: string | null; start_date: string | null }[] = [];
   let imports: { id: string; file_name: string | null; row_count: number; matched_count: number; created_at: string }[] = [];
   if (b) {
     const [a, i] = await Promise.all([
-      supabase.from("past_ads").select("ad_name, level, source, spend_inr, ctr, roas, creative_id, start_date").eq("brand_id", b.id),
+      supabase.from("past_ads").select("ad_name, level, source, spend_inr, ctr, roas, results, creative_id, start_date").eq("brand_id", b.id),
       supabase.from("past_ad_imports").select("id, file_name, row_count, matched_count, created_at").eq("brand_id", b.id).order("created_at", { ascending: false }),
     ]);
     ads = a.data ?? [];
@@ -52,8 +52,9 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   const metaMsg = sp.meta ? META_MSG[sp.meta] : null;
 
   const adRows = ads.filter((a) => a.level === "ad");
-  const withResults = adRows.filter((a) => a.ctr !== null || a.roas !== null);
-  const otherRows = ads.length - adRows.length;
+  const withResults = adRows.filter((a) => a.ctr !== null || a.roas !== null || a.results !== null);
+  const rowsWithResults = ads.filter((a) => a.ctr !== null || a.roas !== null || a.results !== null);
+  const levelCounts = (["ad", "adset", "campaign"] as const).map((l) => [l, ads.filter((a) => a.level === l).length] as const).filter(([, n]) => n > 0);
   const matched = ads.filter((a) => a.creative_id);
   const spend = ads.reduce((s, a) => s + (Number(a.spend_inr) || 0), 0);
   const healthVerdict =
@@ -284,9 +285,9 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
 
           <Card title="Data health" actions={ads.length && canUpload ? <form action={rematchPastAds}><Button variant="secondary">Re-match creatives</Button></form> : null}>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Stat label="Past ads" value={adRows.length} hint={otherRows ? `+ ${otherRows} ad set / campaign rows` : undefined} />
-              <Stat label="With results" value={withResults.length} />
-              <Stat label="Matched to creatives" value={matched.length} hint="needed to simulate past ads" />
+              <Stat label="Rows imported" value={ads.length} hint={levelCounts.map(([l, n]) => `${n} ${l === "adset" ? "ad set" : l}`).join(" · ") || undefined} />
+              <Stat label="With results" value={rowsWithResults.length} hint="rows with CTR, results or ROAS" />
+              <Stat label="Ads ready to back-test" value={matched.length} hint={adRows.length ? `${adRows.length} ad-level rows · matched to your ad files` : "needs ad-level rows (Meta pull or Ads-tab export)"} />
               <Stat label="Spend covered" value={inr(spend)} />
             </div>
             <p className="mt-3 text-sm"><Badge tone={healthVerdict.tone}>{healthVerdict.text}</Badge></p>
