@@ -3,6 +3,7 @@ import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { stepSimulation } from "@/lib/engine/run";
 import { nightlyTopUpTick } from "@/lib/personas/topup";
+import { syncPendingPersonas } from "@/lib/personas/sheet-sync";
 
 export const maxDuration = 60;
 const BUDGET_MS = 45_000; // stop starting new steps after this, so the function ends in time
@@ -35,7 +36,9 @@ export async function POST(req: Request) {
   }
   // Quiet minute at night: build ahead for thin segments brands asked for
   const topup = steps === 0 ? await nightlyTopUpTick().catch(() => null) : null;
-  return NextResponse.json({ ok: true, steps, topup, ms: Date.now() - started });
+  // Copy any newly built people to the master Google Sheet (same columns as the hand-filled ones)
+  const sheet = await syncPendingPersonas().catch((e) => ({ error: e instanceof Error ? e.message : "failed" }));
+  return NextResponse.json({ ok: true, steps, topup, sheet, ms: Date.now() - started });
 }
 
 export const GET = POST;
