@@ -32,6 +32,7 @@ export const VERSIONS = {
   askPrompt: "ask-0.1",
   copyPrompt: "copy-0.1",
   variationPrompt: "var-0.1",
+  insightPrompt: "ins-0.1",
   taggingPrompt: "tag-0.2",
   enrichPrompt: "enrich-0.1",
   generatePrompt: "gen-0.1",

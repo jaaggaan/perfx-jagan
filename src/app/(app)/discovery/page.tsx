@@ -2,6 +2,7 @@ import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { addHypothesis, setHypothesisStatus } from "@/app/actions/misc";
+import { PastPerformance } from "./performance";
 import { Badge, BarList, Button, Card, EmptyState, Field, LinkButton, PageHeader, Tabs } from "@/components/ui";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -25,14 +26,22 @@ function groupCtr(rows: Row[], key: string) {
     .sort((a, b) => b.avgCtr - a.avgCtr);
 }
 
+export const maxDuration = 60;
+
 export default async function DiscoveryPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const tab = sp.tab ?? "insights";
+  const tab = sp.tab ?? "performance";
   const ctx = await requireBrand();
   const supabase = await createClient();
 
 
   let body: React.ReactNode = null;
+
+  if (tab === "performance") {
+    const level = (["campaign", "adset", "ad"].includes(sp.level ?? "") ? sp.level : "campaign") as "campaign" | "adset" | "ad";
+    const sort = (["spend", "results", "cpr", "ctr", "roas"].includes(sp.sort ?? "") ? sp.sort : "spend") as "spend" | "results" | "cpr" | "ctr" | "roas";
+    body = <PastPerformance brandId={ctx.brand.id} level={level} sort={sort} error={sp.analyse_error} />;
+  }
 
   if (tab === "insights") {
     const { data } = await supabase.from("past_ads").select("ad_name, ctr, spend_inr, creatives(tags)").eq("brand_id", ctx.brand.id);
@@ -174,7 +183,8 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: SP
       <Tabs
         active={tab}
         tabs={[
-          { key: "insights", label: "What has worked", href: "/discovery" },
+          { key: "performance", label: "Past performance", href: "/discovery" },
+          { key: "insights", label: "By creative type", href: "/discovery?tab=insights" },
           { key: "hypotheses", label: "Ideas to test", href: "/discovery?tab=hypotheses" },
           { key: "benchmarks", label: "Category benchmarks", href: "/discovery?tab=benchmarks" },
         ]}
