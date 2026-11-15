@@ -36,9 +36,9 @@ const SCHEMA = {
           price_sensitivity: { type: "string", enum: ["Low", "Medium", "High"] },
           trusts: str, turn_offs: str, seasonal: str, summary: { type: "string", description: "2 sentences" },
           meta_interests: { type: "array", items: { type: "string", enum: [...META_INTERESTS] } },
-          profile: { type: "object", description: "every question-set key (and business keys for business buyers): answer, max 15 words" },
+          profile: { type: "object", properties: Object.fromEntries(PROFILE_KEYS.map((k) => [k, { type: "string" }])), required: [...PROFILE_KEYS], description: "every question-set key (and business keys for business buyers): answer, max 15 words" },
         },
-        required: ["ref", "name", "summary", "profile"],
+        required: ["ref", "name", "education", "phone", "media_habits", "shopping", "price_sensitivity", "trusts", "turn_offs", "seasonal", "summary", "meta_interests", "profile"],
       },
     },
   },
@@ -72,6 +72,12 @@ function cosine(a: number[], b: number[]) {
 function inconsistent(s: Skeleton, p: Record<string, unknown>) {
   const text = JSON.stringify(p).toLowerCase();
   if (!p.summary || String(p.summary).length < 20) return "no summary";
+  // Same completeness as the hand-written 100: every base field and (almost) every question-set answer
+  const base = ["name", "education", "phone", "media_habits", "shopping", "price_sensitivity", "trusts", "turn_offs", "seasonal"];
+  if (base.some((k) => !p[k] || String(p[k]).trim().length < 2)) return "missing base field";
+  const prof = (p.profile ?? {}) as Record<string, unknown>;
+  const filled = PROFILE_KEYS.filter((k) => prof[k] && String(prof[k]).trim().length > 1).length;
+  if (filled < Math.ceil(PROFILE_KEYS.length * 0.95)) return "question set incomplete";
   if (s.income_month_inr < 30000 && /(luxury|designer label|iphone 1[5-9] pro|weekly shopping spree)/.test(text)) return "spending far above income";
   if (s.age < 22 && /(cmo|vice president|ceo of)/.test(text)) return "role too senior for age";
   return null;
