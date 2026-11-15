@@ -4,12 +4,15 @@ import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/thumbs";
 import { Thumb } from "@/components/thumb";
 import { RunProgress } from "@/components/run-progress";
-import { cancelSimulation, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
-import { Badge, Button, Card, DemoBanner, LinkButton, PageHeader, date, inr, pct } from "@/components/ui";
+import { askAudienceAction, cancelSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
+import { DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
+import { CopyLink, PrintButton } from "@/components/share-tools";
+import { MAX_QUESTIONS_PER_SIM } from "@/lib/config";
+import { Badge, Button, Card, DemoBanner, LinkButton, PageHeader, date, inr } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
 import { can } from "@/lib/permissions";
 
-type Seg = Record<string, { n: number; click_rate: number }>;
+export const maxDuration = 60; // "Ask the audience" runs several AI calls
 
 export default async function SimulationDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,11 +21,14 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
   const { data: sim } = await supabase.from("simulations").select("*").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
   if (!sim) notFound();
 
-  const [{ data: options }, { data: results }, { data: approvals }] = await Promise.all([
+  const [{ data: options }, { data: resultsRaw }, { data: approvals }, { data: questionsRaw }] = await Promise.all([
     supabase.from("simulation_options").select("*, creatives(file_path, kind, name)").eq("simulation_id", id).order("position"),
     supabase.from("sim_results").select("*").eq("simulation_id", id).order("rank"),
     supabase.from("approvals").select("*").eq("simulation_id", id).order("version", { ascending: false }),
+    supabase.from("sim_questions").select("*").eq("simulation_id", id).order("created_at", { ascending: false }),
   ]);
+  const results = (resultsRaw ?? []) as unknown as ResultRow[];
+  const questions = (questionsRaw ?? []) as unknown as QuestionRow[];
   const urls = await signedUrls((options ?? []).map((o) => (o.creatives as { file_path: string | null } | null)?.file_path));
   const optionById = new Map((options ?? []).map((o) => [o.id, o]));
   const thumbOf = (optionId: string) => {
@@ -30,12 +36,12 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
     return { url: c?.file_path ? urls.get(c.file_path) : undefined, kind: c?.kind ?? "image", name: c?.name ?? "" };
   };
 
-  const isRunning = sim.status === "running" || sim.status === "aggregating";
+  const isRunning = ["running", "aggregating", "diagnosing"].includes(sim.status);
+  const labelOf = (optionId: string) => optionById.get(optionId)?.label ?? "Option";
   const finished = ["done", "capped"].includes(sim.status);
   const showResults = finished && Boolean(sim.blind_pick_at);
   const latestApproval = approvals?.[0];
-  const approvedIds = new Set<string>(latestApproval?.approved_option_ids ?? (results ?? []).slice(0, 3).map((r) => r.option_id));
-  const brandPickRank = results?.find((r) => r.option_id === sim.blind_pick_option_id)?.rank;
+  const approvedIds = new Set<string>(latestApproval?.approved_option_ids ?? results.slice(0, 3).map((r) => r.option_id));
 
   return (
     <div className="space-y-6">
@@ -52,6 +58,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
             <>
               <LinkButton href={`/creative/studio?from=${sim.id}`} variant="secondary">Brief from winner</LinkButton>
               <LinkButton href={`/deploy?sim=${sim.id}`} variant="secondary">Plan micro-test</LinkButton>
+              {showResults ? <PrintButton /> : null}
             </>
           ) : isRunning && can(ctx, "run_simulations") ? (
             <form action={cancelSimulation}><input type="hidden" name="simulation_id" value={sim.id} /><Button variant="danger">Cancel</Button></form>
@@ -95,79 +102,56 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
 
       {finished && !sim.blind_pick_at ? <p className="text-sm text-stone-500">Results are ready. Make or skip your pick to see them.</p> : null}
 
-      {showResults && results?.length ? (
+      {showResults && results.length ? (
         <>
-          <Card title="Top picks">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {results.slice(0, 3).map((r) => {
-                const t = thumbOf(r.option_id);
-                return (
-                  <div key={r.id} className="rounded-lg border border-stone-200 p-3">
-                    <div className="mb-2 flex items-center justify-between text-sm">
-                      <span className="font-semibold">#{r.rank}</span>
-                      {r.option_id === sim.blind_pick_option_id ? <Badge tone="indigo">your pick</Badge> : null}
-                    </div>
-                    <Thumb url={t.url} kind={t.kind} name={t.name} />
-                    <div className="mt-2 text-sm font-medium">{optionById.get(r.option_id)?.label}</div>
-                    <div className="mt-1 text-sm">Simulated click rate <strong>{pct(r.click_rate)}</strong> <span className="text-stone-500">({pct(r.click_low)}–{pct(r.click_high)})</span></div>
-                  </div>
-                );
-              })}
-            </div>
-            {sim.blind_pick_option_id ? (
-              <p className="mt-4 text-sm text-stone-600">Your pick ranked <strong>#{brandPickRank ?? "–"}</strong> of {results.length} in this simulation.</p>
-            ) : null}
+          <Card title="Your pick vs PerfX">
+            <PickComparison results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} blindPickSkipped={!sim.blind_pick_option_id} />
           </Card>
 
-          <Card title="Full ranking">
-            <p className="mb-3 text-xs text-stone-500">
-              Rates are the share of simulated personas who did each step. Click range = 90% range across personas. Score weights: stop 10%, watch 15%, click 35%, cart 20%, buy 20%.
-              These are simulation outputs, not calibrated CTR predictions.
+          <Card title={`Ranking · ${results.length} options`}>
+            <div className="mb-4"><ScoringNote goal={sim.goal} /></div>
+            <RankedGrid results={results} goal={sim.goal} labelOf={labelOf} thumbOf={thumbOf} blindPickId={sim.blind_pick_option_id} />
+            <div className="mt-4"><DetailTable results={results} labelOf={labelOf} /></div>
+          </Card>
+
+          <Card title="Ask the audience">
+            <p className="mb-3 text-sm text-stone-600">
+              Ask the same simulated viewers one follow-up question about an ad. Answers are grouped into themes. Up to {MAX_QUESTIONS_PER_SIM} questions per run; each costs a few rupees and counts toward this run&apos;s cost cap.
             </p>
-            <table className="table">
-              <thead>
-                <tr><th>#</th><th></th><th>Option</th><th>Stop</th><th>Watch</th><th>Click (range)</th><th>Cart</th><th>Buy</th><th>Score</th></tr>
-              </thead>
-              <tbody>
-                {results.map((r) => {
-                  const t = thumbOf(r.option_id);
-                  const segs = r.segments as { tier: Seg; gender: Seg; price_sensitivity: Seg };
-                  const reasons = r.top_reasons as { kind: string; text: string }[];
-                  return (
-                    <tr key={r.id}>
-                      <td className="font-semibold">{r.rank}</td>
-                      <td><Thumb url={t.url} kind={t.kind} name={t.name} size="sm" /></td>
-                      <td className="max-w-72">
-                        <div className="font-medium">{optionById.get(r.option_id)?.label} {r.option_id === sim.blind_pick_option_id ? <Badge tone="indigo">your pick</Badge> : null}</div>
-                        <details className="mt-1 text-xs text-stone-600">
-                          <summary className="cursor-pointer text-indigo-700">Why + segments</summary>
-                          <ul className="mt-2 space-y-1">
-                            {reasons.map((x, i) => <li key={i}><Badge tone={x.kind === "for" ? "green" : "red"}>{x.kind === "for" ? "clicked" : "skipped"}</Badge> “{x.text}”</li>)}
-                          </ul>
-                          <div className="mt-2 grid grid-cols-3 gap-2">
-                            {(["tier", "gender", "price_sensitivity"] as const).map((k) => (
-                              <div key={k}>
-                                <div className="font-medium capitalize">{k.replace("_", " ")}</div>
-                                {Object.entries(segs?.[k] ?? {}).map(([seg, v]) => <div key={seg}>{seg}: {pct(v.click_rate, 0)} <span className="text-stone-400">(n={v.n})</span></div>)}
-                              </div>
-                            ))}
-                          </div>
-                        </details>
-                      </td>
-                      <td>{pct(r.stop_rate, 0)}</td>
-                      <td>{pct(r.watch_rate, 0)}</td>
-                      <td>{pct(r.click_rate)} <span className="text-xs text-stone-400">{pct(r.click_low, 0)}–{pct(r.click_high, 0)}</span></td>
-                      <td>{pct(r.cart_rate)}</td>
-                      <td>{pct(r.buy_rate)}</td>
-                      <td className="tabular-nums">{Number(r.score).toFixed(3)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            {can(ctx, "ask_audience") && questions.length < MAX_QUESTIONS_PER_SIM && Number(sim.cost_inr) < Number(sim.cost_cap_inr) ? (
+              <form action={askAudienceAction} className="mb-4 grid gap-2 md:grid-cols-[1fr_16rem_auto] print:hidden">
+                <input type="hidden" name="simulation_id" value={sim.id} />
+                <input name="question" required minLength={3} maxLength={300} className="input" placeholder="e.g. What would make you trust this brand enough to order?" />
+                <select name="option_id" className="input" defaultValue={results[0]?.option_id}>
+                  {results.map((r) => <option key={r.option_id} value={r.option_id}>#{r.rank} {labelOf(r.option_id)}</option>)}
+                </select>
+                <Button>Ask</Button>
+              </form>
+            ) : null}
+            {questions.length ? <QuestionList questions={questions} labelOf={labelOf} /> : <p className="text-sm text-stone-400">No questions asked yet.</p>}
           </Card>
 
-          <Card title="Approve options to take forward">
+          <Card title="Share with a client" className="print:hidden">
+            {sim.share_token ? (
+              <div className="space-y-2">
+                <p className="text-sm text-stone-600">Anyone with this link can view this result (read-only, no login). Persona profiles are not shown.</p>
+                <CopyLink path={`/share/${sim.share_token}`} />
+                {can(ctx, "share_results") ? (
+                  <form action={revokeShareLink}><input type="hidden" name="simulation_id" value={sim.id} /><Button variant="danger">Turn off link</Button></form>
+                ) : null}
+              </div>
+            ) : can(ctx, "share_results") ? (
+              <form action={createShareLink} className="flex items-center gap-3">
+                <input type="hidden" name="simulation_id" value={sim.id} />
+                <Button variant="secondary">Create share link</Button>
+                <span className="text-sm text-stone-500">or use Download PDF at the top.</span>
+              </form>
+            ) : (
+              <p className="text-sm text-stone-500">Your role can&apos;t create share links. Use Download PDF at the top.</p>
+            )}
+          </Card>
+
+          <Card title="Approve options to take forward" className="print:hidden">
             {can(ctx, "approve") ? (
             <form action={saveApproval} className="space-y-3">
               <input type="hidden" name="simulation_id" value={sim.id} />
@@ -200,7 +184,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
       <details className="text-xs text-stone-500">
         <summary className="cursor-pointer">Run details (versions)</summary>
         <div className="mt-2 grid grid-cols-2 gap-1 md:grid-cols-3">
-          <div>Engine: {sim.engine_version}</div><div>Prompt: {sim.prompt_version}</div><div>Persona set: {sim.persona_set_version}</div>
+          <div>Engine: {sim.engine_version}</div><div>Prompt: {sim.prompt_version}</div><div>Scoring: {sim.scoring_version ?? "score-0.1"}</div><div>Persona set: {sim.persona_set_version}</div>
           <div>Model: {sim.model}</div><div>Calls: {sim.done_calls}/{sim.total_calls}</div><div>Cost cap: {inr(sim.cost_cap_inr)}</div>
         </div>
       </details>

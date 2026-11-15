@@ -1,0 +1,269 @@
+import { Thumb } from "@/components/thumb";
+import { Badge, pct } from "@/components/ui";
+import { weightsFor, type StageKey } from "@/lib/engine/scoring";
+
+export type ResultRow = {
+  id: string;
+  option_id: string;
+  rank: number;
+  n: number;
+  score: number;
+  score_low: number | null;
+  score_high: number | null;
+  win_chance: number | null;
+  confidence: "high" | "medium" | "low" | null;
+  stage_scores: Record<StageKey, number> | null;
+  buy_source: "ssr" | "ladder" | null;
+  intent_dist: number[] | null;
+  stop_rate: number;
+  watch_rate: number;
+  click_rate: number;
+  click_low: number;
+  click_high: number;
+  cart_rate: number;
+  buy_rate: number;
+  top_reasons: { kind: string; text: string }[];
+  segments: Record<string, Record<string, { n: number; click_rate: number }>>;
+  diagnosis: { verdict?: string; won_because?: string[]; lost_because?: string[]; weakest_stage?: StageKey; fix?: string } | null;
+  diagnosis_status: string | null;
+};
+
+export type ThumbInfo = { url?: string; kind: string; name: string };
+
+const STAGES: { key: StageKey; label: string; hint: string }[] = [
+  { key: "stop", label: "Stop", hint: "% who stopped scrolling" },
+  { key: "hold", label: "Hold", hint: "% of stoppers who kept watching" },
+  { key: "click", label: "Click", hint: "% of watchers who clicked" },
+  { key: "buy", label: "Buy intent", hint: "How much watchers want to buy, from their own words" },
+];
+
+const CONF_TONE = { high: "green", medium: "amber", low: "red" } as const;
+const n0 = (x: number | null | undefined) => (x === null || x === undefined ? "–" : Math.round(Number(x)).toString());
+
+export function ScoringNote({ goal }: { goal: string }) {
+  const w = weightsFor(goal);
+  return (
+    <p className="text-xs text-stone-500">
+      <strong>How to read this.</strong> Each ad gets four stage scores (0–100): Stop, Hold, Click and Buy intent. Buy intent comes from what each
+      simulated viewer said in their own words about buying, matched to a 1–5 scale (SSR method). The overall score combines the stages the way a real
+      funnel multiplies, weighted for this goal (stop {Math.round(w.stop * 100)}%, hold {Math.round(w.hold * 100)}%, click {Math.round(w.click * 100)}%, buy{" "}
+      {Math.round(w.buy * 100)}%). Range = 90% range when we re-sample the audience; confidence comes from how wide that range is. These are simulated
+      scores from a test audience, not calibrated CTR predictions.
+    </p>
+  );
+}
+
+function StageBars({ s, goal, buySource }: { s: Record<StageKey, number> | null; goal: string; buySource: string | null }) {
+  const w = weightsFor(goal);
+  if (!s) return null;
+  return (
+    <div className="space-y-1">
+      {STAGES.map((st) => {
+        const used = w[st.key] > 0;
+        const v = Math.max(0, Math.min(100, Number(s[st.key] ?? 0)));
+        return (
+          <div key={st.key} className="flex items-center gap-2 text-xs" title={st.hint}>
+            <span className={`w-16 shrink-0 ${used ? "text-stone-600" : "text-stone-300"}`}>{st.label}</span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded bg-stone-100">
+              <div className={`h-full ${used ? "bg-indigo-500" : "bg-stone-300"}`} style={{ width: `${v}%` }} />
+            </div>
+            <span className={`w-7 text-right tabular-nums ${used ? "" : "text-stone-300"}`}>{n0(v)}</span>
+          </div>
+        );
+      })}
+      {buySource === "ladder" ? <p className="text-[10px] text-amber-700">Buy intent from yes/no answers (text-matching was off for this run).</p> : null}
+    </div>
+  );
+}
+
+function IntentSpread({ dist }: { dist: number[] | null }) {
+  if (!dist) return null;
+  const labels = ["Definitely not", "Probably not", "Not sure", "Probably", "Definitely"];
+  return (
+    <div className="mt-2">
+      <div className="text-[11px] font-medium text-stone-600">Would they buy? (watchers)</div>
+      <div className="mt-1 flex h-2 overflow-hidden rounded">
+        {dist.map((p, i) => (
+          <div key={i} title={`${labels[i]}: ${pct(p, 0)}`} style={{ width: `${p * 100}%` }} className={["bg-red-400", "bg-orange-300", "bg-stone-300", "bg-emerald-300", "bg-emerald-500"][i]} />
+        ))}
+      </div>
+      <div className="mt-0.5 flex justify-between text-[10px] text-stone-400"><span>Definitely not</span><span>Definitely</span></div>
+    </div>
+  );
+}
+
+function WhyFix({ r }: { r: ResultRow }) {
+  const d = r.diagnosis;
+  return (
+    <details className="mt-2 text-xs">
+      <summary className="cursor-pointer font-medium text-indigo-700 print:hidden">Why + fix</summary>
+      <div className="mt-2 space-y-2 text-stone-700">
+        {d ? (
+          <>
+            {d.verdict ? <p className="font-medium">{d.verdict}</p> : null}
+            {d.won_because?.length ? (
+              <div><Badge tone="green">worked</Badge><ul className="mt-1 list-disc pl-4">{d.won_because.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+            ) : null}
+            {d.lost_because?.length ? (
+              <div><Badge tone="red">held it back</Badge><ul className="mt-1 list-disc pl-4">{d.lost_because.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+            ) : null}
+            {d.fix ? (
+              <p className="rounded bg-indigo-50 px-2 py-1.5 text-indigo-900"><strong>Fix{d.weakest_stage ? ` (${d.weakest_stage})` : ""}:</strong> {d.fix}</p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <p className="text-stone-500">{r.diagnosis_status === "skipped" ? "No written note for this run." : r.diagnosis_status === "failed" ? "The note couldn't be written; here is what viewers said." : "Note is being written…"}</p>
+            <ul className="space-y-1">
+              {r.top_reasons.map((x, i) => <li key={i}><Badge tone={x.kind === "for" ? "green" : "red"}>{x.kind === "for" ? "clicked" : "skipped"}</Badge> “{x.text}”</li>)}
+            </ul>
+          </>
+        )}
+        <div className="grid grid-cols-3 gap-2 border-t border-stone-100 pt-2">
+          {(["tier", "gender", "price_sensitivity"] as const).map((k) => (
+            <div key={k}>
+              <div className="font-medium capitalize">{k.replace("_", " ")} · click</div>
+              {Object.entries(r.segments?.[k] ?? {}).map(([seg, v]) => <div key={seg}>{seg}: {pct(v.click_rate, 0)} <span className="text-stone-400">(n={v.n})</span></div>)}
+            </div>
+          ))}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+export function PickComparison({ results, labelOf, blindPickId, blindPickSkipped }: { results: ResultRow[]; labelOf: (id: string) => string; blindPickId: string | null; blindPickSkipped: boolean }) {
+  const top = results[0];
+  if (!top) return null;
+  const mine = blindPickId ? results.find((r) => r.option_id === blindPickId) : null;
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4">
+        <div className="text-xs font-medium uppercase tracking-wide text-indigo-700">PerfX #1</div>
+        <div className="mt-1 font-semibold">{labelOf(top.option_id)}</div>
+        <div className="mt-1 text-sm">
+          Score <strong>{n0(top.score)}</strong> <span className="text-stone-500">({n0(top.score_low)}–{n0(top.score_high)})</span>
+          {top.win_chance !== null ? <> · comes out #1 in <strong>{pct(top.win_chance, 0)}</strong> of re-samples</> : null}
+        </div>
+      </div>
+      <div className="rounded-lg border border-stone-200 p-4">
+        <div className="text-xs font-medium uppercase tracking-wide text-stone-500">Your blind pick</div>
+        {mine ? (
+          <>
+            <div className="mt-1 font-semibold">{labelOf(mine.option_id)}</div>
+            <div className="mt-1 text-sm">
+              Ranked <strong>#{mine.rank}</strong> of {results.length} · score {n0(mine.score)}
+              {mine.rank === 1 ? <> — <span className="text-emerald-700">same as PerfX</span></> : <> — {n0(Number(top.score) - Number(mine.score))} points below #1</>}
+            </div>
+          </>
+        ) : (
+          <div className="mt-1 text-sm text-stone-500">{blindPickSkipped ? "Skipped for this run." : "No pick recorded."}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { results: ResultRow[]; goal: string; labelOf: (id: string) => string; thumbOf: (id: string) => ThumbInfo; blindPickId: string | null }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
+      {results.map((r) => {
+        const t = thumbOf(r.option_id);
+        return (
+          <div key={r.id} className={`break-inside-avoid rounded-lg border p-3 ${r.rank === 1 ? "border-indigo-400 ring-1 ring-indigo-200" : "border-stone-200"}`}>
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-semibold">#{r.rank}{r.rank === 1 ? " · Winner" : ""}</span>
+              <div className="flex items-center gap-1">
+                {r.option_id === blindPickId ? <Badge tone="indigo">your pick</Badge> : null}
+                {r.confidence ? <Badge tone={CONF_TONE[r.confidence]}>{r.confidence} confidence</Badge> : null}
+              </div>
+            </div>
+            <div className="relative">
+              <Thumb url={t.url} kind={t.kind} name={t.name} />
+              <div className="absolute right-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-sm font-semibold tabular-nums shadow" title="Overall score (0–100)">
+                {n0(r.score)}
+              </div>
+            </div>
+            <div className="mt-2 line-clamp-2 text-sm font-medium">{labelOf(r.option_id)}</div>
+            <div className="mb-2 text-xs text-stone-500">
+              range {n0(r.score_low)}–{n0(r.score_high)}
+              {r.win_chance ? ` · #1 in ${pct(r.win_chance, 0)} of re-samples` : ""}
+            </div>
+            <StageBars s={r.stage_scores} goal={goal} buySource={r.buy_source} />
+            <IntentSpread dist={r.intent_dist} />
+            <WhyFix r={r} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function DetailTable({ results, labelOf }: { results: ResultRow[]; labelOf: (id: string) => string }) {
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-indigo-700 print:hidden">Detailed numbers</summary>
+      <table className="table mt-3">
+        <thead>
+          <tr><th>#</th><th>Option</th><th>Score (range)</th><th>Stop</th><th>Watch</th><th>Click (range)</th><th>Cart</th><th>Buy</th><th>n</th></tr>
+        </thead>
+        <tbody>
+          {results.map((r) => (
+            <tr key={r.id}>
+              <td className="font-semibold">{r.rank}</td>
+              <td className="max-w-64">{labelOf(r.option_id)}</td>
+              <td className="tabular-nums">{n0(r.score)} <span className="text-xs text-stone-400">{n0(r.score_low)}–{n0(r.score_high)}</span></td>
+              <td>{pct(r.stop_rate, 0)}</td>
+              <td>{pct(r.watch_rate, 0)}</td>
+              <td>{pct(r.click_rate)} <span className="text-xs text-stone-400">{pct(r.click_low, 0)}–{pct(r.click_high, 0)}</span></td>
+              <td>{pct(r.cart_rate)}</td>
+              <td>{pct(r.buy_rate)}</td>
+              <td>{r.n}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-xs text-stone-500">Rates are shares of all simulated viewers (Watch, Click, Cart, Buy are cumulative). Click range = 90% range on the simulated click rate.</p>
+    </details>
+  );
+}
+
+export type QuestionRow = {
+  id: string;
+  question: string;
+  option_id: string | null;
+  answers: { tier: string | null; gender: string | null; age: number | null; answer: string }[];
+  summary: { one_line?: string; themes?: { theme: string; share: number; quote: string }[] } | null;
+  created_at: string;
+};
+
+export function QuestionList({ questions, labelOf }: { questions: QuestionRow[]; labelOf: (id: string) => string }) {
+  if (!questions.length) return null;
+  return (
+    <div className="space-y-4">
+      {questions.map((q) => (
+        <div key={q.id} className="break-inside-avoid rounded-md border border-stone-200 p-3 text-sm">
+          <div className="font-medium">“{q.question}”</div>
+          <div className="text-xs text-stone-500">About: {q.option_id ? labelOf(q.option_id) : "–"} · {q.answers.length} answers</div>
+          {q.summary?.one_line ? <p className="mt-2">{q.summary.one_line}</p> : null}
+          {q.summary?.themes?.length ? (
+            <ul className="mt-2 space-y-1">
+              {q.summary.themes.map((t, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="w-10 shrink-0 tabular-nums text-stone-500">{Math.round(t.share)}%</span>
+                  <span><strong>{t.theme}</strong> — <span className="text-stone-600">“{t.quote}”</span></span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <details className="mt-2 text-xs">
+            <summary className="cursor-pointer text-indigo-700 print:hidden">All answers</summary>
+            <ul className="mt-1 space-y-1 text-stone-600">
+              {q.answers.map((a, i) => <li key={i}><span className="text-stone-400">{[a.age, a.gender, a.tier].filter(Boolean).join(" · ")}:</span> {a.answer}</li>)}
+            </ul>
+          </details>
+        </div>
+      ))}
+    </div>
+  );
+}

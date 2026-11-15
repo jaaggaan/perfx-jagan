@@ -8,6 +8,7 @@ import { can } from "@/lib/permissions";
 const STATUS_TONE: Record<string, "gray" | "green" | "amber" | "red" | "indigo"> = {
   running: "indigo",
   aggregating: "indigo",
+  diagnosing: "indigo",
   done: "green",
   capped: "amber",
   failed: "red",

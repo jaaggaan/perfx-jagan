@@ -10,6 +10,8 @@ export const MODELS = {
   reactions: process.env.PERFX_REACTION_MODEL ?? "claude-haiku-5-5",
   copy: process.env.PERFX_COPY_MODEL ?? "claude-sonnet-5-5",
   tagging: process.env.PERFX_TAGGING_MODEL ?? "claude-haiku-5-5",
+  diagnosis: process.env.PERFX_DIAGNOSIS_MODEL ?? "claude-haiku-5-5",
+  ask: process.env.PERFX_ASK_MODEL ?? "claude-haiku-5-5",
 } as const;
 
 export const PRICES_USD_PER_MTOK: Record<string, { input: number; output: number }> = {
@@ -24,8 +26,10 @@ export function costInr(model: string, inputTokens: number, outputTokens: number
 
 /** Version tags stored on every run (gym-ready: runs stay comparable over time). */
 export const VERSIONS = {
-  engine: "engine-0.1",
-  reactionPrompt: "react-0.1",
+  engine: "engine-0.2",
+  reactionPrompt: "react-0.2",
+  diagnosisPrompt: "diag-0.1",
+  askPrompt: "ask-0.1",
   copyPrompt: "copy-0.1",
   taggingPrompt: "tag-0.1",
   personaSet: process.env.PERFX_PERSONA_SET ?? "test-v1",
@@ -41,6 +45,8 @@ export type PresetKey = keyof typeof PRESETS;
 export const PERSONA_BATCH_SIZE = 10;
 export const DEFAULT_COST_CAP_INR = 500;
 export const OPTIONS_MIN = 10;
+/** Follow-up questions to the audience per simulation. */
+export const MAX_QUESTIONS_PER_SIM = 5;
 export const OPTIONS_MAX = 30;
 /** How many LLM calls one /step request runs in parallel. */
 export const STEP_CONCURRENCY = 6;

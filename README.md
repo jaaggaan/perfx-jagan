@@ -14,7 +14,7 @@ Next.js 16 (App Router) · Supabase (Postgres, Google + magic-link login, file s
 
 ### 1. Supabase project
 1. Create a project at supabase.com (region: Mumbai `ap-south-1`).
-2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_roles.sql`.
+2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_roles.sql`, then `supabase/migrations/0003_scoring_v2.sql`.
 3. **SQL Editor** → paste and run `supabase/seed_test_personas.sql` (loads the 100 test personas).
 4. **Project settings → API**: copy the Project URL, `anon` key and `service_role` key.
 
@@ -36,7 +36,15 @@ Vercel's free plan only allows daily cron jobs, so Supabase triggers the runner 
 1. Add a long random `CRON_SECRET` in Vercel env vars and redeploy.
 2. Open `supabase/cron_setup.sql`, replace the URL and secret, run it in the SQL Editor.
 
-### 6. Make yourself an admin
+### 6. Buy-intent text matching (free, inside Supabase)
+The "Buy intent" score turns each persona's own words into a 1–5 rating using Supabase's built-in free `gte-small` model. One-time setup with the Supabase CLI (`npm i -g supabase`, then `supabase login` and `supabase link`):
+```bash
+supabase secrets set PERFX_EMBED_SECRET=<long random string>
+supabase functions deploy perfx-embed --no-verify-jwt
+```
+Add the same `PERFX_EMBED_SECRET` in Vercel env vars and redeploy. If this step is skipped, runs still work: Buy intent falls back to yes/no answers and the result card says so.
+
+### 7. Make yourself an admin
 Sign in once, then in Supabase **SQL Editor**:
 ```sql
 update public.profiles set is_admin = true where email = 'you@example.com';
@@ -56,6 +64,21 @@ npm run dev
 - Work runs in small steps (so it fits Vercel's time limits): every minute in the background, and faster while the run page is open.
 - Every run stores its engine, prompt, persona-set and model versions, every LLM call (tokens, ₹ cost) and every persona reaction.
 - A hard ₹ cost cap per run stops it and reports what was collected.
+
+## How options are scored (scoring v0.2)
+| Stage | Score (0–100) | Real-world twin |
+|---|---|---|
+| Stop | % who stopped scrolling | thumb-stop rate |
+| Hold | % of stoppers who kept watching | hold rate |
+| Click | % of watchers who clicked | CTR on engaged views |
+| Buy intent | watchers' own words about buying, matched to a 1–5 scale (SSR method, arXiv 2510.08338) | purchase intent survey |
+
+- **Overall** = weighted geometric mean of the stages. With equal weights the order equals the full funnel (stop × hold × click × buy).
+- **Goal weights** (draft, in `src/lib/engine/scoring.ts`): Pick winner 25/25/25/25 · Test angle 30/30/30/10 · Test offer 15/15/30/40 · Back-test ⅓/⅓/⅓/0 (= simulated CTR).
+- **Range** = 90% range from re-sampling the audience 400 times; **#1 chance** = how often the option wins those re-samples; **confidence** = high (range ≤ 8 points), medium (≤ 16), low.
+- **Why + fix**: after ranking, one Haiku call per option writes the verdict, reasons (quoting viewers) and one concrete fix. Skipped for Score API, back-test and capped runs.
+- **Ask the audience**: up to 5 follow-up questions per run to the same personas, summarised into themes.
+- **Share**: read-only link `/share/<token>` (can be turned off) and Download PDF (browser print).
 
 ## Score API (gym-ready interface)
 Create a key in **Settings → Score API keys** (Founder/CMO or Agency strategist). Send 1–30 options per request:
@@ -101,6 +124,9 @@ Enforced in server actions (`src/lib/permissions.ts`) and in the database (`0002
 ## Known limits in Pre-V0
 - Audience = fictional test personas; results are demos, not predictions.
 - No calibration, so "simulated click rate" is not a CTR forecast; ledger hit/miss is set by hand.
+- Goal weights and confidence thresholds are drafts, not fitted to data (calibration comes in V0).
+- The text-matching model (gte-small) is English; personas are asked to state buying intent in plain English.
+- Runs from before scoring v0.2 show no stage bars.
 - Videos are judged from their written description (no frame decoding yet).
 - Meta and Shopify are CSV / manual (API needs Meta App Review, V1).
 - No email or WhatsApp notifications.

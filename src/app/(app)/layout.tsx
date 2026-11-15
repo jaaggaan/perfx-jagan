@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-5 border-r border-stone-200 bg-stone-100/70 p-4">
+      <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-5 border-r border-stone-200 bg-stone-100/70 p-4 print:hidden">
         <div>
           <div className="text-lg font-semibold tracking-tight">PerfX</div>
           <div className="text-xs text-stone-500">{ctx.workspace.name}</div>
@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-8 py-8">{children}</main>
+      <main className="min-w-0 flex-1 px-8 py-8 print:px-0 print:py-0">{children}</main>
     </div>
   );
 }

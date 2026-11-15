@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireBrand } from "@/lib/context";
 import { createSimulation, type NewOption } from "@/lib/engine/run";
+import { askAudience } from "@/lib/engine/ask";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { randomBytes } from "crypto";
 import { assertCan } from "@/lib/permissions";
 import { DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type GoalKey, type PresetKey } from "@/lib/config";
 
@@ -168,5 +171,51 @@ export async function cancelSimulation(formData: FormData) {
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
   await supabase.from("simulations").update({ status: "cancelled" }).eq("id", simId).eq("brand_id", ctx.brand.id).eq("status", "running");
+  revalidatePath(`/simulations/${simId}`);
+}
+
+/** Asks the run's personas one follow-up question about one ad (default: the #1 ad). */
+export async function askAudienceAction(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "ask_audience");
+  const supabase = await createClient();
+  const simId = String(formData.get("simulation_id"));
+  const { data: sim } = await supabase.from("simulations").select("id").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!sim) throw new Error("Not found");
+  await askAudience({
+    simulationId: simId,
+    optionId: String(formData.get("option_id") ?? "") || null,
+    question: String(formData.get("question") ?? ""),
+    userId: ctx.userId,
+  });
+  revalidatePath(`/simulations/${simId}`);
+}
+
+/** Creates (or keeps) a read-only share link for a finished simulation. */
+export async function createShareLink(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "share_results");
+  const supabase = await createClient();
+  const simId = String(formData.get("simulation_id"));
+  const { data: sim } = await supabase.from("simulations").select("id, status, share_token").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!sim) throw new Error("Not found");
+  if (!["done", "capped"].includes(sim.status)) throw new Error("Share once the run has finished.");
+  if (!sim.share_token) {
+    await createAdminClient()
+      .from("simulations")
+      .update({ share_token: randomBytes(18).toString("base64url"), share_created_at: new Date().toISOString(), share_created_by: ctx.userId })
+      .eq("id", simId);
+  }
+  revalidatePath(`/simulations/${simId}`);
+}
+
+export async function revokeShareLink(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "share_results");
+  const supabase = await createClient();
+  const simId = String(formData.get("simulation_id"));
+  const { data: sim } = await supabase.from("simulations").select("id").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!sim) throw new Error("Not found");
+  await createAdminClient().from("simulations").update({ share_token: null, share_created_at: null, share_created_by: null }).eq("id", simId);
   revalidatePath(`/simulations/${simId}`);
 }

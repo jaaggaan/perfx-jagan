@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/api/v1", "/api/cron"]; // score API and cron use their own key auth
+const PUBLIC_PATHS = ["/login", "/auth", "/api/v1", "/api/cron", "/share/"]; // score API and cron use their own key auth; /share/<token> is a read-only link
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

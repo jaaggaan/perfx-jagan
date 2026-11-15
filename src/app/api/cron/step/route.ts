@@ -26,10 +26,11 @@ export async function POST(req: Request) {
   let steps = 0;
 
   while (Date.now() - started < BUDGET_MS) {
-    const { data: running } = await db.from("simulations").select("id").eq("status", "running").order("created_at").limit(10);
+    const { data: running } = await db.from("simulations").select("id").in("status", ["running", "diagnosing"]).order("created_at").limit(10);
     if (!running?.length) break;
     await Promise.all(running.map((s) => stepSimulation(s.id).catch(() => null)));
     steps += running.length;
+    await new Promise((r) => setTimeout(r, 1000)); // avoid a tight loop while notes are being written elsewhere
   }
   return NextResponse.json({ ok: true, steps, ms: Date.now() - started });
 }

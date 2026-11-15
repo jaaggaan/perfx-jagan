@@ -1,0 +1,214 @@
+/**
+ * PerfX scoring v0.2 — pure functions, no database or network.
+ *
+ * How an option is scored (all stage scores 0–100):
+ *   Stop  = % of people who stopped scrolling          (like "thumb-stop rate")
+ *   Hold  = % of stoppers who kept watching            (like "hold rate")
+ *   Click = % of watchers who clicked                  (like CTR on engaged views)
+ *   Buy   = purchase intent of watchers, from their own words (SSR-style, see ssrDistribution)
+ * Overall = weighted geometric mean of the four, weights set by the campaign goal.
+ * With equal weights the order is exactly the full funnel (stop × hold × click × buy),
+ * i.e. "expected buyers per view" — the way a real funnel multiplies.
+ */
+
+export type StageKey = "stop" | "hold" | "click" | "buy";
+export type StageScores = Record<StageKey, number>; // 0..100
+
+export const SCORING_VERSION = "score-0.2";
+
+/** DRAFT goal weights (🔴 Claude's proposal, 15 Nov 2026 — for founder review). Each row sums to 1. */
+export const GOAL_WEIGHTS: Record<string, Record<StageKey, number>> = {
+  // Full funnel: rank = expected buyers per view.
+  pick_winner: { stop: 0.25, hold: 0.25, click: 0.25, buy: 0.25 },
+  // Testing a message/angle: does it grab, hold and pull a click? Buying depends more on product/price.
+  test_angle: { stop: 0.3, hold: 0.3, click: 0.3, buy: 0.1 },
+  // Testing an offer: the offer mainly moves click and buy.
+  test_offer: { stop: 0.15, hold: 0.15, click: 0.3, buy: 0.4 },
+  // Back-tests compare with real CTR (clicks / impressions = stop × hold × click), so buy is left out.
+  backtest: { stop: 1 / 3, hold: 1 / 3, click: 1 / 3, buy: 0 },
+};
+
+export function weightsFor(goal: string) {
+  return GOAL_WEIGHTS[goal] ?? GOAL_WEIGHTS.pick_winner;
+}
+
+/** A stage at 0 would zero the whole score; floor it so options can still be ordered. */
+const FLOOR = 0.005;
+
+export function overallScore(s: StageScores, w: Record<StageKey, number>) {
+  let logSum = 0;
+  for (const k of ["stop", "hold", "click", "buy"] as StageKey[]) {
+    if (!w[k]) continue;
+    logSum += w[k] * Math.log(Math.max(s[k] / 100, FLOOR));
+  }
+  return 100 * Math.exp(logSum);
+}
+
+// ───────────────────────── SSR-style purchase intent ─────────────────────────
+// Method: Maier et al. 2025, "LLMs reproduce human purchase intent via semantic similarity
+// elicitation of Likert ratings" (arXiv 2510.08338). The persona answers in free text; we compare
+// that text with reference answers for each point of a 1–5 scale and turn the similarities into
+// a probability spread over 1–5. Several reference sets are averaged.
+
+export const SSR_ANCHOR_SETS: string[][] = [
+  [
+    "I definitely won't buy this. Not interested at all.",
+    "I probably won't buy this. It doesn't really appeal to me.",
+    "I'm not sure. I might or might not buy this.",
+    "I'll probably buy this. It looks good to me.",
+    "I'm definitely going to buy this. I want it.",
+  ],
+  [
+    "No way, this is not for me.",
+    "Unlikely. I'd skip it.",
+    "Maybe. I'd have to think about it or check more.",
+    "Quite likely. I'd seriously consider ordering it.",
+    "Yes, I'd order it right away.",
+  ],
+  [
+    "Zero chance I'd spend money on this.",
+    "Low chance, it doesn't convince me.",
+    "Fifty-fifty, depends on price and reviews.",
+    "Good chance I'd buy it soon.",
+    "I'm buying it, no doubt.",
+  ],
+];
+
+export function cosine(a: number[], b: number[]) {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  return na && nb ? dot / Math.sqrt(na * nb) : 0;
+}
+
+const SSR_EPSILON = 0.01;
+
+/** One reference set: p_k ∝ sim_k − min(sim) (+ε on the minimum so it isn't exactly 0). */
+function distFromSims(sims: number[]) {
+  const min = Math.min(...sims);
+  const raw = sims.map((s) => s - min);
+  const iMin = sims.indexOf(min);
+  raw[iMin] += SSR_EPSILON;
+  const total = raw.reduce((a, b) => a + b, 0);
+  return raw.map((r) => r / total);
+}
+
+/** Averaged distribution over 1..5 for one response embedding. anchorEmb[set][point] */
+export function ssrDistribution(response: number[], anchorEmb: number[][][]) {
+  const acc = [0, 0, 0, 0, 0];
+  for (const set of anchorEmb) {
+    const d = distFromSims(set.map((a) => cosine(response, a)));
+    for (let k = 0; k < 5; k++) acc[k] += d[k] / anchorEmb.length;
+  }
+  return acc;
+}
+
+/** Expected value on 1..5 mapped to 0..1. */
+export function intentScore(dist: number[]) {
+  const ev = dist.reduce((s, p, k) => s + p * (k + 1), 0);
+  return (ev - 1) / 4;
+}
+
+// ───────────────────────── Per-option stats ─────────────────────────
+
+export type ScoredReaction = {
+  stopped: boolean;
+  watched: boolean;
+  clicked: boolean;
+  carted: boolean;
+  bought: boolean;
+  intent_score: number | null;
+};
+
+export function stageScores(rs: ScoredReaction[]): { scores: StageScores; buySource: "ssr" | "ladder" } {
+  const n = rs.length;
+  const stopped = rs.filter((r) => r.stopped);
+  const watched = rs.filter((r) => r.watched);
+  const clicked = rs.filter((r) => r.clicked);
+  const withIntent = watched.filter((r) => r.intent_score !== null && r.intent_score !== undefined);
+
+  let buy: number;
+  let buySource: "ssr" | "ladder";
+  if (withIntent.length) {
+    buy = withIntent.reduce((s, r) => s + Number(r.intent_score), 0) / withIntent.length;
+    buySource = "ssr";
+  } else {
+    // Fallback when the text-similarity step was unavailable: share of clickers who bought.
+    buy = clicked.length ? clicked.filter((r) => r.bought).length / clicked.length : 0;
+    buySource = "ladder";
+  }
+  return {
+    scores: {
+      stop: n ? (100 * stopped.length) / n : 0,
+      hold: stopped.length ? (100 * watched.length) / stopped.length : 0,
+      click: watched.length ? (100 * clicked.length) / watched.length : 0,
+      buy: 100 * buy,
+    },
+    buySource,
+  };
+}
+
+/** Deterministic random numbers, so re-aggregating gives the same ranges. */
+export function makeRng(seed = 7) {
+  let s = seed;
+  return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+}
+
+export type BootstrapOut = { low: number; high: number; winChance: number };
+
+/**
+ * Re-samples each option's reactions (with replacement) many times.
+ * Gives a 90% range for each option's overall score and how often each option comes out #1.
+ */
+export function bootstrapOverall(groups: ScoredReaction[][], w: Record<StageKey, number>, iterations = 400): BootstrapOut[] {
+  const rnd = makeRng(11);
+  const samples: number[][] = groups.map(() => []);
+  const wins = groups.map(() => 0);
+  for (let b = 0; b < iterations; b++) {
+    let best = -1;
+    let bestIdx = -1;
+    groups.forEach((rs, i) => {
+      if (!rs.length) {
+        samples[i].push(0);
+        return;
+      }
+      const draw: ScoredReaction[] = new Array(rs.length);
+      for (let j = 0; j < rs.length; j++) draw[j] = rs[Math.floor(rnd() * rs.length)];
+      const v = overallScore(stageScores(draw).scores, w);
+      samples[i].push(v);
+      if (v > best) {
+        best = v;
+        bestIdx = i;
+      }
+    });
+    if (bestIdx >= 0) wins[bestIdx]++;
+  }
+  return samples.map((xs, i) => {
+    const s = [...xs].sort((a, b) => a - b);
+    return {
+      low: s.length ? s[Math.floor(0.05 * s.length)] : 0,
+      high: s.length ? s[Math.min(s.length - 1, Math.floor(0.95 * s.length))] : 0,
+      winChance: wins[i] / iterations,
+    };
+  });
+}
+
+/** 🔴 Draft thresholds on the width of the 90% range (score points). */
+export function confidenceLabel(low: number, high: number): "high" | "medium" | "low" {
+  const width = high - low;
+  if (width <= 8) return "high";
+  if (width <= 16) return "medium";
+  return "low";
+}
+
+export function meanDist(dists: number[][]) {
+  if (!dists.length) return null;
+  const acc = [0, 0, 0, 0, 0];
+  for (const d of dists) for (let k = 0; k < 5; k++) acc[k] += d[k] / dists.length;
+  return acc;
+}

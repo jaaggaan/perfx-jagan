@@ -23,6 +23,9 @@ export const PERMISSIONS = {
   studio: [F, P, C, S],
   deploy: [F, P, S],
   ledger_edit: [F, P, S],
+  // Added 15 Nov 2026 (Claude's call, same roles as running simulations / approving — flagged for review)
+  ask_audience: [F, P, S],
+  share_results: [F, P, S],
 } satisfies Record<string, RoleKey[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
