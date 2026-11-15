@@ -5,6 +5,7 @@ import { DemoBanner, Field, PageHeader } from "@/components/ui";
 import { can } from "@/lib/permissions";
 import { signedUrls } from "@/lib/thumbs";
 import { SimWizard } from "@/components/sim-wizard";
+import { brandTarget } from "@/lib/icp";
 import { DEFAULT_COST_CAP_INR, GOALS, OPTIONS_MAX, OPTIONS_MIN, PRESETS } from "@/lib/config";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -52,6 +53,7 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
           untagged: c.tags_source === "none" && !c.description,
         }))}
         presets={Object.entries(PRESETS).map(([key, p]) => ({ key, label: p.label, agents: p.agents, description: p.description }))}
+        audience={brandTarget(ctx.brand)}
         min={OPTIONS_MIN}
         max={OPTIONS_MAX}
         defaults={{

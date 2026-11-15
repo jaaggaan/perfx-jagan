@@ -31,7 +31,7 @@ import {
   type Mix,
   type Target,
 } from "./audience";
-import { generatePersonas } from "@/lib/personas/enrich";
+import { buildPersonas } from "@/lib/personas/builder";
 import { callClaude, extractJson } from "./claude";
 import { anchorEmbeddings, embedTexts, embeddingsEnabled } from "./embed";
 import {
@@ -110,6 +110,7 @@ export async function createSimulation(input: {
 }) {
   const db = createAdminClient();
   const preset = PRESETS[input.preset];
+  const size = input.target?.customer_type === "b2b" ? preset.agentsB2b : preset.agents;
   const campaignType = input.campaignType ?? "prospecting";
   const mix = normaliseMix(input.mix, campaignType);
 
@@ -138,9 +139,9 @@ export async function createSimulation(input: {
       scoring_version: SCORING_VERSION,
       persona_set_version: VERSIONS.personaSet,
       model: MODELS.reactions,
-      agents_per_run: preset.agents,
+      agents_per_run: size,
       repeat_runs: preset.runs,
-      sample_size: preset.agents,
+      sample_size: size,
       campaign_type: campaignType,
       target: input.target ?? {},
       audience_mix: mix,
@@ -174,7 +175,15 @@ export async function createSimulation(input: {
   return sim.id as string;
 }
 
-const AUDIENCE_COLS = "id, code, age, gender, tier, languages, income, income_month_inr, meta_interests, profile";
+const AUDIENCE_COLS = "id, code, age, gender, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status";
+
+/** Remembers which segments brands ask for, so the nightly agent builds them ahead. */
+async function noteDemand(target: Target) {
+  const db = createAdminClient();
+  const key = JSON.stringify({ ...target, description: undefined });
+  const { data } = await db.from("segment_demand").select("requests").eq("segment_key", key).maybeSingle();
+  await db.from("segment_demand").upsert({ segment_key: key, target: { ...target, description: undefined }, persona_type: target.customer_type ?? "b2c", requests: (data?.requests ?? 0) + 1, last_requested_at: new Date().toISOString() });
+}
 
 async function matchedPersonas(target: Target) {
   const db = createAdminClient();
@@ -219,14 +228,19 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   const target = (sim.target ?? {}) as Target;
   const need = Number(sim.sample_size ?? sim.agents_per_run);
   let matched = await matchedPersonas(target);
+  // Coverage before any building: ready (enough people) / topped_up (half or more) / new_audience (built mostly from data)
+  if (!sim.audience_quality) {
+    const quality = matched.length >= need ? "ready" : matched.length >= need / 2 ? "topped_up" : "new_audience";
+    await db.from("simulations").update({ audience_quality: quality }).eq("id", simulationId);
+  }
 
   const short = need - matched.length;
-  const canGenerate = Number(sim.generated_count) < MAX_GENERATED_PER_RUN && Number(sim.prepare_attempts) < 8 && Number(sim.cost_inr) < Number(sim.cost_cap_inr);
+  const canGenerate = Number(sim.generated_count) < MAX_GENERATED_PER_RUN && Number(sim.prepare_attempts) < 30 && Number(sim.cost_inr) < Number(sim.cost_cap_inr);
   if (short > 0 && canGenerate) {
     await db.from("simulations").update({ personas_needed: short }).eq("id", simulationId);
     if (!allowGenerate) return; // the next step (run page or background) generates
     const count = Math.min(short, GENERATE_BATCH * GENERATE_CALLS_PER_STEP, MAX_GENERATED_PER_RUN - Number(sim.generated_count));
-    const { made, costInr } = await generatePersonas(target, count, simulationId);
+    const { made, costInr } = await buildPersonas(target, count, simulationId);
     await db
       .from("simulations")
       .update({ generated_count: Number(sim.generated_count) + made, prepare_attempts: Number(sim.prepare_attempts) + 1 })
@@ -240,6 +254,8 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
     await db.from("simulations").update({ status: "failed", error: "No personas match this audience, and none could be generated." }).eq("id", simulationId);
     return;
   }
+
+  await noteDemand(target);
 
   const sample = seededShuffle(matched.map((p) => p.id), simulationId).slice(0, need);
   const states = assignBrandStates(sample, sim.audience_mix as Mix, simulationId);

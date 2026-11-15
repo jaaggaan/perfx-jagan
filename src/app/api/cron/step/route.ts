@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { stepSimulation } from "@/lib/engine/run";
+import { nightlyTopUpTick } from "@/lib/personas/topup";
 
 export const maxDuration = 60;
 const BUDGET_MS = 45_000; // stop starting new steps after this, so the function ends in time
@@ -32,7 +33,9 @@ export async function POST(req: Request) {
     steps += running.length;
     await new Promise((r) => setTimeout(r, 1000)); // avoid a tight loop while notes are being written elsewhere
   }
-  return NextResponse.json({ ok: true, steps, ms: Date.now() - started });
+  // Quiet minute at night: build ahead for thin segments brands asked for
+  const topup = steps === 0 ? await nightlyTopUpTick().catch(() => null) : null;
+  return NextResponse.json({ ok: true, steps, topup, ms: Date.now() - started });
 }
 
 export const GET = POST;

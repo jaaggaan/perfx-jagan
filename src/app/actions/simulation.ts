@@ -8,8 +8,8 @@ import { askAudience } from "@/lib/engine/ask";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomBytes } from "crypto";
 import { assertCan } from "@/lib/permissions";
+import { targetFromForm } from "@/lib/target-form";
 import { CAMPAIGN_TYPES, SHARE_LINK_DAYS, DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type CampaignType, type GoalKey, type PresetKey } from "@/lib/config";
-import { META_INTERESTS } from "@/lib/personas/schema";
 import type { Target } from "@/lib/engine/audience";
 
 export async function startSimulation(formData: FormData) {
@@ -72,19 +72,7 @@ export async function startSimulation(formData: FormData) {
 
   const campaignType = String(formData.get("campaign_type") ?? "prospecting") as CampaignType;
   if (!(campaignType in CAMPAIGN_TYPES)) throw new Error("Invalid campaign type");
-  const num = (k: string) => {
-    const v = Number(formData.get(k));
-    return Number.isFinite(v) && v > 0 ? v : undefined;
-  };
-  const target: Target = {
-    age_min: num("age_min"),
-    age_max: num("age_max"),
-    genders: formData.getAll("gender").map(String).filter((g) => ["F", "M"].includes(g)),
-    tiers: formData.getAll("tier").map(String).filter((t) => ["Tier 1", "Tier 2", "Tier 3"].includes(t)),
-    interests: formData.getAll("interest").map(String).filter((i) => (META_INTERESTS as readonly string[]).includes(i)),
-    languages: String(formData.get("languages") ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 6),
-    income_min: num("income_min"),
-  };
+  const target: Target = targetFromForm(formData);
   const mix = { cold: Number(formData.get("mix_cold") ?? 0) / 100, warm: Number(formData.get("mix_warm") ?? 0) / 100, past_buyer: Number(formData.get("mix_past_buyer") ?? 0) / 100 };
 
   const capRaw = Number(formData.get("cost_cap_inr"));

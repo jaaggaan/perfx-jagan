@@ -40,9 +40,10 @@ export const VERSIONS = {
 } as const;
 
 /** Quick / Deep presets. Each persona × option × run is one AI call. */
+/** Sizes follow ad-testing norms (100–200+ per ad; 30–50 per group in B2B). 🔴 Raised 16 Nov 2026, tune on the ledger. */
 export const PRESETS = {
-  quick: { label: "Quick", agents: 100, runs: 1, description: "100 people from your target audience. Fast first look." },
-  deep: { label: "Deep", agents: 300, runs: 1, description: "300 people from your target audience. Steadier, finer segment splits." },
+  quick: { label: "Quick", agents: 200, agentsB2b: 100, runs: 1, description: "A fast first look at how your customers react." },
+  deep: { label: "Deep", agents: 400, agentsB2b: 200, runs: 1, description: "Steadier ranking and finer splits by segment. Takes longer." },
 } as const;
 export type PresetKey = keyof typeof PRESETS;
 
@@ -118,8 +119,8 @@ export type CampaignType = keyof typeof CAMPAIGN_TYPES;
 
 /** Below this many matched people, the run generates more test personas for the target (🔴). */
 export const GENERATE_BATCH = 3; // personas per generate call (keeps each call well under the 60 s function limit)
-export const GENERATE_CALLS_PER_STEP = 6;
-export const MAX_GENERATED_PER_RUN = 300;
+export const GENERATE_CALLS_PER_STEP = 12;
+export const MAX_GENERATED_PER_RUN = 400;
 
 /** Security limits (15 Nov 2026, Claude's call — flagged for review). */
 export const SHARE_LINK_DAYS = 30;

@@ -16,6 +16,13 @@ export type Target = {
   interests?: string[]; // META_INTERESTS
   languages?: string[]; // matched as substrings of the persona's languages
   income_min?: number; // household ₹ per month
+  customer_type?: "b2c" | "b2b";
+  // B2B only (any of)
+  roles?: string[];
+  company_sizes?: string[];
+  industries?: string[];
+  /** The brand's own words, kept for the persona builder's context. */
+  description?: string;
 };
 
 export type AudiencePersona = {
@@ -29,6 +36,8 @@ export type AudiencePersona = {
   income_month_inr: number | null;
   meta_interests: string[] | null;
   profile: Record<string, unknown> | null;
+  persona_type?: string | null;
+  pool_status?: string | null;
 };
 
 export type BrandState = "cold" | "warm" | "past_buyer";
@@ -40,12 +49,24 @@ export function describeTarget(t: Target) {
   if (t.tiers?.length) parts.push(t.tiers.join(", "));
   if (t.interests?.length) parts.push(`into ${t.interests.join(", ")}`);
   if (t.languages?.length) parts.push(`speaks ${t.languages.join(" / ")}`);
+  if (t.customer_type === "b2b") {
+    if (t.roles?.length) parts.push(t.roles.join(" / "));
+    if (t.company_sizes?.length) parts.push(`companies of ${t.company_sizes.join(", ")}`);
+    if (t.industries?.length) parts.push(`in ${t.industries.join(", ")}`);
+  }
   if (t.income_min) parts.push(`household ≥ ₹${t.income_min.toLocaleString("en-IN")}/month`);
   return parts.join(" · ") || "Everyone (no target set)";
 }
 
 /** Interest filter is soft: a persona with no interest tags yet (not enriched) still counts. */
 export function matchesTarget(p: AudiencePersona, t: Target) {
+  if (p.pool_status === "rejected") return false;
+  if ((p.persona_type ?? "b2c") !== (t.customer_type ?? "b2c")) return false;
+  if (t.customer_type === "b2b") {
+    const prof = (p.profile ?? {}) as Record<string, unknown>;
+    const has = (want: string[] | undefined, v: unknown) => !want?.length || want.some((w) => String(v ?? "").toLowerCase().includes(w.toLowerCase()));
+    if (!has(t.roles, prof.role) || !has(t.company_sizes, prof.company_size) || !has(t.industries, prof.industry)) return false;
+  }
   if (t.age_min && (p.age ?? 0) < t.age_min) return false;
   if (t.age_max && (p.age ?? 999) > t.age_max) return false;
   if (t.genders?.length && !t.genders.includes(p.gender ?? "")) return false;

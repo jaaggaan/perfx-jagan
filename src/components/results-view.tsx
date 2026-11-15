@@ -5,6 +5,9 @@ import { describeTarget, type Target } from "@/lib/engine/audience";
 import { CAMPAIGN_TYPES } from "@/lib/config";
 import { hasSignal } from "@/lib/signal";
 
+/** 🔴 Segment splits smaller than this are noise; hidden (industry norm ~100 per group for B2C). */
+const MIN_SEGMENT_N = 100;
+
 export type ResultRow = {
   id: string;
   option_id: string;
@@ -134,7 +137,7 @@ function WhyFix({ r }: { r: ResultRow }) {
           {(["tier", "gender", "price_sensitivity"] as const).map((k) => (
             <div key={k}>
               <div className="font-medium capitalize">{k.replace("_", " ")} · click</div>
-              {Object.entries(r.segments?.[k] ?? {}).map(([seg, v]) => <div key={seg}>{seg}: {pct(v.click_rate, 0)} <span className="text-stone-400">(n={v.n})</span></div>)}
+              {Object.entries(r.segments?.[k] ?? {}).filter(([, v]) => v.n >= MIN_SEGMENT_N).map(([seg, v]) => <div key={seg}>{seg}: {pct(v.click_rate, 0)} <span className="text-stone-400">(n={v.n})</span></div>)}
             </div>
           ))}
         </div>
@@ -285,7 +288,14 @@ export function QuestionList({ questions, labelOf }: { questions: QuestionRow[];
   );
 }
 
-export function AudienceSummary({ sim }: { sim: { campaign_type: string | null; target: Record<string, unknown> | null; audience_mix: Record<string, number> | null; agents_per_run: number; sample_size: number | null; matched_count: number | null; generated_count: number | null } }) {
+const QUALITY: Record<string, { label: string; note: string }> = {
+  ready: { label: "Ready audience", note: "Enough people like your customer were already in our population." },
+  topped_up: { label: "Topped up", note: "We added new people like your customer, built from Indian population data, before the run." },
+  new_audience: { label: "New audience · directional", note: "This audience was built mostly for this run. Treat results as directional until checked against real results." },
+};
+
+export function AudienceSummary({ sim }: { sim: { campaign_type: string | null; target: Record<string, unknown> | null; audience_mix: Record<string, number> | null; agents_per_run: number; sample_size: number | null; matched_count: number | null; generated_count: number | null; audience_quality?: string | null } }) {
+  const q = sim.audience_quality ? QUALITY[sim.audience_quality] : null;
   const mix = sim.audience_mix ?? {};
   const label = sim.campaign_type ? (CAMPAIGN_TYPES as Record<string, { label: string }>)[sim.campaign_type]?.label : null;
   return (
@@ -297,8 +307,13 @@ export function AudienceSummary({ sim }: { sim: { campaign_type: string | null; 
         <div>{Math.round((mix.cold ?? 1) * 100)}% cold · {Math.round((mix.warm ?? 0) * 100)}% warm · {Math.round((mix.past_buyer ?? 0) * 100)}% past buyers</div>
       </div>
       <div>
-        <div className="text-xs text-stone-500">People</div>
-        <div>{sim.agents_per_run} people from your audience</div>
+        <div className="text-xs text-stone-500">Audience</div>
+        <div className="font-medium">{q?.label ?? "Your customer"}</div>
+        <details className="mt-1 text-xs text-faint">
+          <summary className="cursor-pointer select-none hover:text-fg">Details</summary>
+          <p className="mt-1">{q?.note}</p>
+          <p className="mt-1 font-mono">{sim.agents_per_run} people · {sim.generated_count ?? 0} newly built</p>
+        </details>
       </div>
     </div>
   );

@@ -114,7 +114,7 @@ export function RunProgress({ simulationId, initial, internal = false, goal }: {
         <div className="glass relative overflow-hidden rounded-2xl p-5 lg:col-span-2">
           <div className="flex flex-wrap items-center gap-3">
             <span className="h-2 w-2 animate-pulse rounded-full bg-cyan shadow-[0_0_10px_var(--c-cyan)]" aria-hidden="true" />
-            <span className="text-[15px] font-semibold">{total ? `${total} people from your target audience` : "Building your audience"}</span>
+            <span className="text-[15px] font-semibold">{total ? "People like your customer are seeing your ads" : "Building an audience like your customer"}</span>
             <span className="text-[13px] text-stone-500">each sees every ad in a feed, sound off</span>
             <span className="ml-auto font-mono text-[13px]">{pctDone}%</span>
           </div>

@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { AudienceFields } from "@/components/audience-fields";
 import { Thumb } from "@/components/thumb";
+import type { Target } from "@/lib/engine/audience";
 import { PendingButton } from "@/components/button";
 
 type Goal = { key: string; label: string; desc: string };
@@ -40,6 +41,7 @@ export function SimWizard({
   canRun,
   blockedReason,
   teamOnly,
+  audience,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   goals: Goal[];
@@ -52,6 +54,7 @@ export function SimWizard({
   canRun: boolean;
   blockedReason?: string;
   teamOnly?: ReactNode;
+  audience?: Target;
 }) {
   const [step, setStep] = useState(0);
   const [goal, setGoal] = useState(defaults.goal);
@@ -171,7 +174,7 @@ export function SimWizard({
         </Section>
 
         <Section show={step === 2} title="Who should see them?" sub="Set it up like a Meta ad set. We draw matching people from the simulated Indian population.">
-          <AudienceFields />
+          <AudienceFields defaults={audience} />
         </Section>
 
         <Section show={step === 3} title="Where and when will it run?" sub="Context changes behaviour: a Diwali feed is not a normal week.">
@@ -222,7 +225,6 @@ export function SimWizard({
                 className={`flex flex-col gap-2 rounded-2xl border p-5 text-left transition ${preset === x.key ? "border-indigo-500 bg-indigo-50" : "border-line hover:border-line-strong"}`}
               >
                 <span className="text-[15px] font-semibold">{x.label}</span>
-                <span className="font-mono text-3xl tracking-[-0.02em]">{x.agents} people</span>
                 <span className="text-[13px] text-muted">{x.description}</span>
               </button>
             ))}
@@ -236,7 +238,7 @@ export function SimWizard({
               ["Test", name || "Untitled test"],
               ["Goal", g?.label ?? ""],
               ["Ads", `${count} selected`],
-              ["People", p ? `${p.agents} (${p.label})` : ""],
+              ["Depth", p?.label ?? ""],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-line p-4">
                 <dt className="eyebrow">{k}</dt>
@@ -274,12 +276,12 @@ export function SimWizard({
         <dl className="flex flex-col gap-2.5 text-[13px]">
           <div className="flex"><dt className="text-faint">Goal</dt><dd className="ml-auto text-right">{g?.label}</dd></div>
           <div className="flex"><dt className="text-faint">Ads</dt><dd className="ml-auto font-mono">{count}</dd></div>
-          <div className="flex"><dt className="text-faint">People</dt><dd className="ml-auto font-mono">{p?.agents}</dd></div>
+          <div className="flex"><dt className="text-faint">Depth</dt><dd className="ml-auto">{p?.label}</dd></div>
         </dl>
         <div className="h-px bg-line" />
         <div>
           <div className="eyebrow">Time</div>
-          <div className="mt-1 text-[15px]">{p && p.agents > 150 ? "About 8–12 minutes" : "About 3–5 minutes"}</div>
+          <div className="mt-1 text-[15px]">{preset === "deep" ? "About 10–15 minutes" : "About 5–8 minutes"}</div>
           <p className="mt-1 text-xs text-faint">Runs in the background. Come back any time.</p>
         </div>
       </aside>

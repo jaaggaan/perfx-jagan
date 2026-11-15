@@ -8,6 +8,7 @@ import { listAccountsAndPages } from "@/lib/meta/lists";
 import { saveMetaAccount, disconnectMeta, syncFromMeta } from "@/app/actions/meta";
 import { SubmitButton } from "@/components/submit-button";
 import { can } from "@/lib/permissions";
+import { CustomerTab } from "./customer";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -41,6 +42,7 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   const metaReady = metaConfigured();
   const meta = b && tab === "data" && metaReady ? await brandConnection(b.id).catch(() => null) : null;
   const metaLists = meta ? await listAccountsAndPages(meta.token) : null;
+  const customerMeta = b && tab === "customer" && metaReady ? await brandConnection(b.id).catch(() => null) : null;
   const META_MSG: Record<string, { tone: "green" | "amber" | "red"; text: string }> = {
     connected: { tone: "green", text: "Meta connected. Now choose the ad account and Page to use." },
     cancelled: { tone: "amber", text: "Meta login was cancelled." },
@@ -92,6 +94,7 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
           active={tab}
           tabs={[
             { key: "profile", label: "Profile, products, goals", href: "/brand" },
+            { key: "customer", label: "Ideal customer", href: "/brand?tab=customer" },
             { key: "data", label: "Data & connections", href: "/brand?tab=data" },
             { key: "consent", label: "Consent & data rights", href: "/brand?tab=consent" },
           ]}
@@ -163,6 +166,10 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
           </fieldset>
         </form>
       </Card>
+      ) : null}
+
+      {b && tab === "customer" ? (
+        <CustomerTab brand={b as unknown as Record<string, unknown>} canEdit={canEdit} metaConnected={Boolean(customerMeta?.ad_account_id)} msg={sp.customer_msg} />
       ) : null}
 
       {b && tab === "data" ? (

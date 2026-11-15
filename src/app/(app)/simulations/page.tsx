@@ -57,7 +57,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
         <div className="glass overflow-x-auto rounded-2xl p-2">
           <table className="table min-w-[860px]">
             <thead>
-              <tr><th>Simulation</th><th>Goal</th><th>Status</th><th>Audience&apos;s pick</th><th>Win chance</th><th>People</th>{ctx.isAdmin ? <th>AI cost</th> : null}<th>Date</th></tr>
+              <tr><th>Simulation</th><th>Goal</th><th>Status</th><th>Audience&apos;s pick</th><th>Win chance</th>{ctx.isAdmin ? <><th>People</th><th>AI cost</th></> : null}<th>Date</th></tr>
             </thead>
             <tbody>
               {shown.map((s) => {
@@ -76,8 +76,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
                     <td><Badge tone={st.tone}>{st.t}</Badge></td>
                     <td className="max-w-56 truncate">{hidden ? <span className="text-faint">Hidden until you pick</span> : !clear && top ? <span className="text-faint">No clear winner</span> : top?.simulation_options?.label ?? "–"}</td>
                     <td className="font-mono">{!hidden && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
-                    <td className="font-mono">{s.agents_per_run ?? "–"}</td>
-                    {ctx.isAdmin ? <td className="font-mono text-xs text-faint">{inr(s.cost_inr, 2)}</td> : null}
+                    {ctx.isAdmin ? <><td className="font-mono">{s.agents_per_run ?? "–"}</td><td className="font-mono text-xs text-faint">{inr(s.cost_inr, 2)}</td></> : null}
                     <td className="text-faint">{date(s.created_at)}</td>
                   </tr>
                 );

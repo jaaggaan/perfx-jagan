@@ -67,7 +67,7 @@ export async function generatePersonasAction(formData: FormData) {
     interests: formData.getAll("interest").map(String),
     languages: String(formData.get("languages") ?? "").split(",").map((x) => x.trim()).filter(Boolean),
   };
-  const { generatePersonas } = await import("@/lib/personas/enrich");
-  await generatePersonas(target, count, null);
+  const { buildPersonas } = await import("@/lib/personas/builder");
+  await buildPersonas({ ...target, customer_type: formData.get("customer_type") === "b2b" ? "b2b" : "b2c" }, count, null);
   redirect("/admin?tab=personas");
 }
