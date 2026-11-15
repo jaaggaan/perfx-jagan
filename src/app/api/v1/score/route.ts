@@ -21,7 +21,7 @@ const Body = z.object({
       age_min: z.number().int().min(13).max(90).optional(),
       age_max: z.number().int().min(13).max(90).optional(),
       genders: z.array(z.enum(["F", "M"])).optional(),
-      tiers: z.array(z.enum(["Tier 1", "Tier 2", "Tier 3"])).optional(),
+      tiers: z.array(z.enum(["Tier 1", "Tier 2", "Tier 3", "Rural"])).optional(),
       interests: z.array(z.enum(META_INTERESTS)).optional(),
       languages: z.array(z.string().max(30)).max(6).optional(),
       income_min: z.number().min(0).optional(),

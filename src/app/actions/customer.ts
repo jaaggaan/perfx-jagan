@@ -23,7 +23,7 @@ const TARGET_SCHEMA = {
     age_min: { type: "integer" },
     age_max: { type: "integer" },
     genders: arr(["F", "M"]),
-    tiers: arr(["Tier 1", "Tier 2", "Tier 3"]),
+    tiers: arr(["Tier 1", "Tier 2", "Tier 3", "Rural"]),
     interests: arr(META_INTERESTS),
     languages: arr(),
     income_min: { type: "integer", description: "household ₹ per month; omit if unknown" },
@@ -36,7 +36,7 @@ const TARGET_SCHEMA = {
 };
 
 const RULES = `Rules: India only. Leave a field out when there is no real basis for it (empty = everyone). Genders "F"/"M"; both or empty = everyone.
-Tiers: Tier 1 = metros, Tier 2 = large cities, Tier 3 = smaller towns. B2B only if the brand sells to businesses.`;
+Tiers: Tier 1 = 8 metros, Tier 2 = cities of 5–50 lakh, Tier 3 = smaller towns, Rural = villages. B2B only if the brand sells to businesses.`;
 
 function clean(t: Target): Target {
   const out: Target = { ...t };

@@ -121,7 +121,7 @@ export function TargetFields({ defaults, note }: { defaults?: Target; note?: str
           <div className="text-sm">
             <span className="text-xs text-stone-500">City tier</span>
             <div className="flex gap-3 pt-2">
-              {["Tier 1", "Tier 2", "Tier 3"].map((t) => <label key={t} className="flex items-center gap-1"><input type="checkbox" name="tier" value={t} defaultChecked={d.tiers?.includes(t)} /> {t.replace("Tier ", "T")}</label>)}
+              {["Tier 1", "Tier 2", "Tier 3", "Rural"].map((t) => <label key={t} className="flex items-center gap-1"><input type="checkbox" name="tier" value={t} defaultChecked={d.tiers?.includes(t)} /> {t.replace("Tier ", "T")}</label>)}
             </div>
           </div>
         </div>

@@ -13,7 +13,7 @@ export function targetFromForm(formData: FormData): Target {
     age_min: num("age_min"),
     age_max: num("age_max"),
     genders: list("gender").filter((g) => ["F", "M"].includes(g)),
-    tiers: list("tier").filter((t) => ["Tier 1", "Tier 2", "Tier 3"].includes(t)),
+    tiers: list("tier").filter((t) => ["Tier 1", "Tier 2", "Tier 3", "Rural"].includes(t)),
     interests: list("interest").filter((i) => (META_INTERESTS as readonly string[]).includes(i)),
     languages: String(formData.get("languages") ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 6),
     income_min: num("income_min"),
