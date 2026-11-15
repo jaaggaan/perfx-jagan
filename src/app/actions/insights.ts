@@ -29,7 +29,8 @@ export async function analyseMyAds() {
   let out;
   try {
     out = await analysePerformance({ brand: ctx.brand.name, category: ctx.brand.category, items, tags });
-  } catch {
+  } catch (e) {
+    console.error("analyseMyAds failed", e instanceof Error ? e.message : e);
     redirect("/discovery?analyse_error=failed");
   }
   await supabase.from("brand_insights").insert({
