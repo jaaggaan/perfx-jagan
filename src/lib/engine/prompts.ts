@@ -124,7 +124,7 @@ export function optionBlock(o: OptionForPrompt) {
 
 export function reactionUserPrompt(ctx: SimContext, option: OptionForPrompt, personas: PersonaForPrompt[], situation?: Record<string, string>) {
   return `Brand: ${ctx.brand_name ?? "unknown"} (${ctx.category ?? "category not given"}). Brand familiarity: ${ctx.brand_familiarity ?? "unknown"}.
-Placement: ${ctx.placement ?? "Instagram Reels / Feed"}. Season: ${ctx.season ?? "normal week"}.${ctx.competitors ? ` Competing ads in feed: ${ctx.competitors}.` : ""}${ctx.price_note ? ` ${ctx.price_note}` : ""}
+Placement: ${ctx.placement === "All placements" ? "All placements (each person sees it where they usually scroll, given on their line)" : ctx.placement ?? "Instagram Reels / Feed"}. Season: ${ctx.season ?? "normal week"}.${ctx.competitors ? ` Competing ads in feed: ${ctx.competitors}.` : ""}${ctx.price_note ? ` ${ctx.price_note}` : ""}
 
 THE AD
 ${optionBlock(option)}

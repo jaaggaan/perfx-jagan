@@ -20,6 +20,8 @@ import {
   deliveryWeight,
   exposureFor,
   isEngagedShopper,
+  placementFor,
+  ALL_PLACEMENTS,
   matchesTarget,
   normaliseMix,
   stateLine,
@@ -391,7 +393,8 @@ export async function stepSimulation(simulationId: string) {
             brandState: state,
             engagedShopper: isEngagedShopper(p.profile ?? null),
           });
-          return [p.id, { state, exposure, weight, line: stateLine(state, a?.state_detail ?? null, exposure) }];
+          const where = ctx.placement === ALL_PLACEMENTS ? `; sees it in ${placementFor(simulationId, p.id, (p.profile as Record<string, unknown>) ?? null)}` : "";
+          return [p.id, { state, exposure, weight, line: stateLine(state, a?.state_detail ?? null, exposure) + where }];
         }),
       );
       try {

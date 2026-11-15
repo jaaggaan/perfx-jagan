@@ -178,7 +178,8 @@ export function SimWizard({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="label">Placement</span>
-              <select name="placement" className="input">
+              <select name="placement" className="input" defaultValue="All placements">
+                <option value="All placements">All placements (recommended)</option>
                 <option>Instagram Reels</option>
                 <option>Instagram Feed</option>
                 <option>Instagram Stories</option>

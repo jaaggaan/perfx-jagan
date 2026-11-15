@@ -177,3 +177,37 @@ export function isEngagedShopper(profile: Record<string, unknown> | null) {
   const t = String(profile?.ad_purchase_history ?? "").toLowerCase();
   return /shop now|bought|purchased|orders? from (insta|facebook|ads)/.test(t) && !/never/.test(t);
 }
+
+
+/** "All placements" (like Meta Advantage+): each person sees the ad where they usually scroll. */
+export const ALL_PLACEMENTS = "All placements";
+// 🔴 Default split when a persona's profile doesn't say where they scroll. Assumption, not Meta data.
+const DEFAULT_PLACEMENT_MIX: [string, number][] = [
+  ["Instagram Reels", 0.35],
+  ["Instagram Feed", 0.25],
+  ["Facebook Feed", 0.25],
+  ["Instagram Stories", 0.15],
+];
+const PLACEMENT_WORDS: [RegExp, string][] = [
+  [/reel/i, "Instagram Reels"],
+  [/stor(y|ies)/i, "Instagram Stories"],
+  [/facebook|fb/i, "Facebook Feed"],
+  [/feed|instagram|insta/i, "Instagram Feed"],
+];
+
+export function placementFor(simulationId: string, personaId: string, profile: Record<string, unknown> | null) {
+  const raw = profile ? String((profile as Record<string, unknown>).placements ?? "") : "";
+  // Placements the persona says they use, minus ones they say they rarely use
+  const used = PLACEMENT_WORDS.filter(([re]) => {
+    const m = raw.match(new RegExp(`[^.;,]*${re.source}[^.;,]*`, "i"));
+    return m && !/rarely|never|don.t|not/i.test(m[0]);
+  }).map(([, name]) => name);
+  const pool: [string, number][] = used.length ? DEFAULT_PLACEMENT_MIX.filter(([n]) => used.includes(n)) : DEFAULT_PLACEMENT_MIX;
+  const total = pool.reduce((a, [, w]) => a + w, 0);
+  let r = hash01(simulationId, personaId, "placement") * total;
+  for (const [name, w] of pool) {
+    r -= w;
+    if (r <= 0) return name;
+  }
+  return pool[pool.length - 1][0];
+}
