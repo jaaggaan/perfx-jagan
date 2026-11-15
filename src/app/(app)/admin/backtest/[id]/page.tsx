@@ -41,7 +41,7 @@ export default async function BacktestPage({ params }: { params: Promise<{ id: s
   const rho = spearman(withActual.map((r) => Number(r.score)), withActual.map((r) => r.actualCtr ?? 0));
   const topPick = rows[0];
   const topPickActualRank = topPick ? actualRank.indexOf(topPick.option_id) + 1 : null;
-  const running = sim.status === "running" || sim.status === "aggregating";
+  const running = ["preparing", "running", "aggregating", "diagnosing"].includes(sim.status);
 
   return (
     <div className="space-y-6">

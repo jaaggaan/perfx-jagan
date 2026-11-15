@@ -26,19 +26,21 @@ export function costInr(model: string, inputTokens: number, outputTokens: number
 
 /** Version tags stored on every run (gym-ready: runs stay comparable over time). */
 export const VERSIONS = {
-  engine: "engine-0.3", // 0.3: one AI call per persona (was 10 per call)
-  reactionPrompt: "react-0.3",
+  engine: "engine-0.4", // 0.4: audience targeting, campaign types, repeat views, Meta-style delivery
+  reactionPrompt: "react-0.4",
   diagnosisPrompt: "diag-0.1",
   askPrompt: "ask-0.1",
   copyPrompt: "copy-0.1",
-  taggingPrompt: "tag-0.1",
-  personaSet: process.env.PERFX_PERSONA_SET ?? "test-v1",
+  taggingPrompt: "tag-0.2",
+  enrichPrompt: "enrich-0.1",
+  generatePrompt: "gen-0.1",
+  personaSet: process.env.PERFX_PERSONA_SET ?? "test-v2",
 } as const;
 
 /** Quick / Deep presets. Each persona × option × run is one AI call. */
 export const PRESETS = {
-  quick: { label: "Quick", agents: 50, runs: 1, description: "50 personas, 1 run. Fast first look." },
-  deep: { label: "Deep", agents: 100, runs: 2, description: "All 100 personas, 2 runs. Slower, steadier." },
+  quick: { label: "Quick", agents: 100, runs: 1, description: "100 people from your target audience. Fast first look." },
+  deep: { label: "Deep", agents: 300, runs: 1, description: "300 people from your target audience. Steadier, finer segment splits." },
 } as const;
 export type PresetKey = keyof typeof PRESETS;
 
@@ -70,3 +72,47 @@ export type RoleKey = keyof typeof ROLES;
 
 export const CONSENT_VERSION = "dpdp-v0.1";
 export const CONSENT_TEXT = `We (the brand) allow PerfX to store and use the ads, ad results and brand details we upload, only to run simulations and reports for us. Data is not shared with other brands; cross-brand learning uses only anonymised, pooled category figures. No personal data of our customers is sent to AI models. We can withdraw this consent at any time from Settings, and our data will be deleted on request. [DRAFT: replace with the lawyer-reviewed DPDP consent text before real pilots.]`;
+
+/**
+ * Campaign types set who is in the audience (cold / warm / past buyers) and how often they have
+ * already seen the ad. 🔴 Starting guesses (15 Nov 2026), editable per run; replace with each
+ * brand's own Meta numbers (frequency, new vs returning) once connected.
+ */
+export const CAMPAIGN_TYPES = {
+  prospecting: {
+    label: "Prospecting",
+    description: "New customers who haven't engaged with the brand.",
+    mix: { cold: 0.95, warm: 0.05, past_buyer: 0 },
+    exposures: [0.75, 0.2, 0.05], // share seeing it for the 1st, 2nd, 3rd+ time
+  },
+  retargeting: {
+    label: "Retargeting",
+    description: "Site visitors, cart drops, video viewers, page engagers.",
+    mix: { cold: 0, warm: 0.9, past_buyer: 0.1 },
+    exposures: [0.2, 0.4, 0.4],
+  },
+  retention: {
+    label: "Retention / repeat purchase",
+    description: "Past buyers, plus some engaged people.",
+    mix: { cold: 0, warm: 0.2, past_buyer: 0.8 },
+    exposures: [0.3, 0.4, 0.3],
+  },
+  advantage_sales: {
+    label: "Advantage+ sales",
+    description: "Meta mixes new and existing people on its own.",
+    mix: { cold: 0.75, warm: 0.2, past_buyer: 0.05 },
+    exposures: [0.6, 0.3, 0.1],
+  },
+  launch: {
+    label: "Launch / awareness",
+    description: "Brand-new product or brand; everyone is new.",
+    mix: { cold: 1, warm: 0, past_buyer: 0 },
+    exposures: [1, 0, 0],
+  },
+} as const;
+export type CampaignType = keyof typeof CAMPAIGN_TYPES;
+
+/** Below this many matched people, the run generates more test personas for the target (🔴). */
+export const GENERATE_BATCH = 3; // personas per generate call (keeps each call well under the 60 s function limit)
+export const GENERATE_CALLS_PER_STEP = 6;
+export const MAX_GENERATED_PER_RUN = 300;

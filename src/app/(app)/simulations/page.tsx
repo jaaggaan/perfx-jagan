@@ -6,6 +6,7 @@ import { GOALS, type GoalKey } from "@/lib/config";
 import { can } from "@/lib/permissions";
 
 const STATUS_TONE: Record<string, "gray" | "green" | "amber" | "red" | "indigo"> = {
+  preparing: "indigo",
   running: "indigo",
   aggregating: "indigo",
   diagnosing: "indigo",

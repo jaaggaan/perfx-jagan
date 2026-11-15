@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { signedUrlsAdmin } from "@/lib/thumbs";
-import { DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
+import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { PrintButton } from "@/components/share-tools";
 import { DemoBanner, date } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
@@ -16,7 +16,7 @@ export default async function SharedResult({ params }: { params: Promise<{ token
   const db = createAdminClient();
   const { data: sim } = await db
     .from("simulations")
-    .select("id, name, goal, status, is_demo, created_at, blind_pick_option_id, blind_pick_at, scoring_version, brands(name)")
+    .select("id, name, goal, status, is_demo, created_at, blind_pick_option_id, blind_pick_at, scoring_version, campaign_type, target, audience_mix, agents_per_run, sample_size, matched_count, generated_count, brands(name)")
     .eq("share_token", token)
     .maybeSingle();
   if (!sim || !["done", "capped"].includes(sim.status)) notFound();
@@ -49,6 +49,7 @@ export default async function SharedResult({ params }: { params: Promise<{ token
         <PrintButton />
       </header>
       {sim.is_demo ? <DemoBanner /> : null}
+      <AudienceSummary sim={sim} />
       <section className="space-y-3">
         <PickComparison results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} blindPickSkipped={!sim.blind_pick_option_id} />
       </section>

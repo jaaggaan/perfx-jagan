@@ -14,7 +14,7 @@ Next.js 16 (App Router) · Supabase (Postgres, Google + magic-link login, file s
 
 ### 1. Supabase project
 1. Create a project at supabase.com (region: Mumbai `ap-south-1`).
-2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_roles.sql`, then `supabase/migrations/0003_scoring_v2.sql`.
+2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_roles.sql`, then `supabase/migrations/0003_scoring_v2.sql`, then `supabase/migrations/0004_audience.sql`.
 3. **SQL Editor** → paste and run `supabase/seed_test_personas.sql` (loads the 100 test personas).
 4. **Project settings → API**: copy the Project URL, `anon` key and `service_role` key.
 
@@ -64,6 +64,13 @@ npm run dev
 - Work runs in small steps (so it fits Vercel's time limits): every minute in the background, and faster while the run page is open.
 - Every run stores its engine, prompt, persona-set and model versions, every LLM call (tokens, ₹ cost) and every persona reaction.
 - A hard ₹ cost cap per run stops it and reports what was collected.
+
+## Audience (engine 0.4)
+- **Persona question set** (`src/lib/personas/schema.ts`): 48 questions in 7 groups: extra demographics, psychographics, behaviour, media and content, Meta signals (life events, device/network, online roles, travel, migrant ties, engagement), questions and objections, ad preferences. Religion, caste, health, politics and sexuality are left out on purpose.
+- **Persona set `test-v2`** = the 100 hand-written personas (copied from `test-v1`) + personas generated to fill audience gaps. Admin → Test personas: *Fill question set* (Claude fills the 48 answers per persona, ~₹0.05 each), *Generate for a segment*, *Download CSV*.
+- **Target audience per run** (age, gender, tier, Meta interest categories, languages, income). If fewer people match than the preset needs (Quick 100, Deep 300), the run starts in *preparing* and generates more test personas for that audience (up to 300 per run, counted in the cost cap).
+- **Campaign type** sets the audience mix (cold / warm / past buyers) and repeat views; all editable per run. Each person gets a situation line (e.g. "added an item to cart 4 days ago; has seen this ad twice"), so fatigue and retargeting show up in reactions.
+- **Meta-style delivery**: each reaction gets a weight for how likely Meta would show that ad to that person (feed interests vs the ad's interest categories, engaged shopper, warm/past buyer). The main score uses these weights; the *same audience* score (everyone equal) is kept in Detailed numbers.
 
 ## How options are scored (scoring v0.2)
 | Stage | Score (0–100) | Real-world twin |
@@ -127,6 +134,8 @@ Enforced in server actions (`src/lib/permissions.ts`) and in the database (`0002
 - Goal weights and confidence thresholds are drafts, not fitted to data (calibration comes in V0).
 - The text-matching model (gte-small) is English; personas are asked to state buying intent in plain English.
 - Runs from before scoring v0.2 show no stage bars.
+- Campaign-type mixes, repeat-view shares and delivery weights are starting guesses, to be replaced by each brand's Meta numbers and calibrated in V0.
+- Generated personas are fictional and AI-written; the V0 population is built from public Indian data + our question set.
 - Videos are judged from their written description (no frame decoding yet).
 - Meta and Shopify are CSV / manual (API needs Meta App Review, V1).
 - No email or WhatsApp notifications.

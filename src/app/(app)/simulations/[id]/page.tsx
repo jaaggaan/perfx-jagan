@@ -5,7 +5,7 @@ import { signedUrls } from "@/lib/thumbs";
 import { Thumb } from "@/components/thumb";
 import { RunProgress } from "@/components/run-progress";
 import { askAudienceAction, cancelSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
-import { DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
+import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { CopyLink, PrintButton } from "@/components/share-tools";
 import { MAX_QUESTIONS_PER_SIM } from "@/lib/config";
 import { Badge, Button, Card, DemoBanner, LinkButton, PageHeader, date, inr } from "@/components/ui";
@@ -36,7 +36,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
     return { url: c?.file_path ? urls.get(c.file_path) : undefined, kind: c?.kind ?? "image", name: c?.name ?? "" };
   };
 
-  const isRunning = ["running", "aggregating", "diagnosing"].includes(sim.status);
+  const isRunning = ["preparing", "running", "aggregating", "diagnosing"].includes(sim.status);
   const labelOf = (optionId: string) => optionById.get(optionId)?.label ?? "Option";
   const finished = ["done", "capped"].includes(sim.status);
   const showResults = finished && Boolean(sim.blind_pick_at);
@@ -66,6 +66,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
         }
       />
       {sim.is_demo ? <DemoBanner /> : null}
+      <Card title="Campaign and audience"><AudienceSummary sim={sim} /></Card>
       {sim.error ? <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{sim.error}</p> : null}
 
       {isRunning ? (

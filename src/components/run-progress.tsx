@@ -24,7 +24,7 @@ export function RunProgress({ simulationId, initial }: { simulationId: string; i
           if (!res.ok) throw new Error(json.error ?? "Step failed");
           setP(json);
           failures = 0;
-          if (!["running", "aggregating", "diagnosing"].includes(json.status)) {
+          if (!["preparing", "running", "aggregating", "diagnosing"].includes(json.status)) {
             router.refresh();
             break;
           }
@@ -44,7 +44,7 @@ export function RunProgress({ simulationId, initial }: { simulationId: string; i
   }, [simulationId, router]);
 
   const pctDone = p.totalCalls ? Math.round((p.doneCalls / p.totalCalls) * 100) : 0;
-  const stage = p.status === "diagnosing" ? "Writing why + fix notes" : pctDone === 0 ? "Sampling personas" : pctDone < 100 ? "Personas reacting to your ads" : "Ranking results";
+  const stage = p.status === "preparing" ? "Finding people who match your audience (creating more test personas if needed)" : p.status === "diagnosing" ? "Writing why + fix notes" : pctDone === 0 ? "Sampling personas" : pctDone < 100 ? "Personas reacting to your ads" : "Ranking results";
 
   return (
     <div className="rounded-lg border border-stone-200 bg-white p-6">

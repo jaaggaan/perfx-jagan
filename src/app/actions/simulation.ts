@@ -8,7 +8,9 @@ import { askAudience } from "@/lib/engine/ask";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomBytes } from "crypto";
 import { assertCan } from "@/lib/permissions";
-import { DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type GoalKey, type PresetKey } from "@/lib/config";
+import { CAMPAIGN_TYPES, DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type CampaignType, type GoalKey, type PresetKey } from "@/lib/config";
+import { META_INTERESTS } from "@/lib/personas/schema";
+import type { Target } from "@/lib/engine/audience";
 
 export async function startSimulation(formData: FormData) {
   const ctx = await requireBrand();
@@ -68,6 +70,23 @@ export async function startSimulation(formData: FormData) {
   if (missing.length)
     throw new Error(`These options have no description or tags, so the audience can't "see" them: ${missing.map((m) => m.label).join(", ")}. Add a description or run auto-tag.`);
 
+  const campaignType = String(formData.get("campaign_type") ?? "prospecting") as CampaignType;
+  if (!(campaignType in CAMPAIGN_TYPES)) throw new Error("Invalid campaign type");
+  const num = (k: string) => {
+    const v = Number(formData.get(k));
+    return Number.isFinite(v) && v > 0 ? v : undefined;
+  };
+  const target: Target = {
+    age_min: num("age_min"),
+    age_max: num("age_max"),
+    genders: formData.getAll("gender").map(String).filter((g) => ["F", "M"].includes(g)),
+    tiers: formData.getAll("tier").map(String).filter((t) => ["Tier 1", "Tier 2", "Tier 3"].includes(t)),
+    interests: formData.getAll("interest").map(String).filter((i) => (META_INTERESTS as readonly string[]).includes(i)),
+    languages: String(formData.get("languages") ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 6),
+    income_min: num("income_min"),
+  };
+  const mix = { cold: Number(formData.get("mix_cold") ?? 0) / 100, warm: Number(formData.get("mix_warm") ?? 0) / 100, past_buyer: Number(formData.get("mix_past_buyer") ?? 0) / 100 };
+
   const capRaw = Number(formData.get("cost_cap_inr"));
   const simId = await createSimulation({
     brandId: ctx.brand.id,
@@ -76,6 +95,9 @@ export async function startSimulation(formData: FormData) {
     preset,
     costCapInr: capRaw > 0 ? capRaw : DEFAULT_COST_CAP_INR,
     createdBy: ctx.userId,
+    campaignType,
+    target,
+    mix,
     context: {
       placement: String(formData.get("placement") ?? "") || undefined,
       season: String(formData.get("season") ?? "") || undefined,
@@ -170,7 +192,7 @@ export async function cancelSimulation(formData: FormData) {
   assertCan(ctx, "run_simulations");
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
-  await supabase.from("simulations").update({ status: "cancelled" }).eq("id", simId).eq("brand_id", ctx.brand.id).eq("status", "running");
+  await supabase.from("simulations").update({ status: "cancelled" }).eq("id", simId).eq("brand_id", ctx.brand.id).in("status", ["preparing", "running"]);
   revalidatePath(`/simulations/${simId}`);
 }
 

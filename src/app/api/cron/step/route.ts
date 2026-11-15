@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   let steps = 0;
 
   while (Date.now() - started < BUDGET_MS) {
-    const { data: running } = await db.from("simulations").select("id").in("status", ["running", "diagnosing"]).order("created_at").limit(10);
+    const { data: running } = await db.from("simulations").select("id").in("status", ["preparing", "running", "diagnosing"]).order("created_at").limit(10);
     if (!running?.length) break;
     await Promise.all(running.map((s) => stepSimulation(s.id).catch(() => null)));
     steps += running.length;

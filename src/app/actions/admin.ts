@@ -50,3 +50,24 @@ export async function startBacktest(formData: FormData) {
   });
   redirect(`/admin/backtest/${id}`);
 }
+
+/** Admin: generate test personas for a segment (max 20 per click). */
+export async function generatePersonasAction(formData: FormData) {
+  await requireAdmin();
+  const num = (k: string) => {
+    const v = Number(formData.get(k));
+    return Number.isFinite(v) && v > 0 ? v : undefined;
+  };
+  const count = Math.min(20, Math.max(1, num("count") ?? 5));
+  const target = {
+    age_min: num("age_min"),
+    age_max: num("age_max"),
+    genders: formData.getAll("gender").map(String),
+    tiers: formData.getAll("tier").map(String),
+    interests: formData.getAll("interest").map(String),
+    languages: String(formData.get("languages") ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+  };
+  const { generatePersonas } = await import("@/lib/personas/enrich");
+  await generatePersonas(target, count, null);
+  redirect("/admin?tab=personas");
+}

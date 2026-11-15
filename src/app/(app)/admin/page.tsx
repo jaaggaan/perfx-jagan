@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { startBacktest } from "@/app/actions/admin";
+import { generatePersonasAction, startBacktest } from "@/app/actions/admin";
+import { EnrichButton } from "@/components/enrich-button";
+import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
 import { Badge, Button, Card, Field, PageHeader, date, inr } from "@/components/ui";
 import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR } from "@/lib/config";
 
 type SP = Promise<Record<string, string | undefined>>;
+
+export const maxDuration = 60; // generating personas runs several AI calls
 
 export default async function AdminPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -102,27 +106,72 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
 
   if (tab === "personas") {
     const { data: personas } = await db.from("personas").select("*").eq("set_version", VERSIONS.personaSet).order("code");
+    const list = personas ?? [];
+    const notFilled = list.filter((p) => !p.enriched_at).length;
+    const generated = list.filter((p) => p.generated_for).length;
     body = (
-      <Card title={`Persona set ${VERSIONS.personaSet} · ${personas?.length ?? 0} personas`}>
-        <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">TEST ONLY: fictional dummy personas for demoing the tool. Hidden from brands. Replaced by real twins / synthetic users in V0.</p>
-        <div className="max-h-[70vh] overflow-y-auto">
-          <table className="table">
-            <thead><tr><th>Code</th><th>Person</th><th>Place</th><th>Languages</th><th>Price</th><th>Summary</th></tr></thead>
-            <tbody>
-              {(personas ?? []).map((p) => (
-                <tr key={p.id}>
-                  <td>{p.code}</td>
-                  <td>{p.name}, {p.age}{p.gender} · {p.occupation}</td>
-                  <td>{p.city} ({p.tier})</td>
-                  <td>{p.languages}</td>
-                  <td>{p.price_sensitivity}</td>
-                  <td className="max-w-md text-xs text-stone-600">{p.summary}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <div className="space-y-6">
+        <Card title={`Persona set ${VERSIONS.personaSet} · ${list.length} personas (${list.length - generated} hand-written, ${generated} generated)`}>
+          <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">TEST ONLY: fictional personas for demoing the tool. Hidden from brands. Replaced by the synthetic Indian population (public data + our question set) in V0.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <EnrichButton remaining={notFilled} />
+            <a href="/api/admin/personas/export" className="text-sm text-indigo-700 underline">Download CSV (for the master sheet)</a>
+            <span className="text-xs text-stone-500">Question set {QUESTION_SET_VERSION}: {PERSONA_GROUPS.reduce((n, g) => n + g.fields.length, 0)} questions in {PERSONA_GROUPS.length} groups</span>
+          </div>
+        </Card>
+
+        <Card title="Generate test personas for a segment">
+          <form action={generatePersonasAction} className="grid gap-3 text-sm md:grid-cols-6">
+            <label className="block"><span className="text-xs text-stone-500">How many (max 20)</span><input name="count" type="number" min={1} max={20} defaultValue={10} className="input" /></label>
+            <label className="block"><span className="text-xs text-stone-500">Age from</span><input name="age_min" type="number" className="input" /></label>
+            <label className="block"><span className="text-xs text-stone-500">Age to</span><input name="age_max" type="number" className="input" /></label>
+            <div><span className="text-xs text-stone-500">Gender</span><div className="flex gap-2 pt-2"><label><input type="checkbox" name="gender" value="F" /> F</label><label><input type="checkbox" name="gender" value="M" /> M</label></div></div>
+            <div className="md:col-span-2"><span className="text-xs text-stone-500">Tier</span><div className="flex gap-2 pt-2">{["Tier 1", "Tier 2", "Tier 3"].map((t) => <label key={t}><input type="checkbox" name="tier" value={t} /> {t}</label>)}</div></div>
+            <div className="md:col-span-4"><span className="text-xs text-stone-500">Interests</span><div className="grid grid-cols-3 gap-1 pt-1">{META_INTERESTS.map((i) => <label key={i} className="text-xs"><input type="checkbox" name="interest" value={i} /> {i}</label>)}</div></div>
+            <label className="block md:col-span-2"><span className="text-xs text-stone-500">Languages</span><input name="languages" className="input" placeholder="e.g. Hindi" /></label>
+            <div className="md:col-span-6"><Button>Generate</Button></div>
+          </form>
+        </Card>
+
+        <Card title="Personas">
+          <div className="max-h-[70vh] overflow-y-auto">
+            <table className="table">
+              <thead><tr><th>Code</th><th>Person</th><th>Place</th><th>Income / month</th><th>Feed interests</th><th>Profile</th></tr></thead>
+              <tbody>
+                {list.map((p) => {
+                  const prof = (p.profile ?? {}) as Record<string, string | null>;
+                  return (
+                    <tr key={p.id}>
+                      <td>{p.code}{p.generated_for ? <Badge tone="indigo">generated</Badge> : null}</td>
+                      <td>{p.name}, {p.age}{p.gender} · {p.occupation}</td>
+                      <td>{p.city} ({p.tier})</td>
+                      <td>{p.income}</td>
+                      <td className="text-xs">{(p.meta_interests ?? []).join(", ")}</td>
+                      <td className="max-w-md text-xs text-stone-600">
+                        {p.enriched_at ? (
+                          <details>
+                            <summary className="cursor-pointer text-indigo-700">{p.summary?.slice(0, 80)}…</summary>
+                            <dl className="mt-2 space-y-2">
+                              {PERSONA_GROUPS.map((g) => (
+                                <div key={g.key}>
+                                  <dt className="font-medium text-stone-800">{g.label}</dt>
+                                  {g.fields.map((f) => <dd key={f.key}><span className="text-stone-400">{f.label}:</span> {prof[f.key] ?? "–"}</dd>)}
+                                </div>
+                              ))}
+                            </dl>
+                          </details>
+                        ) : (
+                          <span className="text-amber-700">Question set not filled yet · {p.summary}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
     );
   }
 
@@ -135,6 +184,8 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
             <tr><td>Reaction prompt</td><td>{VERSIONS.reactionPrompt}</td></tr>
             <tr><td>Copy prompt</td><td>{VERSIONS.copyPrompt}</td></tr>
             <tr><td>Tagging prompt</td><td>{VERSIONS.taggingPrompt}</td></tr>
+            <tr><td>Enrich / generate prompts</td><td>{VERSIONS.enrichPrompt} / {VERSIONS.generatePrompt}</td></tr>
+            <tr><td>Question set</td><td>{QUESTION_SET_VERSION}</td></tr>
             <tr><td>Persona set</td><td>{VERSIONS.personaSet}</td></tr>
             <tr><td>Reaction model</td><td>{MODELS.reactions}</td></tr>
             <tr><td>Copy model</td><td>{MODELS.copy}</td></tr>

@@ -123,10 +123,14 @@ export type ScoredReaction = {
   carted: boolean;
   bought: boolean;
   intent_score: number | null;
+  /** Meta-style delivery weight; 1 (or missing) = everyone counts the same. */
+  w?: number | null;
 };
 
-export function stageScores(rs: ScoredReaction[]): { scores: StageScores; buySource: "ssr" | "ladder" } {
-  const n = rs.length;
+export function stageScores(rs: ScoredReaction[], weighted = false): { scores: StageScores; buySource: "ssr" | "ladder" } {
+  const wt = (r: ScoredReaction) => (weighted ? Math.max(0, Number(r.w ?? 1)) : 1);
+  const sum = (xs: ScoredReaction[]) => xs.reduce((s, r) => s + wt(r), 0);
+  const all = sum(rs);
   const stopped = rs.filter((r) => r.stopped);
   const watched = rs.filter((r) => r.watched);
   const clicked = rs.filter((r) => r.clicked);
@@ -135,18 +139,22 @@ export function stageScores(rs: ScoredReaction[]): { scores: StageScores; buySou
   let buy: number;
   let buySource: "ssr" | "ladder";
   if (withIntent.length) {
-    buy = withIntent.reduce((s, r) => s + Number(r.intent_score), 0) / withIntent.length;
+    const den = sum(withIntent);
+    buy = den ? withIntent.reduce((s, r) => s + wt(r) * Number(r.intent_score), 0) / den : 0;
     buySource = "ssr";
   } else {
     // Fallback when the text-similarity step was unavailable: share of clickers who bought.
-    buy = clicked.length ? clicked.filter((r) => r.bought).length / clicked.length : 0;
+    const den = sum(clicked);
+    buy = den ? sum(clicked.filter((r) => r.bought)) / den : 0;
     buySource = "ladder";
   }
+  const sStop = sum(stopped);
+  const sWatch = sum(watched);
   return {
     scores: {
-      stop: n ? (100 * stopped.length) / n : 0,
-      hold: stopped.length ? (100 * watched.length) / stopped.length : 0,
-      click: watched.length ? (100 * clicked.length) / watched.length : 0,
+      stop: all ? (100 * sStop) / all : 0,
+      hold: sStop ? (100 * sWatch) / sStop : 0,
+      click: sWatch ? (100 * sum(clicked)) / sWatch : 0,
       buy: 100 * buy,
     },
     buySource,
@@ -165,7 +173,7 @@ export type BootstrapOut = { low: number; high: number; winChance: number };
  * Re-samples each option's reactions (with replacement) many times.
  * Gives a 90% range for each option's overall score and how often each option comes out #1.
  */
-export function bootstrapOverall(groups: ScoredReaction[][], w: Record<StageKey, number>, iterations = 400): BootstrapOut[] {
+export function bootstrapOverall(groups: ScoredReaction[][], w: Record<StageKey, number>, iterations = 400, weighted = false): BootstrapOut[] {
   const rnd = makeRng(11);
   const samples: number[][] = groups.map(() => []);
   const wins = groups.map(() => 0);
@@ -179,7 +187,7 @@ export function bootstrapOverall(groups: ScoredReaction[][], w: Record<StageKey,
       }
       const draw: ScoredReaction[] = new Array(rs.length);
       for (let j = 0; j < rs.length; j++) draw[j] = rs[Math.floor(rnd() * rs.length)];
-      const v = overallScore(stageScores(draw).scores, w);
+      const v = overallScore(stageScores(draw, weighted).scores, w);
       samples[i].push(v);
       if (v > best) {
         best = v;

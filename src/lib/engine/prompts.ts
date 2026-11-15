@@ -21,6 +21,8 @@ export type PersonaForPrompt = {
   turn_offs: string | null;
   seasonal: string | null;
   summary: string | null;
+  profile?: Record<string, unknown> | null;
+  meta_interests?: string[] | null;
 };
 
 export type OptionForPrompt = {
@@ -55,6 +57,9 @@ Rules for realism:
 - Other ads compete in the same feed; appeal is relative.
 - Most people ignore most ads. Typical outcome: most do not stop, few click, very few buy. Do not be generous.
 
+- If a person's situation says they know the brand (visited, carted, past buyer), use it: warm people stop and click more for a relevant ad; a past buyer's experience (happy, slow delivery, returned) shapes them.
+- Repeat views: someone seeing the same ad again is more likely to scroll past (fatigue), unless they were already interested.
+
 Outcome ladder (each step requires the previous one): stopped → watched → clicked → carted → bought.
 Each person decides independently, based only on their own profile.
 
@@ -66,13 +71,21 @@ Reply with JSON only, no prose: an array with one object per person, in the give
 [{"code": "TP-001", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
 
 export function personaLine(p: PersonaForPrompt) {
-  return [
+  const lines = [
     `${p.code}: ${p.age ?? "?"}${p.gender ?? ""}, ${p.occupation ?? ""}, ${p.city ?? ""} (${p.state ?? ""}, ${p.tier ?? ""})`,
     `languages: ${p.languages ?? ""}; household income/month: ${p.income ?? ""}; phone: ${p.phone ?? ""}`,
     `media: ${p.media_habits ?? ""}; shopping: ${p.shopping ?? ""}; price sensitivity: ${p.price_sensitivity ?? ""}`,
     `trusts: ${p.trusts ?? ""}; turned off by: ${p.turn_offs ?? ""}; seasonal: ${p.seasonal ?? ""}`,
     `about: ${p.summary ?? ""}`,
-  ].join("\n  ");
+  ];
+  const prof = p.profile ?? {};
+  const keys = Object.keys(prof).filter((k) => prof[k] !== null && prof[k] !== "");
+  if (keys.length) {
+    // Question-set answers (src/lib/personas/schema.ts), compact: "key: value; …"
+    lines.push(`profile: ${keys.map((k) => `${k.replace(/_/g, " ")}: ${String(prof[k])}`).join("; ")}`);
+  }
+  if (p.meta_interests?.length) lines.push(`feed interest categories: ${p.meta_interests.join(", ")}`);
+  return lines.join("\n  ");
 }
 
 export function optionBlock(o: OptionForPrompt) {
@@ -93,7 +106,7 @@ export function optionBlock(o: OptionForPrompt) {
     .join("\n");
 }
 
-export function reactionUserPrompt(ctx: SimContext, option: OptionForPrompt, personas: PersonaForPrompt[]) {
+export function reactionUserPrompt(ctx: SimContext, option: OptionForPrompt, personas: PersonaForPrompt[], situation?: Record<string, string>) {
   return `Brand: ${ctx.brand_name ?? "unknown"} (${ctx.category ?? "category not given"}). Brand familiarity: ${ctx.brand_familiarity ?? "unknown"}.
 Placement: ${ctx.placement ?? "Instagram Reels / Feed"}. Season: ${ctx.season ?? "normal week"}.${ctx.competitors ? ` Competing ads in feed: ${ctx.competitors}.` : ""}${ctx.price_note ? ` ${ctx.price_note}` : ""}
 
@@ -101,7 +114,7 @@ THE AD
 ${optionBlock(option)}
 
 ${personas.length === 1 ? "THE PERSON" : `THE PEOPLE (${personas.length})`}
-${personas.map(personaLine).join("\n")}
+${personas.map((p) => personaLine(p) + (situation?.[p.code] ? `\n  situation: ${situation[p.code]}` : "")).join("\n")}
 
 Return the JSON array now, ${personas.length} object${personas.length === 1 ? "" : "s"}${personas.length === 1 ? "" : ", same order"}.`;
 }
@@ -116,7 +129,8 @@ Return JSON only:
  "language": "English | Hindi | Hinglish | <regional> | none",
  "faces": "none | face-to-camera | people | creator",
  "on_screen_text": "main text visible, or none",
- "cta": "call to action, or none"}`;
+ "cta": "call to action, or none",
+ "meta_interests": ["1-3 of: Business and industry | Entertainment | Family and relationships | Fitness and wellness | Food and drink | Hobbies and activities | Shopping and fashion | Sports and outdoors | Technology — the Meta interest categories of people this ad is most relevant to"]}`;
 
 export const COPY_SYSTEM = `You write Meta ad copy for Indian D2C brands. Specific, concrete, no clichés, no fake urgency, no claims the brief does not support.
 Write in the requested language (Hinglish = Hindi in Latin script mixed with English).
@@ -140,3 +154,24 @@ Reply with JSON only: [{"code": "TP-001", "answer": "..."}] — one object per p
 export const ASK_SUMMARY_SYSTEM = `You summarise answers from a simulated audience to one question.
 Group them into 2-4 themes. For each theme give the share of answers (0-100, shares add up to about 100) and one short representative quote copied from the answers.
 Return JSON only: {"one_line": "the headline answer, max 20 words", "themes": [{"theme": "...", "share": 40, "quote": "..."}]}`;
+
+/** Shared description of the question set, filled in by the enrich / generate calls. */
+export function questionSetSpec(groups: { label: string; fields: { key: string; question: string; example: string }[] }[]) {
+  return groups
+    .map((g) => `${g.label}:\n${g.fields.map((f) => `- ${f.key}: ${f.question} (e.g. "${f.example}")`).join("\n")}`)
+    .join("\n");
+}
+
+export const ENRICH_SYSTEM = `You fill in the profile of a fictional Indian consumer persona used to TEST an ad-simulation tool.
+Answers must be consistent with the persona's existing details (age, place, tier, income, job, languages, habits) and realistic for India in 2026.
+Be specific and concrete, first-hand, short (max 15 words per answer). Avoid stereotypes and avoid making everyone similar: real people have quirks.
+Never include religion, caste, health conditions, politics or sexuality.
+Return JSON only: {"profile": {<every key from the question set>: "answer"}, "meta_interests": ["2-4 of the 9 Meta interest categories"], "income_month_inr": <household rupees per month as a number>}`;
+
+export const GENERATE_SYSTEM = `You create fictional Indian consumer personas used to TEST an ad-simulation tool.
+Each persona must fit the requested audience segment, be realistic for India in 2026, and differ from the others (vary city, job, income, family, habits, attitudes).
+Use realistic Indian names, cities and states. Never include religion, caste, health conditions, politics or sexuality.
+Return JSON only: {"personas": [ {"name", "age" (number), "gender" ("F"|"M"), "city", "state", "tier" ("Tier 1"|"Tier 2"|"Tier 3"), "languages", "occupation",
+"income" (household per month, e.g. "₹45K"), "education", "phone", "media_habits", "shopping", "price_sensitivity" ("Low"|"Medium"|"High"),
+"trusts", "turn_offs", "seasonal", "summary" (2 sentences), "income_month_inr" (number), "meta_interests" (2-4 of the 9 Meta categories),
+"profile": {<every key from the question set>: "answer, max 15 words"}} ]}`;

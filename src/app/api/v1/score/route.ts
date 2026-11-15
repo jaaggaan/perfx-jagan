@@ -3,7 +3,8 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { workspaceFromRequest } from "@/lib/apikeys";
 import { createSimulation } from "@/lib/engine/run";
-import { DEFAULT_COST_CAP_INR, OPTIONS_MAX } from "@/lib/config";
+import { CAMPAIGN_TYPES, DEFAULT_COST_CAP_INR, OPTIONS_MAX, type CampaignType } from "@/lib/config";
+import { META_INTERESTS } from "@/lib/personas/schema";
 
 /**
  * Score interface (gym-ready): an external caller or a future PerfX agent submits ad options
@@ -13,6 +14,19 @@ const Body = z.object({
   brand_id: z.string().uuid(),
   name: z.string().max(120).optional(),
   preset: z.enum(["quick", "deep"]).default("quick"),
+  campaign_type: z.enum(Object.keys(CAMPAIGN_TYPES) as [CampaignType, ...CampaignType[]]).default("prospecting"),
+  audience_mix: z.object({ cold: z.number().min(0), warm: z.number().min(0), past_buyer: z.number().min(0) }).partial().optional(),
+  target: z
+    .object({
+      age_min: z.number().int().min(13).max(90).optional(),
+      age_max: z.number().int().min(13).max(90).optional(),
+      genders: z.array(z.enum(["F", "M"])).optional(),
+      tiers: z.array(z.enum(["Tier 1", "Tier 2", "Tier 3"])).optional(),
+      interests: z.array(z.enum(META_INTERESTS)).optional(),
+      languages: z.array(z.string().max(30)).max(6).optional(),
+      income_min: z.number().min(0).optional(),
+    })
+    .default({}),
   cost_cap_inr: z.number().positive().max(5000).optional(),
   context: z
     .object({ placement: z.string().optional(), season: z.string().optional(), competitors: z.string().optional(), brand_familiarity: z.string().optional() })
@@ -58,6 +72,9 @@ export async function POST(req: Request) {
     options: body.options,
     createdBy: null,
     source: "score_api",
+    campaignType: body.campaign_type,
+    target: body.target,
+    mix: body.audience_mix,
   });
-  return NextResponse.json({ simulation_id: id, status: "running", poll: `/api/v1/score/${id}` }, { status: 202 });
+  return NextResponse.json({ simulation_id: id, status: "started", poll: `/api/v1/score/${id}` }, { status: 202 });
 }

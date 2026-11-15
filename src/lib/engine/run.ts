@@ -4,12 +4,30 @@ import {
   DEFAULT_COST_CAP_INR,
   MODELS,
   PERSONA_BATCH_SIZE,
+  GENERATE_BATCH,
+  GENERATE_CALLS_PER_STEP,
+  MAX_GENERATED_PER_RUN,
   PRESETS,
   STEP_CONCURRENCY,
   VERSIONS,
+  type CampaignType,
   type GoalKey,
   type PresetKey,
 } from "@/lib/config";
+import {
+  assignBrandStates,
+  deliveryWeight,
+  exposureFor,
+  isEngagedShopper,
+  matchesTarget,
+  normaliseMix,
+  stateLine,
+  type AudiencePersona,
+  type BrandState,
+  type Mix,
+  type Target,
+} from "./audience";
+import { generatePersonas } from "@/lib/personas/enrich";
 import { callClaude, extractJson } from "./claude";
 import { anchorEmbeddings, embedTexts, embeddingsEnabled } from "./embed";
 import {
@@ -66,7 +84,11 @@ function seededShuffle<T>(items: T[], seed: string) {
   return out;
 }
 
-/** Creates the simulation, its options and the job queue. Caller must have checked brand access. */
+/**
+ * Creates the simulation and its options, then prepares the audience. If enough personas match the
+ * target, jobs are queued and the run starts; if not, it stays "preparing" and the next steps generate
+ * test personas for the target (no long work inside this request). Caller must have checked brand access.
+ */
 export async function createSimulation(input: {
   brandId: string;
   name: string;
@@ -77,17 +99,17 @@ export async function createSimulation(input: {
   costCapInr?: number;
   createdBy: string | null;
   source?: "app" | "score_api" | "admin_backtest";
+  campaignType?: CampaignType;
+  target?: Target;
+  mix?: Partial<Mix>;
 }) {
   const db = createAdminClient();
   const preset = PRESETS[input.preset];
+  const campaignType = input.campaignType ?? "prospecting";
+  const mix = normaliseMix(input.mix, campaignType);
 
-  const { data: personas, error: pErr } = await db
-    .from("personas")
-    .select("id, is_test")
-    .eq("set_version", VERSIONS.personaSet);
-  if (pErr) throw pErr;
-  if (!personas?.length) throw new Error(`No personas found for set "${VERSIONS.personaSet}". Run the persona seed.`);
-  const isDemo = personas.some((p) => p.is_test);
+  const { data: anyPersona } = await db.from("personas").select("id, is_test").eq("set_version", VERSIONS.personaSet).limit(1);
+  if (!anyPersona?.length) throw new Error(`No personas found for set "${VERSIONS.personaSet}". Run the migrations.`);
 
   const { data: sim, error } = await db
     .from("simulations")
@@ -97,15 +119,19 @@ export async function createSimulation(input: {
       goal: input.goal,
       preset: input.preset,
       context: input.context,
-      status: "running",
-      is_demo: isDemo,
+      status: "preparing",
+      is_demo: anyPersona.some((p) => p.is_test),
       engine_version: VERSIONS.engine,
       prompt_version: VERSIONS.reactionPrompt,
       scoring_version: SCORING_VERSION,
       persona_set_version: VERSIONS.personaSet,
       model: MODELS.reactions,
-      agents_per_run: Math.min(preset.agents, personas.length),
+      agents_per_run: preset.agents,
       repeat_runs: preset.runs,
+      sample_size: preset.agents,
+      campaign_type: campaignType,
+      target: input.target ?? {},
+      audience_mix: mix,
       cost_cap_inr: input.costCapInr ?? DEFAULT_COST_CAP_INR,
       created_by: input.createdBy,
       source: input.source ?? "app",
@@ -114,41 +140,114 @@ export async function createSimulation(input: {
     .single();
   if (error) throw error;
 
-  const { data: opts, error: oErr } = await db
-    .from("simulation_options")
-    .insert(
-      input.options.map((o, i) => ({
-        simulation_id: sim.id,
-        position: i + 1,
-        label: o.label,
-        creative_id: o.creative_id ?? null,
-        description: o.description ?? null,
-        headline: o.headline ?? null,
-        primary_text: o.primary_text ?? null,
-        offer: o.offer ?? null,
-        language: o.language ?? null,
-        format: o.format ?? null,
-        tags: o.tags ?? {},
-        past_ad_id: o.past_ad_id ?? null,
-      })),
-    )
-    .select("id");
+  const { error: oErr } = await db.from("simulation_options").insert(
+    input.options.map((o, i) => ({
+      simulation_id: sim.id,
+      position: i + 1,
+      label: o.label,
+      creative_id: o.creative_id ?? null,
+      description: o.description ?? null,
+      headline: o.headline ?? null,
+      primary_text: o.primary_text ?? null,
+      offer: o.offer ?? null,
+      language: o.language ?? null,
+      format: o.format ?? null,
+      tags: o.tags ?? {},
+      past_ad_id: o.past_ad_id ?? null,
+    })),
+  );
   if (oErr) throw oErr;
 
-  const sample = seededShuffle(personas.map((p) => p.id as string), sim.id).slice(0, preset.agents);
+  await prepareAudience(sim.id, false);
+  return sim.id as string;
+}
+
+const AUDIENCE_COLS = "id, code, age, gender, tier, languages, income, income_month_inr, meta_interests, profile";
+
+async function matchedPersonas(target: Target) {
+  const db = createAdminClient();
+  const all: AudiencePersona[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await db.from("personas").select(AUDIENCE_COLS).eq("set_version", VERSIONS.personaSet).order("code").range(from, from + 999);
+    all.push(...((data ?? []) as AudiencePersona[]));
+    if (!data || data.length < 1000) break;
+  }
+  return all.filter((p) => matchesTarget(p, target));
+}
+
+/**
+ * Preparing phase: match the target; generate more test personas if short (only when allowed,
+ * i.e. from a step, never inside the request that created the run); then sample, assign brand
+ * states and queue one job per persona × option × run.
+ */
+export async function prepareAudience(simulationId: string, allowGenerate: boolean) {
+  const db = createAdminClient();
+  // Claim the preparing step so the open page and the background runner never prepare twice.
+  const stale = new Date(Date.now() - 120_000).toISOString();
+  const { data: claimed } = await db
+    .from("simulations")
+    .update({ prepare_locked_at: new Date().toISOString() })
+    .eq("id", simulationId)
+    .eq("status", "preparing")
+    .or(`prepare_locked_at.is.null,prepare_locked_at.lt."${stale}"`)
+    .select("*");
+  const sim = claimed?.[0];
+  if (!sim) return;
+  try {
+    await prepareClaimed(sim, allowGenerate);
+  } finally {
+    await db.from("simulations").update({ prepare_locked_at: null }).eq("id", simulationId);
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function prepareClaimed(sim: any, allowGenerate: boolean) {
+  const db = createAdminClient();
+  const simulationId = sim.id as string;
+  const target = (sim.target ?? {}) as Target;
+  const need = Number(sim.sample_size ?? sim.agents_per_run);
+  let matched = await matchedPersonas(target);
+
+  const short = need - matched.length;
+  const canGenerate = Number(sim.generated_count) < MAX_GENERATED_PER_RUN && Number(sim.prepare_attempts) < 8 && Number(sim.cost_inr) < Number(sim.cost_cap_inr);
+  if (short > 0 && canGenerate) {
+    await db.from("simulations").update({ personas_needed: short }).eq("id", simulationId);
+    if (!allowGenerate) return; // the next step (run page or background) generates
+    const count = Math.min(short, GENERATE_BATCH * GENERATE_CALLS_PER_STEP, MAX_GENERATED_PER_RUN - Number(sim.generated_count));
+    const { made, costInr } = await generatePersonas(target, count, simulationId);
+    await db
+      .from("simulations")
+      .update({ generated_count: Number(sim.generated_count) + made, prepare_attempts: Number(sim.prepare_attempts) + 1 })
+      .eq("id", simulationId);
+    if (costInr) await db.rpc("add_sim_progress", { sim: simulationId, calls: 0, cost: costInr });
+    if (made < short) return; // more next step
+    matched = await matchedPersonas(target);
+  }
+
+  if (!matched.length) {
+    await db.from("simulations").update({ status: "failed", error: "No personas match this audience, and none could be generated." }).eq("id", simulationId);
+    return;
+  }
+
+  const sample = seededShuffle(matched.map((p) => p.id), simulationId).slice(0, need);
+  const states = assignBrandStates(sample, sim.audience_mix as Mix, simulationId);
+  await db.from("sim_audience").insert(states.map((s) => ({ simulation_id: simulationId, ...s })));
+
+  const { data: opts } = await db.from("simulation_options").select("id").eq("simulation_id", simulationId);
   const batches: string[][] = [];
   for (let i = 0; i < sample.length; i += PERSONA_BATCH_SIZE) batches.push(sample.slice(i, i + PERSONA_BATCH_SIZE));
-
   const jobs = [];
-  for (let run = 1; run <= preset.runs; run++)
-    for (const o of opts!) for (const b of batches) jobs.push({ simulation_id: sim.id, option_id: o.id, run_no: run, persona_ids: b });
-
+  for (let run = 1; run <= sim.repeat_runs; run++)
+    for (const o of opts ?? []) for (const b of batches) jobs.push({ simulation_id: simulationId, option_id: o.id, run_no: run, persona_ids: b });
   for (let i = 0; i < jobs.length; i += 500) {
     const { error: jErr } = await db.from("sim_jobs").insert(jobs.slice(i, i + 500));
     if (jErr) throw jErr;
   }
-  await db.from("simulations").update({ total_calls: jobs.length }).eq("id", sim.id);
-  return sim.id as string;
+  const note = sample.length < need ? `Only ${sample.length} people matched this audience (target ${need}); results are less steady.` : null;
+  await db
+    .from("simulations")
+    .update({ status: "running", total_calls: jobs.length, matched_count: matched.length, agents_per_run: sample.length, personas_needed: 0, error: note })
+    .eq("id", simulationId);
 }
 
 type SimJob = { id: string; option_id: string; run_no: number; persona_ids: string[]; attempts: number };
@@ -163,6 +262,8 @@ type Reaction = {
   reason?: string;
   intent?: string;
 };
+
+type AudienceRow = { persona_id: string; brand_state: BrandState; state_detail: string | null };
 
 /** Enforce the ladder: a later step can't be true if an earlier one is false. */
 function normalise(r: Reaction): Reaction {
@@ -193,7 +294,7 @@ async function scoreIntents(texts: string[]): Promise<{ dist: number[] | null; s
   }
 }
 
-const ACTIVE = ["running", "diagnosing"];
+const ACTIVE = ["preparing", "running", "diagnosing"];
 
 /**
  * Runs the next few jobs of a simulation. Called by the open run page and by the background cron,
@@ -204,6 +305,11 @@ export async function stepSimulation(simulationId: string) {
   const { data: sim } = await db.from("simulations").select("*, brands(name, category, brand_stage, aov_inr, cod_share_pct)").eq("id", simulationId).single();
   if (!sim) throw new Error("Simulation not found");
   if (!ACTIVE.includes(sim.status)) return progress(sim);
+  if (sim.status === "preparing") {
+    await prepareAudience(simulationId, true);
+    const { data: fresh } = await db.from("simulations").select("*").eq("id", simulationId).single();
+    return progress(fresh);
+  }
   if (sim.status === "diagnosing") {
     await diagnoseStep(simulationId);
     const { data: fresh } = await db.from("simulations").select("*").eq("id", simulationId).single();
@@ -250,22 +356,40 @@ export async function stepSimulation(simulationId: string) {
 
   const optionIds = [...new Set(jobs.map((j) => j.option_id))];
   const personaIds = [...new Set(jobs.flatMap((j) => j.persona_ids as string[]))];
-  const [{ data: options }, { data: personas }] = await Promise.all([
+  const [{ data: options }, { data: personas }, { data: audience }] = await Promise.all([
     db.from("simulation_options").select("*").in("id", optionIds),
     db.from("personas").select("*").in("id", personaIds),
+    db.from("sim_audience").select("persona_id, brand_state, state_detail").eq("simulation_id", simulationId).in("persona_id", personaIds),
   ]);
   const optionById = new Map((options ?? []).map((o) => [o.id, o]));
   const personaById = new Map((personas ?? []).map((p) => [p.id, p]));
+  const stateById = new Map(((audience ?? []) as AudienceRow[]).map((a) => [a.persona_id, a]));
+  const campaign = (sim.campaign_type ?? "prospecting") as CampaignType;
 
   const results = await Promise.all(
     jobs.map(async (job) => {
       const option = optionById.get(job.option_id) as OptionForPrompt & { id: string };
       const batch = (job.persona_ids as string[]).map((id) => personaById.get(id)).filter(Boolean) as (PersonaForPrompt & { id: string })[];
+      // Per persona: brand relationship, how many times they've seen this ad, and how likely Meta would show it to them.
+      const situ = new Map(
+        batch.map((p) => {
+          const a = stateById.get(p.id);
+          const state: BrandState = a?.brand_state ?? "cold";
+          const exposure = exposureFor(campaign, simulationId, p.id, job.option_id);
+          const weight = deliveryWeight({
+            personaInterests: p.meta_interests ?? null,
+            adInterests: ((option.tags as Record<string, unknown>)?.meta_interests as string[] | undefined) ?? null,
+            brandState: state,
+            engagedShopper: isEngagedShopper(p.profile ?? null),
+          });
+          return [p.id, { state, exposure, weight, line: stateLine(state, a?.state_detail ?? null, exposure) }];
+        }),
+      );
       try {
         const res = await callClaude({
           model: sim.model,
           system: REACTION_SYSTEM,
-          content: reactionUserPrompt(ctx, option, batch),
+          content: reactionUserPrompt(ctx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line]))),
           maxTokens: 170 * batch.length + 200,
         });
         const parsed = extractJson<Reaction[]>(res.text);
@@ -287,6 +411,9 @@ export async function stepSimulation(simulationId: string) {
           intent_text: r.intent || null,
           intent_dist: intents[i].dist,
           intent_score: intents[i].score,
+          brand_state: situ.get(p.id)!.state,
+          exposure: situ.get(p.id)!.exposure,
+          delivery_weight: situ.get(p.id)!.weight,
           raw: r,
         }));
         if (rows.length) await db.from("sim_reactions").insert(rows);
@@ -334,7 +461,14 @@ function progress(sim: { id: string; status: string; total_calls: number; done_c
   };
 }
 
-type ReactionRow = ScoredReaction & { option_id: string; persona_id: string; reason: string | null; intent_dist: number[] | null };
+type ReactionRow = ScoredReaction & {
+  option_id: string;
+  persona_id: string;
+  reason: string | null;
+  intent_dist: number[] | null;
+  brand_state: string | null;
+  delivery_weight: number | null;
+};
 
 /**
  * Turns reactions into ranked results: stage scores, goal-weighted overall score,
@@ -351,10 +485,16 @@ export async function aggregateSimulation(simulationId: string) {
   for (let from = 0; ; from += 1000) {
     const { data } = await db
       .from("sim_reactions")
-      .select("option_id, persona_id, stopped, watched, clicked, carted, bought, reason, intent_score, intent_dist")
+      .select("option_id, persona_id, stopped, watched, clicked, carted, bought, reason, intent_score, intent_dist, brand_state, delivery_weight")
       .eq("simulation_id", simulationId)
       .range(from, from + 999);
-    reactions.push(...((data ?? []) as ReactionRow[]).map((r) => ({ ...r, intent_score: r.intent_score === null ? null : Number(r.intent_score) })));
+    reactions.push(
+      ...((data ?? []) as ReactionRow[]).map((r) => ({
+        ...r,
+        intent_score: r.intent_score === null ? null : Number(r.intent_score),
+        w: r.delivery_weight === null || r.delivery_weight === undefined ? 1 : Number(r.delivery_weight),
+      })),
+    );
     if (!data || data.length < 1000) break;
   }
 
@@ -367,12 +507,20 @@ export async function aggregateSimulation(simulationId: string) {
 
   const opts = options ?? [];
   const groups = opts.map((o) => reactions.filter((r) => r.option_id === o.id));
-  const boots = bootstrapOverall(groups, weights);
+  // Main score = Meta-style delivered audience (reactions weighted by how likely Meta would show the ad to each person).
+  const boots = bootstrapOverall(groups, weights, 400, true);
 
   const rows = opts.map((o, i) => {
     const rs = groups[i];
-    const { scores, buySource } = stageScores(rs);
+    const { scores, buySource } = stageScores(rs, true);
     const score = overallScore(scores, weights);
+    const same = stageScores(rs, false).scores;
+    const byState = Object.fromEntries(
+      (["cold", "warm", "past_buyer"] as const)
+        .map((k) => [k, rs.filter((r) => r.brand_state === k)] as const)
+        .filter(([, xs]) => xs.length)
+        .map(([k, xs]) => [k, { n: xs.length, click_rate: rate(xs.map((r) => r.clicked)) }]),
+    );
 
     // 90% range on raw click rate (kept for the ledger and back-tests)
     const clicks = rs.map((r) => r.clicked);
@@ -411,6 +559,9 @@ export async function aggregateSimulation(simulationId: string) {
       hold_rate: scores.hold / 100,
       click_given_hold: scores.click / 100,
       stage_scores: scores,
+      same_audience_score: overallScore(same, weights),
+      same_audience_stage_scores: same,
+      by_brand_state: byState,
       buy_source: buySource,
       intent_dist: meanDist(rs.filter((r) => r.watched && r.intent_dist).map((r) => r.intent_dist as number[])),
       score,

@@ -15,6 +15,7 @@ type Tags = {
   faces: string;
   on_screen_text: string;
   cta: string;
+  meta_interests?: string[];
 };
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;

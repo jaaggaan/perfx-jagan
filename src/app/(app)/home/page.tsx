@@ -23,7 +23,7 @@ export default async function HomePage() {
     supabase.from("ledger_entries").select("id, status, is_demo").eq("brand_id", b.id),
   ]);
 
-  const running = (sims.data ?? []).filter((s) => s.status === "running");
+  const running = (sims.data ?? []).filter((s) => ["preparing", "running", "diagnosing"].includes(s.status));
   const awaiting = (sims.data ?? []).filter((s) => ["done", "capped"].includes(s.status) && ((s.approvals as unknown as { count: number }[])[0]?.count ?? 0) === 0);
   const realScored = (ledger.data ?? []).filter((e) => !e.is_demo && (e.status === "hit" || e.status === "miss"));
   const hitRate = realScored.length ? Math.round((realScored.filter((e) => e.status === "hit").length / realScored.length) * 100) + "%" : "–";
