@@ -8,9 +8,112 @@
  */
 import type { Target } from "@/lib/engine/audience";
 
-export const SKELETON_VERSION = "skel-0.1-estimates";
+export const SKELETON_VERSION = "skel-1.0-sourced";
 
+/**
+ * Every table below comes from a public source (listed in SOURCES and shown in Admin).
+ * Where a number is DERIVED from a source (not printed in it), the comment says how.
+ */
+export const SOURCES = [
+  { key: "cities", label: "Cities and weights", source: "Census of India 2011: city and urban-agglomeration populations (census2011.co.in tables). Weight = population." },
+  { key: "tiers", label: "Tier = HRA class", source: "Ministry of Finance HRA classification (7th CPC, 2017): X = 8 cities (Tier 1), Y = 5–50 lakh (Tier 2), Z = rest (Tier 3)." },
+  { key: "tier_mix", label: "Tier mix when the target is open", source: "IAMAI–Kantar Internet in India 2024: internet users by town class — top 9 metros 14%, small metros 9%, <10 lakh towns 22% (rural 55% not modelled yet)." },
+  { key: "gender", label: "Gender (consumers)", source: "IAMAI–Kantar Internet in India 2024: 53% male, 47% female internet users." },
+  { key: "age", label: "Age by tier", source: "IRS 2019 via IAMAI Digital in India 2019: internet users by age — metro 50L+ (Tier 1), urban (Tier 2), all-India (Tier 3). Under-18 removed." },
+  { key: "income", label: "Household income by tier", source: "PRICE ICE 360° 2021, Table 4 (households by income class, urban). Tier 1 uses PRICE's metro share of rich households (metros ≈8% of households hold 50% of Super Rich, 39% Sheer, 36% Clear, 32% Near Rich); other classes scaled from urban. 2020-21 prices." },
+  { key: "work", label: "Working or not", source: "PLFS quarterly bulletin Apr–Jun 2023 (urban, CWS): worker share 15–29 yrs men 48.1%, women 14.7%; 15+ men 69.2%, women 21.1%." },
+  { key: "work_type", label: "Type of work", source: "PLFS annual report 2023-24 (urban, usual status): men 46.8% salaried / 39.8% self-employed / 13.4% casual; women 49.4% / 42.3% / 8.3%." },
+  { key: "b2b_size", label: "Business size", source: "Udyam Registration Portal (Oct 2026): 5,35,81,929 micro, 5,44,250 small, 41,973 medium; classes by turnover (micro ≤ ₹10 Cr, small ≤ ₹100 Cr, medium ≤ ₹500 Cr, from 1 Apr 2025)." },
+  { key: "b2b_gender", label: "Business owner gender", source: "Udyam Registration Portal: women-owned ≈ 20.5% of registrations (2024). (UAP informal micro, ~63% women, excluded.)" },
+] as const;
+
+type Tier = "Tier 1" | "Tier 2" | "Tier 3";
 type W<T> = [T, number][];
+
+const LANG: Record<string, string> = {
+  Maharashtra: "Marathi, Hindi, English", Delhi: "Hindi, English", "West Bengal": "Bengali, Hindi, English", "Tamil Nadu": "Tamil, English",
+  Karnataka: "Kannada, English, Hindi", Telangana: "Telugu, Hindi, English", "Andhra Pradesh": "Telugu, English", Gujarat: "Gujarati, Hindi, English",
+  "Uttar Pradesh": "Hindi", Rajasthan: "Hindi", "Madhya Pradesh": "Hindi", Bihar: "Hindi", Punjab: "Punjabi, Hindi", Haryana: "Hindi, English",
+  Kerala: "Malayalam, English", "Jammu and Kashmir": "Urdu, Kashmiri, Hindi", Jharkhand: "Hindi", Chhattisgarh: "Hindi", Chandigarh: "Hindi, Punjabi, English",
+  Assam: "Assamese, Bengali, Hindi", Odisha: "Odia, Hindi", Uttarakhand: "Hindi", Puducherry: "Tamil, English", Meghalaya: "Khasi, English", Manipur: "Manipuri, English",
+};
+
+// Census 2011 populations (city list; urban agglomeration where the city isn't listed). Tier = HRA class.
+const RAW: [string, string, number, Tier][] = [
+  ["Mumbai", "Maharashtra", 18394912, "Tier 1"], ["Delhi", "Delhi", 16349831, "Tier 1"], ["Kolkata", "West Bengal", 14035959, "Tier 1"],
+  ["Chennai", "Tamil Nadu", 8653521, "Tier 1"], ["Bengaluru", "Karnataka", 8520435, "Tier 1"], ["Hyderabad", "Telangana", 7674689, "Tier 1"],
+  ["Ahmedabad", "Gujarat", 6361084, "Tier 1"], ["Pune", "Maharashtra", 5057709, "Tier 1"],
+  ["Surat", "Gujarat", 4467797, "Tier 2"], ["Jaipur", "Rajasthan", 3046163, "Tier 2"], ["Lucknow", "Uttar Pradesh", 2817105, "Tier 2"], ["Kanpur", "Uttar Pradesh", 2765348, "Tier 2"],
+  ["Nagpur", "Maharashtra", 2405665, "Tier 2"], ["Indore", "Madhya Pradesh", 1964086, "Tier 2"], ["Thane", "Maharashtra", 1841488, "Tier 2"], ["Bhopal", "Madhya Pradesh", 1798218, "Tier 2"],
+  ["Visakhapatnam", "Andhra Pradesh", 1728128, "Tier 2"], ["Patna", "Bihar", 1684222, "Tier 2"], ["Vadodara", "Gujarat", 1670806, "Tier 2"], ["Ghaziabad", "Uttar Pradesh", 1648643, "Tier 2"],
+  ["Ludhiana", "Punjab", 1618879, "Tier 2"], ["Agra", "Uttar Pradesh", 1585704, "Tier 2"], ["Nashik", "Maharashtra", 1486053, "Tier 2"], ["Faridabad", "Haryana", 1414050, "Tier 2"],
+  ["Meerut", "Uttar Pradesh", 1305429, "Tier 2"], ["Rajkot", "Gujarat", 1286678, "Tier 2"], ["Varanasi", "Uttar Pradesh", 1198491, "Tier 2"], ["Srinagar", "Jammu and Kashmir", 1180570, "Tier 2"],
+  ["Aurangabad", "Maharashtra", 1175116, "Tier 2"], ["Dhanbad", "Jharkhand", 1162472, "Tier 2"], ["Amritsar", "Punjab", 1132383, "Tier 2"], ["Navi Mumbai", "Maharashtra", 1120547, "Tier 2"],
+  ["Prayagraj", "Uttar Pradesh", 1112544, "Tier 2"], ["Ranchi", "Jharkhand", 1073427, "Tier 2"], ["Gwalior", "Madhya Pradesh", 1069276, "Tier 2"], ["Jabalpur", "Madhya Pradesh", 1055525, "Tier 2"],
+  ["Coimbatore", "Tamil Nadu", 1050721, "Tier 2"], ["Vijayawada", "Andhra Pradesh", 1034358, "Tier 2"], ["Jodhpur", "Rajasthan", 1033756, "Tier 2"], ["Madurai", "Tamil Nadu", 1017865, "Tier 2"],
+  ["Raipur", "Chhattisgarh", 1010433, "Tier 2"], ["Kota", "Rajasthan", 1001694, "Tier 2"], ["Kochi", "Kerala", 2119724, "Tier 2"], ["Kozhikode", "Kerala", 2028399, "Tier 2"],
+  ["Thiruvananthapuram", "Kerala", 1679754, "Tier 2"], ["Chandigarh", "Chandigarh", 961587, "Tier 2"], ["Guwahati", "Assam", 957352, "Tier 2"], ["Solapur", "Maharashtra", 951558, "Tier 2"],
+  ["Hubballi-Dharwad", "Karnataka", 943788, "Tier 2"], ["Bareilly", "Uttar Pradesh", 903668, "Tier 2"], ["Mysuru", "Karnataka", 893062, "Tier 2"], ["Moradabad", "Uttar Pradesh", 887871, "Tier 2"],
+  ["Gurugram", "Haryana", 876969, "Tier 2"], ["Aligarh", "Uttar Pradesh", 874408, "Tier 2"], ["Jalandhar", "Punjab", 862886, "Tier 2"], ["Tiruchirappalli", "Tamil Nadu", 847387, "Tier 2"],
+  ["Bhubaneswar", "Odisha", 843402, "Tier 2"], ["Salem", "Tamil Nadu", 829267, "Tier 2"], ["Warangal", "Telangana", 753438, "Tier 2"], ["Dehradun", "Uttarakhand", 706124, "Tier 2"],
+  ["Siliguri", "West Bengal", 705579, "Tier 2"], ["Gorakhpur", "Uttar Pradesh", 694889, "Tier 2"], ["Guntur", "Andhra Pradesh", 670073, "Tier 2"], ["Jammu", "Jammu and Kashmir", 657314, "Tier 2"],
+  ["Puducherry", "Puducherry", 657209, "Tier 2"], ["Cuttack", "Odisha", 653149, "Tier 2"], ["Mangaluru", "Karnataka", 623841, "Tier 2"], ["Belagavi", "Karnataka", 610350, "Tier 2"],
+  ["Bhavnagar", "Gujarat", 605882, "Tier 2"], ["Jamnagar", "Gujarat", 600943, "Tier 2"], ["Kolhapur", "Maharashtra", 561837, "Tier 2"], ["Ajmer", "Rajasthan", 551101, "Tier 2"],
+  ["Jhansi", "Uttar Pradesh", 547638, "Tier 2"], ["Kalaburagi", "Karnataka", 543147, "Tier 2"], ["Erode", "Tamil Nadu", 521891, "Tier 2"], ["Sangli", "Maharashtra", 513961, "Tier 2"],
+  ["Tirunelveli", "Tamil Nadu", 497826, "Tier 3"], ["Muzaffarnagar", "Uttar Pradesh", 495543, "Tier 3"], ["Vellore", "Tamil Nadu", 484690, "Tier 3"], ["Kurnool", "Andhra Pradesh", 484327, "Tier 3"],
+  ["Rajahmundry", "Andhra Pradesh", 476873, "Tier 3"], ["Gaya", "Bihar", 475987, "Tier 3"], ["Udaipur", "Rajasthan", 474531, "Tier 3"], ["Tirupati", "Andhra Pradesh", 461900, "Tier 3"],
+  ["Mathura", "Uttar Pradesh", 456706, "Tier 3"], ["Bilaspur", "Chhattisgarh", 453946, "Tier 3"], ["Patiala", "Punjab", 446246, "Tier 3"], ["Panipat", "Haryana", 444524, "Tier 3"],
+  ["Kakinada", "Andhra Pradesh", 443028, "Tier 3"], ["Imphal", "Manipur", 418739, "Tier 3"], ["Bhagalpur", "Bihar", 412209, "Tier 3"], ["Thoothukudi", "Tamil Nadu", 411628, "Tier 3"],
+  ["Muzaffarpur", "Bihar", 396590, "Tier 3"], ["Yamunanagar", "Haryana", 383353, "Tier 3"], ["Ahmednagar", "Maharashtra", 379845, "Tier 3"], ["Sagar", "Madhya Pradesh", 370208, "Tier 3"],
+  ["Korba", "Chhattisgarh", 365253, "Tier 3"], ["Kottayam", "Kerala", 357302, "Tier 3"], ["Shillong", "Meghalaya", 354759, "Tier 3"], ["Rampur", "Uttar Pradesh", 349258, "Tier 3"],
+  ["Shahjahanpur", "Uttar Pradesh", 347852, "Tier 3"], ["Bardhaman", "West Bengal", 346639, "Tier 3"], ["Kadapa", "Andhra Pradesh", 344893, "Tier 3"], ["Alwar", "Rajasthan", 341422, "Tier 3"],
+  ["Anantapur", "Andhra Pradesh", 340613, "Tier 3"], ["Ichalkaranji", "Maharashtra", 325499, "Tier 3"], ["Purnia", "Bihar", 312669, "Tier 3"], ["Haridwar", "Uttarakhand", 310796, "Tier 3"],
+  ["Darbhanga", "Bihar", 308011, "Tier 3"], ["Hisar", "Haryana", 307024, "Tier 3"], ["Karnal", "Haryana", 302140, "Tier 3"],
+];
+const CITIES: Record<Tier, W<{ city: string; state: string; langs: string }>> = { "Tier 1": [], "Tier 2": [], "Tier 3": [] };
+for (const [city, state, pop, tier] of RAW) CITIES[tier].push([{ city, state, langs: LANG[state] ?? "Hindi, English" }, pop]);
+
+/** IAMAI–Kantar 2024 town class: top 9 metros 14%, small metros 9%, <10 lakh towns 22%. */
+const TIER_MIX: Record<Tier, number> = { "Tier 1": 14, "Tier 2": 9, "Tier 3": 22 };
+
+/** IRS 2019 age spread of internet users (%), under-18 removed: 16–19 counted half as 18–19. */
+const AGE_BANDS: Record<Tier, W<[number, number]>> = {
+  "Tier 1": [[[18, 19], 6], [[20, 29], 32], [[30, 39], 23], [[40, 49], 13], [[50, 65], 10]], // metro 50L+
+  "Tier 2": [[[18, 19], 7], [[20, 29], 33], [[30, 39], 21], [[40, 49], 12], [[50, 65], 9]], // urban
+  "Tier 3": [[[18, 19], 8.5], [[20, 29], 34], [[30, 39], 20], [[40, 49], 9], [[50, 65], 6]], // all-India
+};
+
+/** PRICE ICE 360° 2021 income classes, household ₹ per month (annual ÷ 12), 2020-21 prices. */
+const CLASSES: { name: string; band: [number, number] }[] = [
+  { name: "Destitute", band: [5000, 10417] },
+  { name: "Aspirer", band: [10417, 41667] },
+  { name: "Seeker", band: [41667, 125000] },
+  { name: "Striver", band: [125000, 250000] },
+  { name: "Near Rich", band: [250000, 416667] },
+  { name: "Clear Rich", band: [416667, 833333] },
+  { name: "Sheer Rich", band: [833333, 1666667] },
+  { name: "Super Rich", band: [1666667, 3333333] },
+];
+/** % of households per class. Tier 2/3 = urban minus metro; Tier 1 = metro (derivation in SOURCES). */
+const INCOME_MIX: Record<Tier, number[]> = {
+  "Tier 1": [5.3, 40.0, 31.8, 6.7, 4.2, 4.6, 3.9, 3.7],
+  "Tier 2": [6.1, 46.0, 36.6, 7.7, 1.1, 1.1, 0.8, 0.6],
+  "Tier 3": [6.1, 46.0, 36.6, 7.7, 1.1, 1.1, 0.8, 0.6],
+};
+
+/** PLFS (urban): share working, and type of work among workers. */
+const WORKING = { M: { young: 48.1, adult: 69.2 }, F: { young: 14.7, adult: 21.1 } };
+const WORK_TYPE = {
+  M: [["salaried employee (private or government)", 46.8], ["self-employed / own business", 39.8], ["casual or daily-wage worker", 13.4]] as W<string>,
+  F: [["salaried employee (private or government)", 49.4], ["self-employed / own business", 42.3], ["casual or daily-wage worker", 8.3]] as W<string>,
+};
+
+/** Udyam classes by turnover (from 1 Apr 2025) and registrations. */
+export const B2B_SIZES = ["Micro (turnover up to ₹10 Cr)", "Small (₹10–100 Cr)", "Medium (₹100–500 Cr)", "Large (over ₹500 Cr)"] as const;
+const UDYAM_MIX: W<string> = [[B2B_SIZES[0], 53581929], [B2B_SIZES[1], 544250], [B2B_SIZES[2], 41973]];
+const B2B_WOMEN_PCT = 20.5;
+const B2B_ROLE_LIST = ["Founder / owner", "Marketing head / CMO", "Performance marketing manager", "Brand manager", "Business head", "E-commerce / D2C manager", "Sales head"];
+export const B2B_INDUSTRIES = ["D2C / consumer brand", "retail", "real estate", "fintech / NBFC", "education", "healthcare", "hospitality / F&B", "manufacturing", "SaaS / tech", "professional services"];
 
 function pick<T>(rnd: () => number, items: W<T>): T {
   const total = items.reduce((s, [, w]) => s + w, 0);
@@ -34,110 +137,20 @@ export function rngFrom(seed: string) {
   };
 }
 
-// City → state, main languages. Weights 🔴 roughly by online-shopper population.
-const CITIES: Record<"Tier 1" | "Tier 2" | "Tier 3", W<{ city: string; state: string; langs: string }>> = {
-  "Tier 1": [
-    [{ city: "Mumbai", state: "Maharashtra", langs: "Hindi, Marathi, English" }, 16],
-    [{ city: "Delhi", state: "Delhi", langs: "Hindi, English" }, 18],
-    [{ city: "Bengaluru", state: "Karnataka", langs: "Kannada, English, Hindi" }, 14],
-    [{ city: "Hyderabad", state: "Telangana", langs: "Telugu, Hindi, English" }, 11],
-    [{ city: "Chennai", state: "Tamil Nadu", langs: "Tamil, English" }, 10],
-    [{ city: "Kolkata", state: "West Bengal", langs: "Bengali, Hindi, English" }, 9],
-    [{ city: "Pune", state: "Maharashtra", langs: "Marathi, Hindi, English" }, 8],
-    [{ city: "Ahmedabad", state: "Gujarat", langs: "Gujarati, Hindi" }, 7],
-    [{ city: "Gurugram", state: "Haryana", langs: "Hindi, English" }, 4],
-    [{ city: "Noida", state: "Uttar Pradesh", langs: "Hindi, English" }, 3],
-  ],
-  "Tier 2": [
-    [{ city: "Jaipur", state: "Rajasthan", langs: "Hindi" }, 9],
-    [{ city: "Lucknow", state: "Uttar Pradesh", langs: "Hindi" }, 9],
-    [{ city: "Indore", state: "Madhya Pradesh", langs: "Hindi" }, 7],
-    [{ city: "Surat", state: "Gujarat", langs: "Gujarati, Hindi" }, 7],
-    [{ city: "Kochi", state: "Kerala", langs: "Malayalam, English" }, 6],
-    [{ city: "Coimbatore", state: "Tamil Nadu", langs: "Tamil, English" }, 6],
-    [{ city: "Chandigarh", state: "Chandigarh", langs: "Hindi, Punjabi, English" }, 5],
-    [{ city: "Nagpur", state: "Maharashtra", langs: "Marathi, Hindi" }, 6],
-    [{ city: "Bhopal", state: "Madhya Pradesh", langs: "Hindi" }, 5],
-    [{ city: "Patna", state: "Bihar", langs: "Hindi" }, 6],
-    [{ city: "Bhubaneswar", state: "Odisha", langs: "Odia, Hindi, English" }, 5],
-    [{ city: "Visakhapatnam", state: "Andhra Pradesh", langs: "Telugu, English" }, 5],
-    [{ city: "Ludhiana", state: "Punjab", langs: "Punjabi, Hindi" }, 5],
-    [{ city: "Guwahati", state: "Assam", langs: "Assamese, Hindi, English" }, 4],
-    [{ city: "Mysuru", state: "Karnataka", langs: "Kannada, English" }, 4],
-    [{ city: "Vadodara", state: "Gujarat", langs: "Gujarati, Hindi" }, 4],
-  ],
-  "Tier 3": [
-    [{ city: "Bareilly", state: "Uttar Pradesh", langs: "Hindi" }, 6],
-    [{ city: "Gorakhpur", state: "Uttar Pradesh", langs: "Hindi, Bhojpuri" }, 6],
-    [{ city: "Muzaffarpur", state: "Bihar", langs: "Hindi, Bhojpuri" }, 5],
-    [{ city: "Bikaner", state: "Rajasthan", langs: "Hindi, Rajasthani" }, 4],
-    [{ city: "Jalandhar", state: "Punjab", langs: "Punjabi, Hindi" }, 4],
-    [{ city: "Satna", state: "Madhya Pradesh", langs: "Hindi" }, 4],
-    [{ city: "Kolhapur", state: "Maharashtra", langs: "Marathi" }, 4],
-    [{ city: "Hubballi", state: "Karnataka", langs: "Kannada" }, 4],
-    [{ city: "Tirunelveli", state: "Tamil Nadu", langs: "Tamil" }, 4],
-    [{ city: "Thrissur", state: "Kerala", langs: "Malayalam" }, 4],
-    [{ city: "Guntur", state: "Andhra Pradesh", langs: "Telugu" }, 4],
-    [{ city: "Cuttack", state: "Odisha", langs: "Odia" }, 3],
-    [{ city: "Siliguri", state: "West Bengal", langs: "Bengali, Hindi" }, 3],
-    [{ city: "Haldwani", state: "Uttarakhand", langs: "Hindi" }, 3],
-    [{ city: "Karnal", state: "Haryana", langs: "Hindi" }, 3],
-  ],
-};
-
-// Household income per month (₹), by tier. 🔴 estimates for online-active households.
-const INCOME: Record<string, W<[number, number]>> = {
-  "Tier 1": [[[20000, 40000], 22], [[40000, 75000], 32], [[75000, 150000], 30], [[150000, 400000], 16]],
-  "Tier 2": [[[15000, 30000], 30], [[30000, 60000], 36], [[60000, 120000], 25], [[120000, 300000], 9]],
-  "Tier 3": [[[10000, 25000], 40], [[25000, 50000], 35], [[50000, 100000], 20], [[100000, 200000], 5]],
-};
-
-const B2C_OCCUPATIONS: W<string> = [
-  ["salaried private-sector employee", 30],
-  ["small business / shop owner", 14],
-  ["government employee", 7],
-  ["self-employed professional or freelancer", 9],
-  ["homemaker", 14],
-  ["college student", 10],
-  ["gig / delivery / field worker", 6],
-  ["teacher", 5],
-  ["IT / tech professional", 5],
-];
-
-const B2B_ROLES: W<string> = [
-  ["founder / owner", 34],
-  ["marketing head / CMO", 16],
-  ["growth or performance marketing manager", 14],
-  ["business head / GM", 10],
-  ["brand manager", 10],
-  ["sales head", 8],
-  ["e-commerce / D2C manager", 8],
-];
-const B2B_SIZES: W<string> = [["1–10 people", 30], ["11–50 people", 32], ["51–200 people", 22], ["201–1000 people", 11], ["1000+ people", 5]];
-const B2B_REVENUE: Record<string, W<string>> = {
-  "1–10 people": [["under ₹1 Cr/yr", 55], ["₹1–5 Cr/yr", 35], ["₹5–25 Cr/yr", 10]],
-  "11–50 people": [["₹1–5 Cr/yr", 35], ["₹5–25 Cr/yr", 45], ["₹25–100 Cr/yr", 20]],
-  "51–200 people": [["₹5–25 Cr/yr", 30], ["₹25–100 Cr/yr", 50], ["₹100 Cr+/yr", 20]],
-  "201–1000 people": [["₹25–100 Cr/yr", 40], ["₹100 Cr+/yr", 60]],
-  "1000+ people": [["₹100 Cr+/yr", 100]],
-};
-export const B2B_INDUSTRIES = ["D2C / consumer brand", "retail", "real estate", "fintech / NBFC", "education", "healthcare", "hospitality / F&B", "manufacturing", "SaaS / tech", "professional services"];
-
 export type Skeleton = {
   persona_type: "b2c" | "b2b";
   gender: "F" | "M";
   age: number;
-  tier: "Tier 1" | "Tier 2" | "Tier 3";
+  tier: Tier;
   city: string;
   state: string;
   languages: string;
   income_month_inr: number;
   occupation: string;
-  life_stage: string;
+  income_class: string;
   // B2B only
   role?: string;
   company_size?: string;
-  revenue_band?: string;
   industry?: string;
 };
 
@@ -153,48 +166,59 @@ export function segmentKey(s: { persona_type: string; gender: string | null; age
   return [s.persona_type, s.gender ?? "?", s.age ? ageBand(s.age) : "?", s.tier ?? "?"].join("|");
 }
 
-function lifeStage(rnd: () => number, age: number, occupation: string) {
-  if (occupation === "college student") return "single, lives with parents";
-  if (age < 26) return pick(rnd, [["single, lives with parents", 55], ["single, lives in a PG or shared flat", 30], ["newly married", 15]]);
-  if (age < 34) return pick(rnd, [["married, no kids", 25], ["married, young kids", 45], ["single, working", 30]]);
-  if (age < 46) return pick(rnd, [["married, school-going kids", 70], ["married, no kids", 10], ["single", 8], ["joint family, kids", 12]]);
-  return pick(rnd, [["married, kids in college or working", 60], ["joint family, grandparent", 25], ["married, empty nest", 15]]);
+function between(rnd: () => number, [lo, hi]: [number, number], log = false) {
+  return log ? Math.round(Math.exp(Math.log(lo) + rnd() * (Math.log(hi) - Math.log(lo)))) : Math.round(lo + rnd() * (hi - lo));
 }
 
-/** Samples one skeleton inside the target. `cell` (optional) forces gender / age band / tier to fill a gap. */
-export function sampleSkeleton(target: Target, rnd: () => number, cell?: { gender?: "F" | "M"; band?: [number, number]; tier?: Skeleton["tier"] }): Skeleton {
+function sampleAge(rnd: () => number, tier: Tier, lo: number, hi: number, forcedBand?: [number, number]) {
+  const a = Math.max(lo, forcedBand?.[0] ?? 0);
+  const b = Math.min(hi, forcedBand?.[1] ?? 99);
+  const bands = AGE_BANDS[tier].map(([[x, y], w]) => [[Math.max(x, a), Math.min(y, b)] as [number, number], w] as [[number, number], number]).filter(([[x, y]]) => x <= y);
+  return bands.length ? between(rnd, pick(rnd, bands)) : Math.max(a, Math.min(b, 30));
+}
+
+function sampleIncome(rnd: () => number, tier: Tier, min = 0) {
+  const classes = CLASSES.map((c, i) => [c, INCOME_MIX[tier][i]] as [(typeof CLASSES)[number], number]).filter(([c]) => c.band[1] >= min);
+  const c = pick(rnd, classes.length ? classes : [[CLASSES[2], 1]]);
+  return { amount: Math.max(min, Math.round(between(rnd, c.band, true) / 1000) * 1000), incomeClass: c.name };
+}
+
+function sampleWork(rnd: () => number, gender: "F" | "M", age: number, income: number) {
+  const working = rnd() * 100 < (age < 30 ? WORKING[gender].young : WORKING[gender].adult);
+  if (!working) return age <= 24 ? "college student" : gender === "F" ? "homemaker" : age >= 58 ? "retired" : age <= 29 ? "studying or preparing for jobs" : "not working at present";
+  let w = pick(rnd, WORK_TYPE[gender]);
+  // Casual/daily-wage work does not sit with Seeker-or-higher household income
+  if (w.startsWith("casual") && income >= 41667) w = pick(rnd, WORK_TYPE[gender].filter(([x]) => !x.startsWith("casual")));
+  return w;
+}
+
+/** Samples one person's fixed facts inside the target, from the sourced tables. `cell` forces a gap cell. */
+export function sampleSkeleton(target: Target, rnd: () => number, cell?: { gender?: "F" | "M"; band?: [number, number]; tier?: Tier }): Skeleton {
   const type = target.customer_type === "b2b" ? "b2b" : "b2c";
-  const genders = (target.genders?.length ? target.genders : ["F", "M"]).filter((g): g is "F" | "M" => g === "F" || g === "M");
-  const gender = cell?.gender ?? (type === "b2b" ? pick(rnd, [["M", 72], ["F", 28]] as W<"F" | "M">) : genders[Math.floor(rnd() * genders.length)] ?? "F");
-  const lo = Math.max(cell?.band?.[0] ?? 0, target.age_min ?? (type === "b2b" ? 24 : 18));
-  const hi = Math.min(cell?.band?.[1] ?? 99, target.age_max ?? (type === "b2b" ? 58 : 60));
-  // 🔴 younger-skewed online population: triangular toward the low end
-  const age = Math.round(lo + (hi - lo) * (1 - Math.sqrt(1 - rnd())) );
-  const tiers = (target.tiers?.length ? target.tiers : ["Tier 1", "Tier 2", "Tier 3"]) as Skeleton["tier"][];
-  const tier = cell?.tier ?? pick(rnd, tiers.map((t) => [t, t === "Tier 1" ? 40 : t === "Tier 2" ? 35 : 25] as [Skeleton["tier"], number]));
-  let place = pick(rnd, CITIES[tier]);
+  const allowed = (target.genders?.length ? target.genders : ["F", "M"]).filter((g): g is "F" | "M" => g === "F" || g === "M");
+  const genderWeights: W<"F" | "M"> = type === "b2b" ? [["F", B2B_WOMEN_PCT], ["M", 100 - B2B_WOMEN_PCT]] : [["F", 47], ["M", 53]];
+  const gender = cell?.gender ?? pick(rnd, genderWeights.filter(([g]) => allowed.includes(g)));
+  const tiers = (target.tiers?.length ? target.tiers : (["Tier 1", "Tier 2", "Tier 3"] as Tier[])) as Tier[];
+  const tier = cell?.tier ?? pick(rnd, tiers.map((t) => [t, TIER_MIX[t]] as [Tier, number]));
+  const age = sampleAge(rnd, tier, target.age_min ?? (type === "b2b" ? 22 : 18), target.age_max ?? 65, cell?.band);
+  let pool = CITIES[tier];
   if (target.languages?.length) {
     const wanted = target.languages.map((l) => l.toLowerCase());
-    const fits = CITIES[tier].filter(([c]) => wanted.some((l) => c.langs.toLowerCase().includes(l)));
-    if (fits.length) place = pick(rnd, fits);
+    const fits = pool.filter(([c]) => wanted.some((l) => c.langs.toLowerCase().includes(l)));
+    if (fits.length) pool = fits;
   }
+  const place = pick(rnd, pool);
+  const { amount, incomeClass } = sampleIncome(rnd, tier, target.income_min ?? 0);
+  const base = { gender, age, tier, city: place.city, state: place.state, languages: place.langs, income_month_inr: amount, income_class: incomeClass };
 
   if (type === "b2b") {
-    const size = target.company_sizes?.length ? target.company_sizes[Math.floor(rnd() * target.company_sizes.length)] : pick(rnd, B2B_SIZES);
-    const revenue = pick(rnd, B2B_REVENUE[size] ?? B2B_REVENUE["11–50 people"]);
-    const role = target.roles?.length ? target.roles[Math.floor(rnd() * target.roles.length)] : pick(rnd, B2B_ROLES);
-    const industry = target.industries?.length ? target.industries[Math.floor(rnd() * target.industries.length)] : B2B_INDUSTRIES[Math.floor(rnd() * B2B_INDUSTRIES.length)];
-    const [a, b] = pick(rnd, INCOME[tier]);
-    const income = Math.round((Math.max(a, 60000) + rnd() * (Math.max(b, 120000) - Math.max(a, 60000))) / 1000) * 1000;
-    return { persona_type: "b2b", gender, age, tier, city: place.city, state: place.state, languages: place.langs, income_month_inr: Math.max(income, target.income_min ?? 0), occupation: `${role}, ${industry}`, life_stage: lifeStage(rnd, age, ""), role, company_size: size, revenue_band: revenue, industry };
+    const size = target.company_sizes?.length ? target.company_sizes[Math.floor(rnd() * target.company_sizes.length)] : pick(rnd, UDYAM_MIX);
+    const roles = target.roles?.length ? target.roles : size === B2B_SIZES[0] ? ["Founder / owner"] : B2B_ROLE_LIST; // micro firms are run by their owners
+    const role = roles[Math.floor(rnd() * roles.length)];
+    const industry = target.industries?.length ? target.industries[Math.floor(rnd() * target.industries.length)] : undefined; // open: the AI picks a fitting one
+    return { persona_type: "b2b", ...base, occupation: `${role}${industry ? `, ${industry}` : ""}`, role, company_size: size, industry };
   }
-
-  let occupation = pick(rnd, B2C_OCCUPATIONS.filter(([o]) => (o === "college student" ? age <= 24 : true) && (o === "homemaker" ? gender === "F" && age >= 22 : true)));
-  if (age > 45 && occupation === "college student") occupation = "salaried private-sector employee";
-  const bands = INCOME[tier].filter(([[, b]]) => !target.income_min || b >= target.income_min);
-  const [a, b] = pick(rnd, bands.length ? bands : INCOME[tier]);
-  const income = Math.max(target.income_min ?? 0, Math.round((a + rnd() * (b - a)) / 1000) * 1000);
-  return { persona_type: "b2c", gender, age, tier, city: place.city, state: place.state, languages: place.langs, income_month_inr: income, occupation, life_stage: lifeStage(rnd, age, occupation) };
+  return { persona_type: "b2c", ...base, occupation: sampleWork(rnd, gender, age, amount) };
 }
 
 /**

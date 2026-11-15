@@ -8,7 +8,7 @@ import { MODELS } from "@/lib/config";
 import { callClaudeStructured } from "@/lib/engine/claude";
 import { brandConnection, graph } from "@/lib/meta/graph";
 import { META_INTERESTS } from "@/lib/personas/schema";
-import { B2B_INDUSTRIES } from "@/lib/personas/skeleton";
+import { B2B_INDUSTRIES, B2B_SIZES } from "@/lib/personas/skeleton";
 import { targetFromForm } from "@/lib/target-form";
 import type { Target } from "@/lib/engine/audience";
 
@@ -28,7 +28,7 @@ const TARGET_SCHEMA = {
     languages: arr(),
     income_min: { type: "integer", description: "household ₹ per month; omit if unknown" },
     roles: arr(["Founder / owner", "Marketing head / CMO", "Performance marketing manager", "Brand manager", "Business head", "E-commerce / D2C manager", "Sales head"]),
-    company_sizes: arr(["1–10 people", "11–50 people", "51–200 people", "201–1000 people", "1000+ people"]),
+    company_sizes: arr(B2B_SIZES),
     industries: arr(B2B_INDUSTRIES),
     description: { type: "string", description: "one or two sentences in plain words" },
   },

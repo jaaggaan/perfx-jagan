@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generatePersonasAction, startBacktest } from "@/app/actions/admin";
+import { SOURCES as SKELETON_SOURCES, SKELETON_VERSION } from "@/lib/personas/skeleton";
 import { EnrichButton } from "@/components/enrich-button";
 import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
 import { Badge, Button, Card, Field, PageHeader, Tabs, date, inr } from "@/components/ui";
@@ -117,6 +118,14 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
             <a href="/api/admin/personas/export" className="text-sm text-indigo-700 underline">Download CSV (for the master sheet)</a>
             <span className="text-xs text-stone-500">Question set {QUESTION_SET_VERSION}: {PERSONA_GROUPS.reduce((n, g) => n + g.fields.length, 0)} questions in {PERSONA_GROUPS.length} groups</span>
           </div>
+        </Card>
+
+        <Card title={`Population builder data (${SKELETON_VERSION})`}>
+          <ul className="space-y-2 text-[13px]">
+            {SKELETON_SOURCES.map((x) => (
+              <li key={x.key}><span className="font-medium">{x.label}:</span> <span className="text-muted">{x.source}</span></li>
+            ))}
+          </ul>
         </Card>
 
         <Card title="Generate test personas for a segment">

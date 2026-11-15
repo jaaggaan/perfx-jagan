@@ -2,14 +2,13 @@
 import { useState } from "react";
 import { CAMPAIGN_TYPES, type CampaignType } from "@/lib/config";
 import { META_INTERESTS } from "@/lib/personas/schema";
-import { B2B_INDUSTRIES } from "@/lib/personas/skeleton";
+import { B2B_INDUSTRIES, B2B_SIZES } from "@/lib/personas/skeleton";
 import type { Target } from "@/lib/engine/audience";
 
 const pct = (x: number) => Math.round(x * 100);
 
 /** Campaign type sets the default audience mix and repeat views; every value stays editable. */
 const B2B_ROLES = ["Founder / owner", "Marketing head / CMO", "Performance marketing manager", "Brand manager", "Business head", "E-commerce / D2C manager", "Sales head"];
-const B2B_SIZES = ["1–10 people", "11–50 people", "51–200 people", "201–1000 people", "1000+ people"];
 
 function Checks({ title, name, items, chosen }: { title: string; name: string; items: string[]; chosen?: string[] }) {
   return (
@@ -129,7 +128,7 @@ export function TargetFields({ defaults, note }: { defaults?: Target; note?: str
         {kind === "b2b" ? (
           <div className="mt-3 grid gap-3 md:grid-cols-3">
             <Checks title="Role (any of)" name="role" items={B2B_ROLES} chosen={d.roles} />
-            <Checks title="Company size (any of)" name="company_size" items={B2B_SIZES} chosen={d.company_sizes} />
+            <Checks title="Company size by turnover (any of)" name="company_size" items={[...B2B_SIZES]} chosen={d.company_sizes} />
             <Checks title="Industry (any of)" name="industry" items={[...B2B_INDUSTRIES]} chosen={d.industries} />
           </div>
         ) : (

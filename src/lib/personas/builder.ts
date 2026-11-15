@@ -16,7 +16,7 @@ const DUPLICATE_SIMILARITY = 0.93;
 
 const BUILD_SYSTEM = `You write realistic Indian personas for an ad-simulation panel. Each person comes with FIXED FACTS sampled from population data.
 Rules:
-- Never change a fixed fact (age, gender, city, state, tier, languages, income, occupation, life stage, and for business buyers: role, company size, revenue, industry).
+- Never change a fixed fact (age, gender, city, state, tier, languages, income, occupation, and for business buyers: role, company size, industry when given).
 - Write the rest so it is consistent with those facts: a ₹20K/month household does not buy ₹5K dresses weekly; a 19-year-old student is not a CMO.
 - Make each person specific and different from the others: habits, apps, worries, what they trust, what turns them off. Avoid stereotypes and "average Indian" answers.
 - Realistic Indian names. Never include religion, caste, health conditions, politics or sexuality.
@@ -46,8 +46,10 @@ const SCHEMA = {
 } as const;
 
 function facts(s: Skeleton, i: number) {
-  const base = `#${i}: ${s.gender === "F" ? "woman" : "man"}, ${s.age}, ${s.city} (${s.state}, ${s.tier}), speaks ${s.languages}, household income ₹${s.income_month_inr.toLocaleString("en-IN")}/month, ${s.occupation}, ${s.life_stage}`;
-  return s.persona_type === "b2b" ? `${base}. Business: ${s.role} at a ${s.industry} company, ${s.company_size}, ${s.revenue_band}.` : base;
+  const base = `#${i}: ${s.gender === "F" ? "woman" : "man"}, ${s.age}, ${s.city} (${s.state}, ${s.tier}), speaks ${s.languages}, household income ₹${s.income_month_inr.toLocaleString("en-IN")}/month at 2020-21 prices (PRICE "${s.income_class}" class), ${s.occupation}`;
+  return s.persona_type === "b2b"
+    ? `${base}. Business: ${s.role} at a ${s.company_size} company${s.industry ? ` in ${s.industry}` : " (choose a realistic industry for this city)"}.`
+    : `${base}. Choose a realistic life stage (marriage, kids, household) for this age, city and income.`;
 }
 
 /** The person was built for this target, so they must carry at least one of its interests. */
@@ -158,7 +160,7 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
     const prof = (p.profile ?? {}) as Record<string, unknown>;
     const keys: readonly string[] = type === "b2b" ? [...PROFILE_KEYS, ...B2B_KEYS] : PROFILE_KEYS;
     const profile = Object.fromEntries(keys.map((k) => [k, prof[k] === undefined || prof[k] === null ? null : String(prof[k]).slice(0, 200)]));
-    if (type === "b2b") Object.assign(profile, { role: s.role, company_size: s.company_size, revenue_band: s.revenue_band, industry: s.industry });
+    if (type === "b2b") Object.assign(profile, { role: s.role, company_size: s.company_size, revenue_band: s.company_size, industry: s.industry ?? profile.industry });
     return {
       code: `TG-${randomBytes(4).toString("hex").toUpperCase()}`,
       set_version: VERSIONS.personaSet,
