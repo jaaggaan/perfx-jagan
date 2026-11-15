@@ -14,7 +14,7 @@ Next.js 16 (App Router) · Supabase (Postgres, Google + magic-link login, file s
 
 ### 1. Supabase project
 1. Create a project at supabase.com (region: Mumbai `ap-south-1`).
-2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_roles.sql`, then `supabase/migrations/0003_scoring_v2.sql`, then `supabase/migrations/0004_audience.sql`.
+2. **SQL Editor** → paste and run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_roles.sql`, then `supabase/migrations/0003_scoring_v2.sql`, then `supabase/migrations/0004_audience.sql`, then `supabase/seed_test_v2_profiles.sql` (question-set answers for the 100 hand-written personas, so they don't need the AI fill step).
 3. **SQL Editor** → paste and run `supabase/seed_test_personas.sql` (loads the 100 test personas).
 4. **Project settings → API**: copy the Project URL, `anon` key and `service_role` key.
 
