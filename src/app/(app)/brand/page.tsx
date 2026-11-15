@@ -5,12 +5,15 @@ import { Badge, Button, Card, Field, PageHeader, Stat, Tabs, date, inr } from "@
 import { CONSENT_TEXT } from "@/lib/config";
 import { brandConnection, metaConfigured } from "@/lib/meta/graph";
 import { listAccountsAndPages } from "@/lib/meta/lists";
-import { saveMetaAccount, disconnectMeta } from "@/app/actions/meta";
+import { saveMetaAccount, disconnectMeta, syncFromMeta } from "@/app/actions/meta";
+import { SubmitButton } from "@/components/submit-button";
 import { can } from "@/lib/permissions";
 
 type SP = Promise<Record<string, string | undefined>>;
 
 const TIERS = ["Tier 1", "Tier 2", "Tier 3"];
+
+export const maxDuration = 60; // pulling ads from Meta makes many API calls
 
 export default async function BrandPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -24,11 +27,11 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   const canUpload = can(ctx, "upload_past_ads");
   const canDelete = can(ctx, "delete_data");
 
-  let ads: { ad_name: string; spend_inr: number | null; ctr: number | null; roas: number | null; creative_id: string | null; start_date: string | null }[] = [];
+  let ads: { ad_name: string; level: string; source: string; spend_inr: number | null; ctr: number | null; roas: number | null; creative_id: string | null; start_date: string | null }[] = [];
   let imports: { id: string; file_name: string | null; row_count: number; matched_count: number; created_at: string }[] = [];
   if (b) {
     const [a, i] = await Promise.all([
-      supabase.from("past_ads").select("ad_name, spend_inr, ctr, roas, creative_id, start_date").eq("brand_id", b.id),
+      supabase.from("past_ads").select("ad_name, level, source, spend_inr, ctr, roas, creative_id, start_date").eq("brand_id", b.id),
       supabase.from("past_ad_imports").select("id, file_name, row_count, matched_count, created_at").eq("brand_id", b.id).order("created_at", { ascending: false }),
     ]);
     ads = a.data ?? [];
@@ -48,7 +51,9 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   };
   const metaMsg = sp.meta ? META_MSG[sp.meta] : null;
 
-  const withResults = ads.filter((a) => a.ctr !== null || a.roas !== null);
+  const adRows = ads.filter((a) => a.level === "ad");
+  const withResults = adRows.filter((a) => a.ctr !== null || a.roas !== null);
+  const otherRows = ads.length - adRows.length;
   const matched = ads.filter((a) => a.creative_id);
   const spend = ads.reduce((s, a) => s + (Number(a.spend_inr) || 0), 0);
   const healthVerdict =
@@ -73,7 +78,14 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
         </section>
       )}
       {sp.saved ? <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved.</p> : null}
-      {sp.imported ? <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Imported {sp.imported} ads.</p> : null}
+      {sp.imported ? (
+        <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {sp.synced ? "Pulled from Meta: " : "Imported "}
+          {Number(sp.imported).toLocaleString("en-IN")} rows
+          {sp.levels ? ` (${sp.levels.split(",").map((x) => { const [k, v] = x.split(":"); return `${v} ${k === "adset" ? "ad set" : k}`; }).join(", ")})` : ""}.
+          {sp.skipped ? <span className="block text-amber-800">Skipped: {sp.skipped}</span> : null}
+        </p>
+      ) : null}
       {!isNew ? (
         <Tabs
           active={tab}
@@ -206,43 +218,73 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
               </p>
             </Card>
           ) : null}
-          <Card title="Past ads (CSV from Meta Ads Manager)">
+          <Card title="Past ads and results">
             {!ctx.hasConsent ? (
-              <p className="text-sm text-stone-500">Give data consent above before uploading past ads.</p>
+              <p className="text-sm text-muted">Give data consent on the Profile tab before adding past ads.</p>
             ) : !canUpload ? (
-              <p className="text-sm text-stone-500">Your role can view but not upload past-ad data.</p>
+              <p className="text-sm text-muted">Your role can view but not add past-ad data.</p>
             ) : (
-              <form action={importPastAds} className="flex flex-wrap items-end gap-3">
-                <Field label="CSV export"><input type="file" name="file" accept=".csv" required className="text-sm" /></Field>
-                <Field label="History window">
-                  <select name="window_months" defaultValue="12" className="input">
-                    <option value="6">Last 6 months</option>
-                    <option value="12">Last 12 months</option>
-                    <option value="24">Last 24 months</option>
-                  </select>
-                </Field>
-                <Button>Import</Button>
-              </form>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="flex flex-col gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[15px] font-semibold">Pull from Meta automatically</span>
+                    <Badge tone="green">Easiest</Badge>
+                  </div>
+                  <p className="text-[13px] leading-relaxed text-muted">Every ad with spend, its results, and the images of your top 40 ads. Nothing to export.</p>
+                  {meta?.ad_account_id ? (
+                    <form action={syncFromMeta} className="flex flex-wrap items-end gap-3">
+                      <Field label="How far back">
+                        <select name="window_months" defaultValue="12" className="input w-40">
+                          <option value="6">6 months</option>
+                          <option value="12">12 months</option>
+                          <option value="24">24 months</option>
+                          <option value="37">Everything (37 months)</option>
+                        </select>
+                      </Field>
+                      <SubmitButton pending="Pulling from Meta…">Pull my ads</SubmitButton>
+                    </form>
+                  ) : (
+                    <p className="text-[13px] text-muted">{metaReady ? "Log in with Meta above and choose your ad account to switch this on." : "Available once Meta login is switched on for PerfX."}</p>
+                  )}
+                </div>
+
+                <form action={importPastAds} className="flex flex-col gap-3 rounded-2xl border border-dashed border-line-strong p-5">
+                  <span className="text-[15px] font-semibold">Or drop any export</span>
+                  <p className="text-[13px] leading-relaxed text-muted">Any Ads Manager export works: ad, ad set or campaign level, any columns, CSV or Excel. Add several files at once. We keep everything and use what we can.</p>
+                  <input type="file" name="file" accept=".csv,.xlsx" multiple required className="block w-full rounded-xl border border-line bg-white p-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700" />
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Keep rows from">
+                      <select name="window_months" defaultValue="24" className="input w-40">
+                        <option value="12">Last 12 months</option>
+                        <option value="24">Last 24 months</option>
+                        <option value="120">All of it</option>
+                      </select>
+                    </Field>
+                    <SubmitButton variant="secondary" pending="Importing…">Import</SubmitButton>
+                  </div>
+                </form>
+              </div>
             )}
-            <p className="mt-3 text-xs text-stone-500">
-              How to export: Ads Manager → open the <strong>Ads</strong> tab (not Campaigns) → Columns: Ad name, Amount spent, Impressions, Link clicks, CTR (link), Cost per result, Purchase ROAS → Reports → Export table data → .csv.
-              Rows are linked to uploaded creatives when the ad name matches the creative name.
+            <p className="mt-4 text-xs leading-relaxed text-faint">
+              Ad-level rows are matched to your uploaded ads by name and power back-tests. Ad-set and campaign rows are kept as context. Data is used only for this brand, with your consent.
             </p>
             {imports.length ? (
-              <table className="table mt-4">
-                <thead><tr><th>File</th><th>Ads</th><th>Matched to creatives</th><th>Imported</th></tr></thead>
-                <tbody>
-                  {imports.map((i) => (
-                    <tr key={i.id}><td>{i.file_name}</td><td>{i.row_count}</td><td>{i.matched_count}</td><td>{date(i.created_at)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="mt-4 overflow-x-auto">
+                <table className="table">
+                  <thead><tr><th>Source</th><th>Rows</th><th>Matched to ads</th><th>Added</th></tr></thead>
+                  <tbody>
+                    {imports.map((i) => (
+                      <tr key={i.id}><td>{i.file_name}</td><td className="font-mono">{i.row_count}</td><td className="font-mono">{i.matched_count}</td><td className="text-faint">{date(i.created_at)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : null}
           </Card>
 
           <Card title="Data health" actions={ads.length && canUpload ? <form action={rematchPastAds}><Button variant="secondary">Re-match creatives</Button></form> : null}>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Stat label="Past ads" value={ads.length} />
+              <Stat label="Past ads" value={adRows.length} hint={otherRows ? `+ ${otherRows} ad set / campaign rows` : undefined} />
               <Stat label="With results" value={withResults.length} />
               <Stat label="Matched to creatives" value={matched.length} hint="needed to simulate past ads" />
               <Stat label="Spend covered" value={inr(spend)} />

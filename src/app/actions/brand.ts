@@ -97,28 +97,33 @@ export async function deletePastAds() {
   revalidatePath("/brand");
 }
 
-// Common Meta Ads Manager export headers → our fields (lower-cased, matched by "includes")
+// Common Meta Ads Manager export headers → our fields (lower-cased; exact match first, then "includes")
 const COLUMN_HINTS: Record<string, string[]> = {
   ad_name: ["ad name"],
+  adset_name: ["ad set name"],
   campaign_name: ["campaign name"],
-  start_date: ["reporting starts", "starts", "start date", "day"],
-  end_date: ["reporting ends", "ends", "end date"],
-  spend_inr: ["amount spent", "spend"],
+  start_date: ["reporting starts", "day", "date", "start date", "starts"],
+  end_date: ["reporting ends", "end date", "ends"],
+  spend_inr: ["amount spent (inr)", "amount spent", "spend"],
   impressions: ["impressions"],
   clicks: ["link clicks", "clicks (all)", "clicks"],
   ctr: ["ctr (link click-through rate)", "ctr (all)", "ctr"],
-  cpa_inr: ["cost per purchase", "cost per result", "cpa"],
-  roas: ["purchase roas", "roas"],
-  purchases: ["purchases", "results"],
+  cpa_inr: ["cost per purchase", "cost per results", "cost per result", "cpa"],
+  roas: ["purchase roas (return on ad spend)", "purchase roas", "roas"],
+  purchases: ["purchases", "website purchases"],
+  results: ["results"],
+  result_type: ["result indicator", "result type"],
 };
 
 function mapColumns(headers: string[]) {
   const map: Record<string, string> = {};
+  const used = new Set<string>();
   for (const [field, hints] of Object.entries(COLUMN_HINTS)) {
     for (const hint of hints) {
-      const h = headers.find((x) => x.toLowerCase().trim() === hint) ?? headers.find((x) => x.toLowerCase().includes(hint));
-      if (h && !Object.values(map).includes(h)) {
+      const h = headers.find((x) => !used.has(x) && x.toLowerCase().trim() === hint) ?? headers.find((x) => !used.has(x) && x.toLowerCase().includes(hint));
+      if (h) {
         map[field] = h;
+        used.add(h);
         break;
       }
     }
@@ -128,6 +133,7 @@ function mapColumns(headers: string[]) {
 
 const toNum = (v: unknown) => {
   if (v === null || v === undefined) return null;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
   const s = String(v).replace(/[₹,%\s]/g, "");
   if (s === "" || s === "-") return null;
   const n = Number(s);
@@ -135,93 +141,146 @@ const toNum = (v: unknown) => {
 };
 const toDate = (v: unknown) => {
   if (!v) return null;
-  const d = new Date(String(v));
+  const d = v instanceof Date ? v : new Date(String(v));
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 };
+
+/** Reads a CSV or Excel export into plain rows. */
+async function readRows(file: File): Promise<Record<string, unknown>[]> {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".xlsx")) {
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(Buffer.from(await file.arrayBuffer()) as unknown as ArrayBuffer);
+    const ws = wb.worksheets[0];
+    if (!ws) return [];
+    const headers: string[] = [];
+    ws.getRow(1).eachCell({ includeEmpty: true }, (c, i) => (headers[i] = String(c.text ?? "").trim()));
+    const out: Record<string, unknown>[] = [];
+    ws.eachRow((row, n) => {
+      if (n === 1) return;
+      const r: Record<string, unknown> = {};
+      row.eachCell({ includeEmpty: false }, (c, i) => {
+        if (headers[i]) r[headers[i]] = c.value instanceof Date ? c.value : typeof c.value === "object" && c.value !== null ? c.text : c.value;
+      });
+      if (Object.keys(r).length) out.push(r);
+    });
+    return out;
+  }
+  const parsed = Papa.parse<Record<string, string>>(await file.text(), { header: true, skipEmptyLines: true });
+  return parsed.data;
+}
 
 /** Sends the person back to the import screen with a plain-language reason instead of an error page. */
 function importProblem(message: string): never {
   redirect("/brand?tab=data&import_error=" + encodeURIComponent(message.slice(0, 400)));
 }
 
+/**
+ * Takes whatever the brand has: one or many Meta exports, CSV or Excel, at ad, ad-set or campaign level,
+ * with any columns. Keeps every original value (raw) and maps the ones we understand.
+ * Ad-level rows are matched to uploaded creatives by ad name; other levels are kept as context.
+ */
 export async function importPastAds(formData: FormData) {
   const ctx = await requireBrand();
   assertCan(ctx, "upload_past_ads");
   if (!ctx.hasConsent) importProblem("Give data consent on the Profile tab before uploading past ads.");
-  const file = formData.get("file") as File | null;
-  if (!file || file.size === 0) importProblem("Choose a CSV file to import.");
-  const windowMonths = Number(formData.get("window_months") ?? 12) || 12;
-
-  const text = await file.text();
-  const parsed = Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true });
-  const headers = parsed.meta.fields ?? [];
-  const cols = mapColumns(headers);
-  if (!cols.ad_name) {
-    const level = headers.some((h) => /ad set name/i.test(h)) ? "ad set" : headers.some((h) => /campaign name/i.test(h)) ? "campaign" : null;
-    importProblem(
-      level
-        ? `This file is a ${level}-level export, so it has no "Ad name" column. In Ads Manager open the Ads tab (not Campaigns or Ad sets), then Reports → Export table data → .csv.`
-        : `Couldn't find an "Ad name" column. Columns found: ${headers.slice(0, 12).join(", ")}${headers.length > 12 ? "…" : ""}`,
-    );
-  }
-  if (!parsed.data.length) importProblem("The file has no rows.");
+  const files = formData.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) importProblem("Choose one or more files to import.");
+  const windowMonths = Number(formData.get("window_months") ?? 24) || 24;
 
   const supabase = await createClient();
   const { data: creatives } = await supabase.from("creatives").select("id, name").eq("brand_id", ctx.brand.id);
   const byName = new Map((creatives ?? []).map((c) => [c.name.trim().toLowerCase(), c.id]));
-
   const cutoff = new Date();
   cutoff.setMonth(cutoff.getMonth() - windowMonths);
 
-  const rows = parsed.data
-    .map((r) => {
-      const ad_name = String(r[cols.ad_name] ?? "").trim();
-      if (!ad_name) return null;
-      const start = cols.start_date ? toDate(r[cols.start_date]) : null;
-      if (start && new Date(start) < cutoff) return null;
-      const impressions = cols.impressions ? toNum(r[cols.impressions]) : null;
-      const clicks = cols.clicks ? toNum(r[cols.clicks]) : null;
-      let ctr = cols.ctr ? toNum(r[cols.ctr]) : null;
-      if (ctr === null && impressions && clicks !== null) ctr = (clicks / impressions) * 100;
-      return {
+  let total = 0;
+  const skipped: string[] = [];
+  const levelCount: Record<string, number> = {};
+  for (const file of files) {
+    if (!/\.(csv|xlsx)$/i.test(file.name)) {
+      skipped.push(`${file.name} (use .csv or .xlsx)`);
+      continue;
+    }
+    const data = await readRows(file).catch(() => null);
+    if (!data?.length) {
+      skipped.push(`${file.name} (no rows found)`);
+      continue;
+    }
+    const headers = Object.keys(data[0]);
+    const cols = mapColumns(headers);
+    const level = cols.ad_name ? "ad" : cols.adset_name ? "adset" : cols.campaign_name ? "campaign" : null;
+    if (!level) {
+      skipped.push(`${file.name} (no Ad, Ad set or Campaign name column)`);
+      continue;
+    }
+    const nameCol = level === "ad" ? cols.ad_name : level === "adset" ? cols.adset_name : cols.campaign_name;
+
+    const rows = data
+      .map((r) => {
+        const name = String(r[nameCol] ?? "").trim();
+        if (!name) return null;
+        const start = cols.start_date ? toDate(r[cols.start_date]) : null;
+        if (start && new Date(start) < cutoff) return null;
+        const impressions = cols.impressions ? toNum(r[cols.impressions]) : null;
+        const clicks = cols.clicks ? toNum(r[cols.clicks]) : null;
+        let ctr = cols.ctr ? toNum(r[cols.ctr]) : null;
+        if (ctr === null && impressions && clicks !== null) ctr = (clicks / impressions) * 100;
+        const raw = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]));
+        return {
+          brand_id: ctx.brand.id,
+          level,
+          ad_name: name,
+          adset_name: cols.adset_name ? String(r[cols.adset_name] ?? "") || null : null,
+          campaign_name: cols.campaign_name ? String(r[cols.campaign_name] ?? "") || null : null,
+          start_date: start,
+          end_date: cols.end_date ? toDate(r[cols.end_date]) : null,
+          spend_inr: cols.spend_inr ? toNum(r[cols.spend_inr]) : null,
+          impressions,
+          clicks,
+          ctr,
+          cpa_inr: cols.cpa_inr ? toNum(r[cols.cpa_inr]) : null,
+          roas: cols.roas ? toNum(r[cols.roas]) : null,
+          purchases: cols.purchases ? toNum(r[cols.purchases]) : null,
+          results: cols.results ? toNum(r[cols.results]) : null,
+          result_type: cols.result_type ? String(r[cols.result_type] ?? "") || null : null,
+          creative_id: level === "ad" ? byName.get(name.toLowerCase()) ?? null : null,
+          source: "file",
+          raw,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    const { data: imp, error } = await supabase
+      .from("past_ad_imports")
+      .insert({
         brand_id: ctx.brand.id,
-        ad_name,
-        campaign_name: cols.campaign_name ? String(r[cols.campaign_name] ?? "") || null : null,
-        start_date: start,
-        end_date: cols.end_date ? toDate(r[cols.end_date]) : null,
-        spend_inr: cols.spend_inr ? toNum(r[cols.spend_inr]) : null,
-        impressions,
-        clicks,
-        ctr,
-        cpa_inr: cols.cpa_inr ? toNum(r[cols.cpa_inr]) : null,
-        roas: cols.roas ? toNum(r[cols.roas]) : null,
-        purchases: cols.purchases ? toNum(r[cols.purchases]) : null,
-        creative_id: byName.get(ad_name.toLowerCase()) ?? null,
-      };
-    })
-    .filter((x): x is NonNullable<typeof x> => x !== null);
-
-  const { data: imp, error } = await supabase
-    .from("past_ad_imports")
-    .insert({
-      brand_id: ctx.brand.id,
-      file_name: file.name,
-      window_months: windowMonths,
-      row_count: rows.length,
-      matched_count: rows.filter((r) => r.creative_id).length,
-      column_map: cols,
-      created_by: ctx.userId,
-    })
-    .select("id")
-    .single();
-  if (error) importProblem("The import couldn't be saved. Try again.");
-
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error: e } = await supabase.from("past_ads").insert(rows.slice(i, i + 500).map((r) => ({ ...r, import_id: imp!.id })));
-    if (e) importProblem(`Some rows couldn't be saved (${i} of ${rows.length} imported). Check the file has one row per ad.`);
+        file_name: file.name,
+        window_months: windowMonths,
+        row_count: rows.length,
+        matched_count: rows.filter((r) => r.creative_id).length,
+        column_map: cols,
+        source: "file",
+        levels: { [level]: rows.length },
+        created_by: ctx.userId,
+      })
+      .select("id")
+      .single();
+    if (error || !imp) importProblem(`${file.name} couldn't be saved. Try again.`);
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error: e } = await supabase.from("past_ads").insert(rows.slice(i, i + 500).map((r) => ({ ...r, import_id: imp.id })));
+      if (e) importProblem(`${file.name}: some rows couldn't be saved (${i} of ${rows.length} imported).`);
+    }
+    total += rows.length;
+    levelCount[level] = (levelCount[level] ?? 0) + rows.length;
   }
+
+  if (!total) importProblem(skipped.length ? `Nothing could be read: ${skipped.join("; ")}.` : "No rows found in the files.");
   revalidatePath("/brand");
-  redirect("/brand?tab=data&imported=" + rows.length);
+  const q = new URLSearchParams({ tab: "data", imported: String(total), levels: Object.entries(levelCount).map(([k, v]) => `${k}:${v}`).join(",") });
+  if (skipped.length) q.set("skipped", skipped.join("; "));
+  redirect("/brand?" + q.toString());
 }
 
 /** Re-runs the ad-name match after new creatives are uploaded. */
@@ -231,7 +290,7 @@ export async function rematchPastAds() {
   const supabase = await createClient();
   const [{ data: creatives }, { data: ads }] = await Promise.all([
     supabase.from("creatives").select("id, name").eq("brand_id", ctx.brand.id),
-    supabase.from("past_ads").select("id, ad_name").eq("brand_id", ctx.brand.id).is("creative_id", null),
+    supabase.from("past_ads").select("id, ad_name").eq("brand_id", ctx.brand.id).eq("level", "ad").is("creative_id", null),
   ]);
   const byName = new Map((creatives ?? []).map((c) => [c.name.trim().toLowerCase(), c.id]));
   for (const ad of ads ?? []) {

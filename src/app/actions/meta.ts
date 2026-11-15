@@ -206,3 +206,147 @@ export async function goLive(formData: FormData) {
 export async function pauseLaunch(formData: FormData) {
   await setLaunchStatus(String(formData.get("launch_id")), "PAUSED");
 }
+
+type Insight = {
+  ad_id: string;
+  ad_name: string;
+  adset_name?: string;
+  campaign_name?: string;
+  date_start: string;
+  date_stop: string;
+  spend?: string;
+  impressions?: string;
+  inline_link_clicks?: string;
+  inline_link_click_ctr?: string;
+  actions?: { action_type: string; value: string }[];
+  cost_per_action_type?: { action_type: string; value: string }[];
+  purchase_roas?: { action_type: string; value: string }[];
+};
+
+const PURCHASE = ["purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"];
+const LEAD = ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"];
+const pick = (arr: { action_type: string; value: string }[] | undefined, types: string[]) => {
+  const hit = (arr ?? []).find((a) => types.includes(a.action_type));
+  return hit ? Number(hit.value) : null;
+};
+
+/**
+ * Pulls the brand's past ads straight from Meta: every ad with spend in the window, with its results,
+ * plus the ad images for the biggest spenders so they can be back-tested. No export needed.
+ */
+export async function syncFromMeta(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "upload_past_ads");
+  if (!ctx.hasConsent) redirect("/brand?tab=data&import_error=" + encodeURIComponent("Give data consent on the Profile tab first."));
+  const conn = await brandConnection(ctx.brand.id);
+  if (!conn?.ad_account_id) redirect("/brand?tab=data&import_error=" + encodeURIComponent("Connect Meta and choose an ad account first."));
+  const months = Math.max(1, Math.min(37, Number(formData.get("window_months")) || 12));
+  const db = createAdminClient();
+  const since = new Date();
+  since.setMonth(since.getMonth() - months);
+  const until = new Date();
+
+  // 1. Ad-level results for the whole window (one row per ad)
+  const rows: Insight[] = [];
+  let next: string | null = `${conn.ad_account_id}/insights`;
+  let params: Record<string, string | number> | undefined = {
+    level: "ad",
+    fields: "ad_id,ad_name,adset_name,campaign_name,spend,impressions,inline_link_clicks,inline_link_click_ctr,actions,cost_per_action_type,purchase_roas",
+    time_range: JSON.stringify({ since: since.toISOString().slice(0, 10), until: until.toISOString().slice(0, 10) }),
+    filtering: JSON.stringify([{ field: "spend", operator: "GREATER_THAN", value: 0 }]),
+    limit: 500,
+  };
+  try {
+    while (next && rows.length < 5000) {
+      const page: { data: Insight[]; paging?: { cursors?: { after?: string }; next?: string } } = await graph(next, conn.token, { params });
+      rows.push(...(page.data ?? []));
+      const after = page.paging?.next ? page.paging?.cursors?.after : undefined;
+      next = after ? `${conn.ad_account_id}/insights` : null;
+      params = after ? { ...params, after } : undefined;
+    }
+  } catch (e) {
+    redirect("/brand?tab=data&import_error=" + encodeURIComponent(`Meta didn't return your ads: ${fail(e)}`));
+  }
+
+  // 2. Images for the top ads by spend become creatives, so past ads can be simulated (back-test)
+  const top = [...rows].sort((a, b) => Number(b.spend ?? 0) - Number(a.spend ?? 0)).slice(0, 40);
+  const { data: existing } = await db.from("creatives").select("id, meta_ad_id").eq("brand_id", ctx.brand.id).not("meta_ad_id", "is", null);
+  const creativeByAd = new Map((existing ?? []).map((c) => [c.meta_ad_id as string, c.id as string]));
+  for (const r of top) {
+    if (creativeByAd.has(r.ad_id)) continue;
+    try {
+      const ad = await graph<{ creative?: { id: string; image_url?: string; thumbnail_url?: string; video_id?: string; body?: string; title?: string } }>(r.ad_id, conn.token, {
+        params: { fields: "creative{image_url,thumbnail_url,video_id,body,title}" },
+      });
+      const c = ad.creative;
+      const src = c?.image_url ?? c?.thumbnail_url;
+      if (!src) continue;
+      const img = await fetch(src);
+      if (!img.ok) continue;
+      const bytes = Buffer.from(await img.arrayBuffer());
+      const path = `${ctx.brand.id}/meta/${r.ad_id}.jpg`;
+      const up = await db.storage.from("creatives").upload(path, bytes, { contentType: img.headers.get("content-type") ?? "image/jpeg", upsert: true });
+      if (up.error) continue;
+      const { data: row } = await db
+        .from("creatives")
+        .insert({
+          brand_id: ctx.brand.id,
+          name: r.ad_name,
+          kind: c?.video_id ? "video" : "image",
+          file_path: path,
+          primary_text: c?.body ?? null,
+          headline: c?.title ?? null,
+          description: c?.video_id ? "Video ad imported from Meta (thumbnail shown)." : null,
+          source: "meta",
+          meta_ad_id: r.ad_id,
+          created_by: ctx.userId,
+        })
+        .select("id")
+        .single();
+      if (row) creativeByAd.set(r.ad_id, row.id);
+    } catch {
+      /* skip ads whose creative Meta won't share */
+    }
+  }
+
+  // 3. Replace earlier Meta-synced rows with this snapshot
+  const { data: imp } = await db
+    .from("past_ad_imports")
+    .insert({ brand_id: ctx.brand.id, file_name: `Meta sync · ${conn.ad_account_name ?? conn.ad_account_id}`, window_months: months, row_count: rows.length, matched_count: rows.filter((r) => creativeByAd.has(r.ad_id)).length, column_map: {}, source: "meta", levels: { ad: rows.length }, created_by: ctx.userId })
+    .select("id")
+    .single();
+  await db.from("past_ads").delete().eq("brand_id", ctx.brand.id).eq("source", "meta");
+  const records = rows.map((r) => {
+    const impressions = r.impressions ? Number(r.impressions) : null;
+    const clicks = r.inline_link_clicks ? Number(r.inline_link_clicks) : null;
+    const purchases = pick(r.actions, PURCHASE);
+    const leads = pick(r.actions, LEAD);
+    return {
+      brand_id: ctx.brand.id,
+      import_id: imp?.id ?? null,
+      level: "ad",
+      source: "meta",
+      meta_ad_id: r.ad_id,
+      ad_name: r.ad_name,
+      adset_name: r.adset_name ?? null,
+      campaign_name: r.campaign_name ?? null,
+      start_date: r.date_start,
+      end_date: r.date_stop,
+      spend_inr: r.spend ? Number(r.spend) : null,
+      impressions,
+      clicks,
+      ctr: r.inline_link_click_ctr ? Number(r.inline_link_click_ctr) : impressions && clicks !== null ? (clicks / impressions) * 100 : null,
+      purchases,
+      results: purchases ?? leads,
+      result_type: purchases !== null ? "purchase" : leads !== null ? "lead" : null,
+      cpa_inr: pick(r.cost_per_action_type, PURCHASE) ?? pick(r.cost_per_action_type, LEAD),
+      roas: pick(r.purchase_roas, PURCHASE),
+      creative_id: creativeByAd.get(r.ad_id) ?? null,
+      raw: r,
+    };
+  });
+  for (let i = 0; i < records.length; i += 500) await db.from("past_ads").insert(records.slice(i, i + 500));
+
+  revalidatePath("/brand");
+  redirect(`/brand?tab=data&imported=${records.length}&levels=ad:${records.length}&synced=1`);
+}
