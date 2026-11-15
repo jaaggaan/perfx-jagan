@@ -9,9 +9,18 @@ declare const Supabase: any;
 const session = new Supabase.ai.Session("gte-small");
 const MAX_TEXTS = 32;
 
+/** Compares secrets in constant time, so response timing reveals nothing about the secret. */
+function safeEqual(a: string, b: string) {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 Deno.serve(async (req: Request) => {
   const secret = Deno.env.get("PERFX_EMBED_SECRET");
-  if (!secret || req.headers.get("x-perfx-secret") !== secret) {
+  if (!secret || secret.length < 32 || !safeEqual(req.headers.get("x-perfx-secret") ?? "", secret)) {
     return new Response(JSON.stringify({ error: "unauthorised" }), { status: 401 });
   }
   let texts: unknown;

@@ -10,6 +10,7 @@ import {
   PRESETS,
   STEP_CONCURRENCY,
   VERSIONS,
+  WORKSPACE_DAILY_CAP_INR,
   type CampaignType,
   type GoalKey,
   type PresetKey,
@@ -107,6 +108,13 @@ export async function createSimulation(input: {
   const preset = PRESETS[input.preset];
   const campaignType = input.campaignType ?? "prospecting";
   const mix = normaliseMix(input.mix, campaignType);
+
+  const { data: brandRow } = await db.from("brands").select("workspace_id").eq("id", input.brandId).single();
+  if (brandRow) {
+    const { data: spent } = await db.rpc("workspace_spend_since", { ws: brandRow.workspace_id, since: new Date(Date.now() - 86_400_000).toISOString() });
+    if (Number(spent ?? 0) >= WORKSPACE_DAILY_CAP_INR)
+      throw new Error(`Daily AI spend limit reached for this workspace (₹${WORKSPACE_DAILY_CAP_INR} in 24 hours). Try again later or ask PerfX to raise it.`);
+  }
 
   const { data: anyPersona } = await db.from("personas").select("id, is_test").eq("set_version", VERSIONS.personaSet).limit(1);
   if (!anyPersona?.length) throw new Error(`No personas found for set "${VERSIONS.personaSet}". Run the migrations.`);

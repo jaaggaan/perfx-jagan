@@ -133,9 +133,9 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
           </Card>
 
           <Card title="Share with a client" className="print:hidden">
-            {sim.share_token ? (
+            {sim.share_token && sim.share_expires_at && new Date(sim.share_expires_at) > new Date() ? (
               <div className="space-y-2">
-                <p className="text-sm text-stone-600">Anyone with this link can view this result (read-only, no login). Persona profiles are not shown.</p>
+                <p className="text-sm text-stone-600">Anyone with this link can view this result (read-only, no login) until {sim.share_expires_at ? date(sim.share_expires_at) : "it is turned off"}. Persona profiles are not shown.</p>
                 <CopyLink path={`/share/${sim.share_token}`} />
                 {can(ctx, "share_results") ? (
                   <form action={revokeShareLink}><input type="hidden" name="simulation_id" value={sim.id} /><Button variant="danger">Turn off link</Button></form>

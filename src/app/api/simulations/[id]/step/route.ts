@@ -14,6 +14,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const progress = await stepSimulation(id);
     return NextResponse.json(progress);
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    console.error("step failed", e); // details stay in server logs
+    return NextResponse.json({ error: "Something went wrong. It has been logged; try again." }, { status: 500 });
   }
 }

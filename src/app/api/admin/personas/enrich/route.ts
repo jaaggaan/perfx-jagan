@@ -11,6 +11,7 @@ export async function POST() {
   try {
     return NextResponse.json(await enrichNext(10));
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    console.error("enrich failed", e); // details stay in server logs
+    return NextResponse.json({ error: "Something went wrong. It has been logged; try again." }, { status: 500 });
   }
 }

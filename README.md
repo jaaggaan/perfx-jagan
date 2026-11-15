@@ -21,6 +21,7 @@ Next.js 16 (App Router) · Supabase (Postgres, Google + magic-link login, file s
    4. `supabase/migrations/0003_scoring_v2.sql`
    5. `supabase/migrations/0004_audience.sql` (copies the personas into set test-v2)
    6. `supabase/seed_test_v2_profiles.sql` (their 48 question-set answers)
+   7. `supabase/migrations/0005_security.sql` (locks down database functions, share-link expiry, daily spend ceiling)
 3. **Project settings → API**: copy the Project URL, `anon` key and `service_role` key.
 
 ### 2. Login
@@ -62,6 +63,16 @@ cp .env.example .env.local   # fill in the values
 npm install
 npm run dev
 ```
+
+## Security
+- **Encryption:** Supabase encrypts data at rest (AES-256) and in transit (TLS); Vercel serves the app over HTTPS only (HSTS header set); calls to Claude and Supabase go over TLS.
+- **Access:** row-level security on every table; personas, reactions and run audiences are PerfX-admin only; storage bucket is private (signed links, 1 hour); signed-out users can't call any database function.
+- **Secrets:** only the Supabase URL and anon key reach the browser. Service-role key, Claude key, cron and embed secrets are server-only. Score API keys are stored as SHA-256 hashes and shown once. `.env*` files are git-ignored.
+- **Share links:** 144-bit random token, expire after 30 days, can be turned off, not indexed, no persona profiles.
+- **Limits:** cost cap per run + daily AI spend ceiling per workspace (`PERFX_WORKSPACE_DAILY_CAP_INR`, default ₹2,000).
+- **Errors:** API errors return a generic message; details go to server logs only.
+- **AI data:** Anthropic does not train on API inputs by default and deletes them on its side within 30 days. No customer personal data is sent to Claude (only ad content, brand context and fictional personas).
+- **Your accounts:** turn on 2-factor login for GitHub, Supabase, Vercel and Anthropic; keep the repo private; in Supabase → Database settings turn on **Enforce SSL**; set a spend limit in the Anthropic console.
 
 ## How a simulation runs
 - Each option (10–30 per run) is shown to each persona in its own Claude call (Haiku 5.5), so personas judge alone and can't copy each other. 20 calls run in parallel per step (`PERFX_STEP_CONCURRENCY`); rate-limit errors are retried without using up an attempt.

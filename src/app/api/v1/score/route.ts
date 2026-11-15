@@ -62,7 +62,9 @@ export async function POST(req: Request) {
   const { data: consent } = await db.from("brand_consents").select("id").eq("brand_id", brand.id).is("withdrawn_at", null).limit(1);
   if (!consent?.length) return NextResponse.json({ error: "Brand has no active data consent" }, { status: 403 });
 
-  const id = await createSimulation({
+  let id: string;
+  try {
+    id = await createSimulation({
     brandId: brand.id,
     name: body.name ?? `API score ${new Date().toISOString()}`,
     goal: "pick_winner",
@@ -75,6 +77,11 @@ export async function POST(req: Request) {
     campaignType: body.campaign_type,
     target: body.target,
     mix: body.audience_mix,
-  });
+    });
+  } catch (e) {
+    const msg = e instanceof Error && e.message.startsWith("Daily AI spend limit") ? e.message : "Could not start the run.";
+    if (!(e instanceof Error && e.message.startsWith("Daily AI spend limit"))) console.error("score api failed", e);
+    return NextResponse.json({ error: msg }, { status: msg.startsWith("Daily") ? 429 : 500 });
+  }
   return NextResponse.json({ simulation_id: id, status: "started", poll: `/api/v1/score/${id}` }, { status: 202 });
 }

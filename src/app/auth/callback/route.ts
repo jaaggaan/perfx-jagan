@@ -5,7 +5,8 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const nextParam = url.searchParams.get("next") ?? "/home";
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/home";
+  // Only same-site paths: "/x" yes; "//evil.com" or "/\\evil.com" (browsers read \ as /) no.
+  const next = /^\/(?![\/\\])/.test(nextParam) ? nextParam : "/home";
 
   if (code) {
     const supabase = await createClient();

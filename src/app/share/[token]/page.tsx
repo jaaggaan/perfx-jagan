@@ -16,10 +16,11 @@ export default async function SharedResult({ params }: { params: Promise<{ token
   const db = createAdminClient();
   const { data: sim } = await db
     .from("simulations")
-    .select("id, name, goal, status, is_demo, created_at, blind_pick_option_id, blind_pick_at, scoring_version, campaign_type, target, audience_mix, agents_per_run, sample_size, matched_count, generated_count, brands(name)")
+    .select("id, name, goal, status, is_demo, created_at, share_expires_at, blind_pick_option_id, blind_pick_at, scoring_version, campaign_type, target, audience_mix, agents_per_run, sample_size, matched_count, generated_count, brands(name)")
     .eq("share_token", token)
     .maybeSingle();
   if (!sim || !["done", "capped"].includes(sim.status)) notFound();
+  if (!sim.share_expires_at || new Date(sim.share_expires_at) < new Date()) notFound(); // expired links show nothing
 
   const [{ data: options }, { data: resultsRaw }, { data: questionsRaw }] = await Promise.all([
     db.from("simulation_options").select("id, label, creatives(file_path, kind, name)").eq("simulation_id", sim.id),

@@ -8,7 +8,7 @@ import { askAudience } from "@/lib/engine/ask";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomBytes } from "crypto";
 import { assertCan } from "@/lib/permissions";
-import { CAMPAIGN_TYPES, DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type CampaignType, type GoalKey, type PresetKey } from "@/lib/config";
+import { CAMPAIGN_TYPES, SHARE_LINK_DAYS, DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type CampaignType, type GoalKey, type PresetKey } from "@/lib/config";
 import { META_INTERESTS } from "@/lib/personas/schema";
 import type { Target } from "@/lib/engine/audience";
 
@@ -219,13 +219,19 @@ export async function createShareLink(formData: FormData) {
   assertCan(ctx, "share_results");
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
-  const { data: sim } = await supabase.from("simulations").select("id, status, share_token").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
+  const { data: sim } = await supabase.from("simulations").select("id, status, share_token, share_expires_at").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
   if (!sim) throw new Error("Not found");
   if (!["done", "capped"].includes(sim.status)) throw new Error("Share once the run has finished.");
-  if (!sim.share_token) {
+  const expired = sim.share_expires_at && new Date(sim.share_expires_at) < new Date();
+  if (!sim.share_token || expired) {
     await createAdminClient()
       .from("simulations")
-      .update({ share_token: randomBytes(18).toString("base64url"), share_created_at: new Date().toISOString(), share_created_by: ctx.userId })
+      .update({
+        share_token: randomBytes(18).toString("base64url"), // 144 random bits
+        share_created_at: new Date().toISOString(),
+        share_expires_at: new Date(Date.now() + SHARE_LINK_DAYS * 86_400_000).toISOString(),
+        share_created_by: ctx.userId,
+      })
       .eq("id", simId);
   }
   revalidatePath(`/simulations/${simId}`);
@@ -238,6 +244,6 @@ export async function revokeShareLink(formData: FormData) {
   const simId = String(formData.get("simulation_id"));
   const { data: sim } = await supabase.from("simulations").select("id").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
   if (!sim) throw new Error("Not found");
-  await createAdminClient().from("simulations").update({ share_token: null, share_created_at: null, share_created_by: null }).eq("id", simId);
+  await createAdminClient().from("simulations").update({ share_token: null, share_created_at: null, share_expires_at: null, share_created_by: null }).eq("id", simId);
   revalidatePath(`/simulations/${simId}`);
 }

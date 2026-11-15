@@ -116,3 +116,8 @@ export type CampaignType = keyof typeof CAMPAIGN_TYPES;
 export const GENERATE_BATCH = 3; // personas per generate call (keeps each call well under the 60 s function limit)
 export const GENERATE_CALLS_PER_STEP = 6;
 export const MAX_GENERATED_PER_RUN = 300;
+
+/** Security limits (15 Nov 2026, Claude's call — flagged for review). */
+export const SHARE_LINK_DAYS = 30;
+/** Max AI spend per workspace per 24 hours across all runs (protects against a leaked API key or a runaway script). */
+export const WORKSPACE_DAILY_CAP_INR = Number(process.env.PERFX_WORKSPACE_DAILY_CAP_INR ?? 2000);
