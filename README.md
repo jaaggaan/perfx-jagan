@@ -21,7 +21,7 @@ Next.js 16 (App Router) · Supabase (Postgres, Google + magic-link login, file s
    4. `supabase/migrations/0003_scoring_v2.sql`
    5. `supabase/migrations/0004_audience.sql` (copies the personas into set test-v2)
    6. `supabase/seed_test_v2_profiles.sql` (their 48 question-set answers)
-4. **Project settings → API**: copy the Project URL, `anon` key and `service_role` key.
+3. **Project settings → API**: copy the Project URL, `anon` key and `service_role` key.
 
 ### 2. Login
 1. **Authentication → URL configuration**: set Site URL to your Vercel URL (e.g. `https://perfx-app.vercel.app`) and add `https://perfx-app.vercel.app/auth/callback` and `http://localhost:3000/auth/callback` to Redirect URLs.
