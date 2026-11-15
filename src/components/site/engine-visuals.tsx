@@ -20,10 +20,10 @@ const SEGMENTS: { key: string; label: string; n: number; rows: Row[] }[] = [
     label: "All buyers",
     n: 400,
     rows: [
-      { id: "V3", name: "Reel · demo · free gift · Hinglish", lo: 1.9, hi: 2.6, conf: "High" },
-      { id: "V1", name: "Static · 20% off · Hindi", lo: 1.4, hi: 2.0, conf: "Med" },
-      { id: "V4", name: "Reel · founder story · English", lo: 1.1, hi: 1.7, conf: "Med" },
-      { id: "V2", name: "Carousel · premium · English", lo: 0.6, hi: 1.1, conf: "High" },
+      { id: "V3", name: "Reel · free gift", lo: 1.9, hi: 2.6, conf: "High" },
+      { id: "V1", name: "Static · 20% off", lo: 1.4, hi: 2.0, conf: "Med" },
+      { id: "V4", name: "Reel · founder", lo: 1.1, hi: 1.7, conf: "Med" },
+      { id: "V2", name: "Carousel · premium", lo: 0.6, hi: 1.1, conf: "High" },
     ],
   },
   {
@@ -31,10 +31,10 @@ const SEGMENTS: { key: string; label: string; n: number; rows: Row[] }[] = [
     label: "Tier 2 · women 25–34",
     n: 120,
     rows: [
-      { id: "V3", name: "Reel · demo · free gift · Hinglish", lo: 2.4, hi: 3.3, conf: "High" },
-      { id: "V1", name: "Static · 20% off · Hindi", lo: 1.6, hi: 2.3, conf: "Med" },
-      { id: "V2", name: "Carousel · premium · English", lo: 0.5, hi: 0.9, conf: "Med" },
-      { id: "V4", name: "Reel · founder story · English", lo: 0.4, hi: 0.9, conf: "Low" },
+      { id: "V3", name: "Reel · free gift", lo: 2.4, hi: 3.3, conf: "High" },
+      { id: "V1", name: "Static · 20% off", lo: 1.6, hi: 2.3, conf: "Med" },
+      { id: "V2", name: "Carousel · premium", lo: 0.5, hi: 0.9, conf: "Med" },
+      { id: "V4", name: "Reel · founder", lo: 0.4, hi: 0.9, conf: "Low" },
     ],
   },
   {
@@ -42,10 +42,10 @@ const SEGMENTS: { key: string; label: string; n: number; rows: Row[] }[] = [
     label: "Metro · men 18–34",
     n: 140,
     rows: [
-      { id: "V4", name: "Reel · founder story · English", lo: 1.8, hi: 2.5, conf: "Med" },
-      { id: "V2", name: "Carousel · premium · English", lo: 1.3, hi: 1.9, conf: "Med" },
-      { id: "V3", name: "Reel · demo · free gift · Hinglish", lo: 1.2, hi: 1.7, conf: "High" },
-      { id: "V1", name: "Static · 20% off · Hindi", lo: 0.7, hi: 1.2, conf: "High" },
+      { id: "V4", name: "Reel · founder", lo: 1.8, hi: 2.5, conf: "Med" },
+      { id: "V2", name: "Carousel · premium", lo: 1.3, hi: 1.9, conf: "Med" },
+      { id: "V3", name: "Reel · free gift", lo: 1.2, hi: 1.7, conf: "High" },
+      { id: "V1", name: "Static · 20% off", lo: 0.7, hi: 1.2, conf: "High" },
     ],
   },
 ];
