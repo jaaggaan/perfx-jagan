@@ -15,17 +15,17 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
           Let&apos;s test your next ads.
         </h1>
         <p data-hero className="text-[17px] leading-relaxed text-muted">
-          Book a 30-minute demo, apply for a pilot on your real campaigns, or just ask a question. A person reads every message.
+          Demo, pilot or a question. A real person replies.
         </p>
         <ul data-hero className="mt-2 flex flex-col gap-3 text-[15px]">
           <li className="glass rounded-2xl px-5 py-4">
-            <b>Demo.</b> <span className="text-muted">We run your ads through PerfX live with you.</span>
+            <b>🎬 Demo</b> <span className="text-muted">· your ads, tested live</span>
           </li>
           <li className="glass rounded-2xl px-5 py-4">
-            <b>Pilot.</b> <span className="text-muted">A few weeks on real campaigns, predictions checked against real results.</span>
+            <b>🧪 Pilot</b> <span className="text-muted">· real campaigns, real results</span>
           </li>
           <li className="glass rounded-2xl px-5 py-4">
-            <b>Agencies.</b> <span className="text-muted">Run PerfX across your clients&apos; brands.</span>
+            <b>🏢 Agencies</b> <span className="text-muted">· all your brands, one place</span>
           </li>
         </ul>
       </div>

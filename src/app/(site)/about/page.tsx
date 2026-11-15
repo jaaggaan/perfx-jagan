@@ -5,69 +5,75 @@ import { Section } from "@/components/site/site-chrome";
 export const metadata: Metadata = { title: "About · PerfX", description: "We're building the most accurate model of the Indian consumer, starting with ads." };
 
 const BELIEFS = [
-  { t: "Show the score, wins and misses", d: "Every prediction is logged before launch and checked after. If we can't show how we did, we haven't earned your budget." },
-  { t: "India first, not India later", d: "Our shoppers start from India's own data: the Census, labour and income surveys, and how Meta's audience here is actually split." },
-  { t: "Your data stays yours", d: "We use a brand's data only with its consent, only for that brand, and never sell it." },
-  { t: "Honest about uncertainty", d: "Every answer comes with how sure we are. A confident wrong answer costs more than a careful right one." },
+  { i: "◎", t: "Show the score", d: "Wins and misses, logged." },
+  { i: "🇮🇳", t: "India first", d: "Built from India's own data." },
+  { i: "🔒", t: "Your data is yours", d: "Consent first. Never sold." },
+  { i: "±", t: "Honest confidence", d: "Every answer says how sure." },
 ];
 
 const ROADMAP = [
-  { t: "Now", d: "Meta ads for Indian D2C brands and the agencies that run them." },
-  { t: "Next", d: "Google and YouTube, plus pricing, offer and launch-market questions." },
-  { t: "Later", d: "Consumer research on the same simulated India, for any company trying to win here." },
+  { t: "Now", d: "Meta ads", c: "from-[#7b68f5] to-[#3ddcff]" },
+  { t: "Next", d: "Google · YouTube · pricing tests", c: "from-[#0ea5c6] to-[#65a30d]" },
+  { t: "Later", d: "Consumer research on India", c: "from-[#65a30d] to-[#ff8a5b]" },
 ];
 
 export default function AboutPage() {
   return (
     <>
-      <section className="mx-auto max-w-6xl px-5 pb-6 pt-16">
+      <section className="mx-auto max-w-6xl px-5 pb-4 pt-16 text-center">
         <span data-hero className="eyebrow text-cyan-ink">
           About PerfX
         </span>
-        <h1 data-hero className="mt-4 max-w-3xl text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[54px]">
-          We&apos;re building the most accurate model of the Indian consumer.
+        <h1 data-hero className="mx-auto mt-4 max-w-4xl text-[42px] font-semibold leading-[1.0] tracking-[-0.045em] md:text-[64px]">
+          The most accurate model of the{" "}
+          <span className="bg-gradient-to-r from-[#7b68f5] via-[#0ea5c6] to-[#65a30d] bg-clip-text text-transparent">Indian consumer.</span>
         </h1>
-        <p data-hero className="mt-5 max-w-2xl text-[17px] leading-relaxed text-muted">
-          We start with the question every brand asks each week: which of these ads will actually work? Then we take the same model of India to every decision a company makes before it spends.
+        <p data-hero className="mx-auto mt-5 max-w-xl text-[18px] text-muted">
+          Starting with one question: which ad will win?
         </p>
       </section>
 
-      <Section eyebrow="Why we exist" title="Brands pay to learn what they could have known.">
-        <div data-reveal className="grid gap-6 text-[15px] leading-relaxed text-muted md:grid-cols-2">
-          <p>
-            We&apos;ve spent years running ads for Indian brands. The pattern never changes: a team picks creatives on instinct, launches them, and lets the budget discover which ones were wrong. With Meta now automating targeting, the creative is the main thing left to get right, and it&apos;s still mostly a guess.
-          </p>
-          <p>
-            The tools that promise to predict ads were built on American shoppers. They don&apos;t understand a Tier 3 buyer choosing COD, a Hinglish hook, or a ₹50 price gap. PerfX is built from India&apos;s own data and checked against real Indian results.
-          </p>
+      <section className="mx-auto max-w-6xl px-5 py-12">
+        <div data-reveal data-theme="dark" className="relative grid overflow-hidden rounded-[32px] border border-line bg-[#07080c] p-8 text-fg md:grid-cols-2 md:p-12">
+          <div className="pointer-events-none absolute -left-20 top-0 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(139,123,255,0.35),transparent_65%)] blur-2xl" />
+          <div className="relative">
+            <span className="text-[13px] uppercase tracking-[0.1em] text-faint">Today</span>
+            <p className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[34px]">Pick by gut. Pay Meta to find out.</p>
+          </div>
+          <div className="relative mt-8 md:mt-0 md:border-l md:border-line md:pl-10">
+            <span className="text-[13px] uppercase tracking-[0.1em] text-[#b6f36a]">With PerfX</span>
+            <p className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[34px]">Test on India first. Spend on winners.</p>
+          </div>
         </div>
-      </Section>
+      </section>
 
-      <Section eyebrow="What we believe" title="Four rules we build by.">
-        <div className="grid gap-4 md:grid-cols-2">
+      <Section eyebrow="What we believe" title="Four rules.">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {BELIEFS.map((b) => (
-            <div key={b.t} data-reveal className="glass lift rounded-2xl p-6">
-              <h3 className="text-[17px] font-semibold">{b.t}</h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted">{b.d}</p>
+            <div key={b.t} data-reveal className="glass lift rounded-3xl p-6">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-50 text-[22px] text-violet-ink">{b.i}</span>
+              <h3 className="mt-5 text-[18px] font-semibold">{b.t}</h3>
+              <p className="mt-1 text-[14px] text-muted">{b.d}</p>
             </div>
           ))}
         </div>
       </Section>
 
-      <Section eyebrow="Where we're going" title="Ads first. Then every decision about India.">
-        <div className="grid gap-4 md:grid-cols-3">
-          {ROADMAP.map((r) => (
-            <div key={r.t} data-reveal className="rounded-2xl border border-line bg-panel p-6">
-              <span className="font-mono text-[13px] text-violet-ink">{r.t}</span>
-              <p className="mt-2 text-[15px] leading-relaxed">{r.d}</p>
+      <Section eyebrow="Where we're going" title="Ads first. Then all of India.">
+        <div className="grid gap-3 md:grid-cols-3">
+          {ROADMAP.map((r, k) => (
+            <div key={r.t} data-reveal className="relative overflow-hidden rounded-3xl border border-line bg-panel p-6">
+              <div className={`absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r ${r.c}`} />
+              <span className="font-mono text-[13px] text-faint">0{k + 1} · {r.t}</span>
+              <p className="mt-3 text-[20px] font-semibold tracking-tight">{r.d}</p>
             </div>
           ))}
         </div>
-        <div data-reveal className="mt-10 flex flex-wrap items-center gap-3">
+        <div data-reveal className="mt-10 flex flex-wrap items-center gap-4">
           <Link href="/contact" className="btn-primary rounded-xl px-6 py-3 text-[15px] font-semibold">
             Talk to us
           </Link>
-          <span className="text-[14px] text-muted">Built in Bengaluru.</span>
+          <span className="text-[14px] text-faint">Built in Bengaluru 🇮🇳</span>
         </div>
       </Section>
     </>

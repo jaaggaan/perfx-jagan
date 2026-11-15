@@ -8,32 +8,32 @@ export const metadata: Metadata = { title: "Pricing · PerfX", description: "Ear
 const PLANS = [
   {
     name: "Pilot",
-    for: "For a brand trying PerfX on real campaigns",
+    for: "Try it on real campaigns",
     price: "Talk to us",
     cta: { label: "Apply for a pilot", href: "/contact?topic=pilot" },
-    features: ["Simulations on your live ad choices", "Ranked reports with the reasons why", "Predictions checked against your real Meta results", "Set up and reviewed with our team"],
+    features: ["Live ad tests", "Ranked reports + why", "Checked vs real results", "Set up with our team"],
   },
   {
     name: "Growth",
-    for: "For brands launching new ads every week",
+    for: "New ads every week",
     price: "Talk to us",
     highlight: true,
     cta: { label: "Book a demo", href: "/contact?topic=growth" },
-    features: ["Everything in Pilot", "Regular simulation runs every month", "Winning ads made for you from the report", "Accuracy record for your brand over time", "Meta account connected for learning"],
+    features: ["Everything in Pilot", "Monthly test runs", "Winning ads made for you", "Your accuracy record"],
   },
   {
     name: "Agency",
-    for: "For agencies running many brands",
+    for: "Run many brands",
     price: "Talk to us",
     cta: { label: "Contact us", href: "/contact?topic=agency" },
-    features: ["Many brands in one workspace", "Team seats and roles", "Shareable reports for your clients", "Priority support"],
+    features: ["Many brands, one place", "Team seats", "Client-ready reports", "Priority support"],
   },
 ];
 
 const FAQ = [
-  ["Why no prices on the page?", "We're in early access and set each plan up with the brand. Tell us your monthly ad spend and how often you launch new ads, and we'll come back with a price."],
-  ["Can I sign up myself?", "PerfX is invite-only for now. Request access or apply for a pilot, and we set your account up with you."],
-  ["Do I need to connect Meta?", "No. It's optional. Connecting lets us learn from your past results and check our predictions against what actually ran."],
+  ["Why no prices?", "Early access. Tell us your ad spend and we'll quote."],
+  ["Can I sign up myself?", "Invite-only for now. Request access."],
+  ["Do I need to connect Meta?", "Optional. It lets us learn from your past ads."],
 ];
 
 export default function PricingPage() {
@@ -47,7 +47,7 @@ export default function PricingPage() {
           Pay for winning ads, not for guesses.
         </h1>
         <p data-hero className="mx-auto mt-5 max-w-2xl text-[17px] leading-relaxed text-muted">
-          We&apos;re onboarding a small number of brands and agencies in early access. Pick the plan that fits and we&apos;ll set it up with you.
+          Invite-only early access. We set each plan up with you.
         </p>
       </section>
 
