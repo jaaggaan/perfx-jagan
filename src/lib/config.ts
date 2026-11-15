@@ -26,8 +26,8 @@ export function costInr(model: string, inputTokens: number, outputTokens: number
 
 /** Version tags stored on every run (gym-ready: runs stay comparable over time). */
 export const VERSIONS = {
-  engine: "engine-0.2",
-  reactionPrompt: "react-0.2",
+  engine: "engine-0.3", // 0.3: one AI call per persona (was 10 per call)
+  reactionPrompt: "react-0.3",
   diagnosisPrompt: "diag-0.1",
   askPrompt: "ask-0.1",
   copyPrompt: "copy-0.1",
@@ -35,21 +35,22 @@ export const VERSIONS = {
   personaSet: process.env.PERFX_PERSONA_SET ?? "test-v1",
 } as const;
 
-/** Quick / Deep presets. Personas per call = batch size (one LLM call reacts for a batch). */
+/** Quick / Deep presets. Each persona × option × run is one AI call. */
 export const PRESETS = {
   quick: { label: "Quick", agents: 50, runs: 1, description: "50 personas, 1 run. Fast first look." },
   deep: { label: "Deep", agents: 100, runs: 2, description: "All 100 personas, 2 runs. Slower, steadier." },
 } as const;
 export type PresetKey = keyof typeof PRESETS;
 
-export const PERSONA_BATCH_SIZE = 10;
+/** Personas per AI call. 1 = each persona judged alone (more independent, ~2× cost vs 10 per call). Decided 15 Nov 2026. */
+export const PERSONA_BATCH_SIZE = 1;
 export const DEFAULT_COST_CAP_INR = 500;
 export const OPTIONS_MIN = 10;
 /** Follow-up questions to the audience per simulation. */
 export const MAX_QUESTIONS_PER_SIM = 5;
 export const OPTIONS_MAX = 30;
 /** How many LLM calls one /step request runs in parallel. */
-export const STEP_CONCURRENCY = 6;
+export const STEP_CONCURRENCY = Number(process.env.PERFX_STEP_CONCURRENCY ?? 20);
 
 export const GOALS = {
   pick_winner: "Pick the winner",

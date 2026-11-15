@@ -59,7 +59,7 @@ npm run dev
 ```
 
 ## How a simulation runs
-- Each option (10–30 per run) is shown to a batch of 10 personas per Claude call (Haiku 5.5).
+- Each option (10–30 per run) is shown to each persona in its own Claude call (Haiku 5.5), so personas judge alone and can't copy each other. 20 calls run in parallel per step (`PERFX_STEP_CONCURRENCY`); rate-limit errors are retried without using up an attempt.
 - **Quick** = 50 personas × 1 run; **Deep** = 100 personas × 2 runs. Settings live in `src/lib/config.ts`.
 - Work runs in small steps (so it fits Vercel's time limits): every minute in the background, and faster while the run page is open.
 - Every run stores its engine, prompt, persona-set and model versions, every LLM call (tokens, ₹ cost) and every persona reaction.

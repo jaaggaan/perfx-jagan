@@ -100,10 +100,10 @@ Placement: ${ctx.placement ?? "Instagram Reels / Feed"}. Season: ${ctx.season ??
 THE AD
 ${optionBlock(option)}
 
-THE PEOPLE (${personas.length})
+${personas.length === 1 ? "THE PERSON" : `THE PEOPLE (${personas.length})`}
 ${personas.map(personaLine).join("\n")}
 
-Return the JSON array now, ${personas.length} objects, same order.`;
+Return the JSON array now, ${personas.length} object${personas.length === 1 ? "" : "s"}${personas.length === 1 ? "" : ", same order"}.`;
 }
 
 export const TAGGING_SYSTEM = `You tag Indian performance-marketing ads for a creative database.

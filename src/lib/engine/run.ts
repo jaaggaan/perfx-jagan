@@ -297,9 +297,16 @@ export async function stepSimulation(simulationId: string) {
         return { ok: true, cost: res.costInr };
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
+        // Rate limits / overload are not the job's fault: put it back without using up an attempt.
+        const status = (e as { status?: number }).status;
+        const busy = status === 429 || status === 529;
         await db
           .from("sim_jobs")
-          .update({ status: job.attempts >= 3 ? "failed" : "pending", error: message.slice(0, 500) })
+          .update(
+            busy
+              ? { status: "pending", attempts: Math.max(0, job.attempts - 1), error: `API busy (${status}), will retry` }
+              : { status: job.attempts >= 3 ? "failed" : "pending", error: message.slice(0, 500) },
+          )
           .eq("id", job.id);
         return { ok: false, cost: 0 };
       }
