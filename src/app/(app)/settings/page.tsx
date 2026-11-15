@@ -74,10 +74,9 @@ export default async function SettingsPage() {
       <Card title="Usage">
         <div className="grid grid-cols-3 gap-3">
           <Stat label="Simulations this month" value={monthSims.length} />
-          <Stat label="AI cost this month" value={inr(monthSims.reduce((s, x) => s + Number(x.cost_inr), 0), 2)} />
-          <Stat label="AI cost all time" value={inr((sims ?? []).reduce((s, x) => s + Number(x.cost_inr), 0), 2)} />
+          <Stat label="Simulations all time" value={(sims ?? []).length} />
+          {ctx.isAdmin ? <Stat label="Team only · AI cost this month" value={inr(monthSims.reduce((s, x) => s + Number(x.cost_inr), 0), 2)} /> : null}
         </div>
-        <p className="mt-2 text-xs text-stone-400">Simulation costs only; tagging and copy generation are not yet counted.</p>
       </Card>
 
       <Card title="Data consent log">

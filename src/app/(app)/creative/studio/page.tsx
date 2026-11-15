@@ -56,7 +56,7 @@ export default async function StudioPage({ searchParams }: { searchParams: SP })
         <div className="space-y-2">
           {briefs?.length ? (
             briefs.map((b) => (
-              <Link key={b.id} href={`/creative/studio/${b.id}`} className="block rounded-lg border border-stone-200 bg-white p-4 hover:border-stone-400">
+              <Link key={b.id} href={`/creative/studio/${b.id}`} className="block glass rounded-2xl p-4 hover:border-stone-400">
                 <div className="flex items-center justify-between">
                   <span className="font-medium">{b.title}</span>
                   <Badge tone={b.status === "delivered" ? "green" : b.status === "draft" ? "gray" : "amber"}>{b.status.replace("_", " ")}</Badge>

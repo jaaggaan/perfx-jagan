@@ -33,7 +33,7 @@ export function EnrichButton({ remaining: initial }: { remaining: number }) {
 
   return (
     <div className="flex items-center gap-3 text-sm">
-      <button type="button" disabled={running || remaining === 0} onClick={run} className="rounded-md bg-indigo-600 px-3 py-2 font-medium text-white disabled:opacity-50">
+      <button type="button" disabled={running || remaining === 0} onClick={run} className="rounded-md bg-indigo-600 px-3 py-2 font-medium text-ink disabled:opacity-50">
         {running ? "Enriching…" : remaining ? `Fill question set for ${remaining} personas` : "All personas filled"}
       </button>
       {cost ? <span className="text-stone-500">₹{cost.toFixed(2)} so far</span> : null}

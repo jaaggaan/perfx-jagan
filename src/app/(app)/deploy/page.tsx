@@ -20,8 +20,8 @@ export default async function DeployPage({ searchParams }: { searchParams: SP })
   return (
     <div className="space-y-6">
       <PageHeader title="Deploy" subtitle="Micro-test approved options with a small live budget (₹500–2,000 per ad, 3–7 days) before scaling." />
-      <p className="rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-600">
-        Pre-V0: our media buyer launches the test in Meta Ads Manager and enters results here. Push-to-Meta needs Meta App Review (V1).
+      <p className="glass rounded-2xl px-4 py-3 text-sm text-stone-600">
+        Our media buyer launches each test in Meta Ads Manager and results are added here. Direct launch from PerfX is coming soon.
       </p>
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card title="New test plan">
@@ -49,7 +49,7 @@ export default async function DeployPage({ searchParams }: { searchParams: SP })
         <div className="space-y-2">
           {plans?.length ? (
             plans.map((p) => (
-              <Link key={p.id} href={`/deploy/${p.id}`} className="block rounded-lg border border-stone-200 bg-white p-4 hover:border-stone-400">
+              <Link key={p.id} href={`/deploy/${p.id}`} className="block glass rounded-2xl p-4 hover:border-stone-400">
                 <div className="flex items-center justify-between">
                   <span className="font-medium">{p.name}</span>
                   <Badge tone={p.status === "done" ? "green" : p.status === "live" ? "indigo" : "gray"}>{p.status}</Badge>

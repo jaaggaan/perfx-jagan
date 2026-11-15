@@ -49,7 +49,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
         title={sim.name}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            {GOALS[sim.goal as GoalKey]} · {options?.length} options · <span className="capitalize">{sim.preset}</span> ({sim.agents_per_run} personas × {sim.repeat_runs} run) · {inr(sim.cost_inr, 2)} · {date(sim.created_at)}
+            {GOALS[sim.goal as GoalKey]} · {options?.length} options · <span className="capitalize">{sim.preset}</span>· {sim.agents_per_run} people · {date(sim.created_at)}{ctx.isAdmin ? <span className="font-mono text-xs text-stone-400"> · team: {inr(sim.cost_inr, 2)}</span> : null}
             <Badge tone={sim.status === "done" ? "green" : sim.status === "capped" ? "amber" : sim.status === "failed" ? "red" : "indigo"}>{sim.status}</Badge>
           </span>
         }
@@ -67,12 +67,13 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
       />
       {sim.is_demo ? <DemoBanner /> : null}
       <Card title="Campaign and audience"><AudienceSummary sim={sim} /></Card>
-      {sim.error ? <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{sim.error}</p> : null}
+      {sim.error ? <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{friendlyError(sim.error, ctx.isAdmin)}</p> : null}
 
       {isRunning ? (
         <RunProgress
           simulationId={sim.id}
           initial={{ status: sim.status, totalCalls: sim.total_calls, doneCalls: sim.done_calls, costInr: Number(sim.cost_inr), costCapInr: Number(sim.cost_cap_inr), error: sim.error }}
+          internal={ctx.isAdmin}
         />
       ) : null}
 
@@ -110,14 +111,14 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
           </Card>
 
           <Card title={`Ranking · ${results.length} options`}>
-            <div className="mb-4"><ScoringNote goal={sim.goal} /></div>
+            <div className="mb-4"><ScoringNote goal={sim.goal} internal={ctx.isAdmin} /></div>
             <RankedGrid results={results} goal={sim.goal} labelOf={labelOf} thumbOf={thumbOf} blindPickId={sim.blind_pick_option_id} />
-            <div className="mt-4"><DetailTable results={results} labelOf={labelOf} /></div>
+            <div className="mt-4"><DetailTable results={results} labelOf={labelOf} internal={ctx.isAdmin} /></div>
           </Card>
 
           <Card title="Ask the audience">
             <p className="mb-3 text-sm text-stone-600">
-              Ask the same simulated viewers one follow-up question about an ad. Answers are grouped into themes. Up to {MAX_QUESTIONS_PER_SIM} questions per run; each costs a few rupees and counts toward this run&apos;s cost cap.
+              Ask the same people one follow-up question about an ad. Answers are grouped into themes. Up to {MAX_QUESTIONS_PER_SIM} questions per run.
             </p>
             {can(ctx, "ask_audience") && questions.length < MAX_QUESTIONS_PER_SIM && Number(sim.cost_inr) < Number(sim.cost_cap_inr) ? (
               <form action={askAudienceAction} className="mb-4 grid gap-2 md:grid-cols-[1fr_16rem_auto] print:hidden">
@@ -182,13 +183,23 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
         </>
       ) : null}
 
+      {ctx.isAdmin ? (
       <details className="text-xs text-stone-500">
-        <summary className="cursor-pointer">Run details (versions)</summary>
+        <summary className="cursor-pointer">Team only · run details</summary>
         <div className="mt-2 grid grid-cols-2 gap-1 md:grid-cols-3">
           <div>Engine: {sim.engine_version}</div><div>Prompt: {sim.prompt_version}</div><div>Scoring: {sim.scoring_version ?? "score-0.1"}</div><div>Persona set: {sim.persona_set_version}</div>
           <div>Model: {sim.model}</div><div>Calls: {sim.done_calls}/{sim.total_calls}</div><div>Cost cap: {inr(sim.cost_cap_inr)}</div>
         </div>
       </details>
+      ) : null}
     </div>
   );
+}
+
+/** Brands see plain-language notes; the PerfX team sees the raw message. */
+function friendlyError(msg: string, internal: boolean) {
+  if (internal) return msg;
+  if (/cost cap/i.test(msg)) return "This run stopped early to stay within its budget. Results use the reactions collected so far.";
+  if (/api|token|model|prompt|rate/i.test(msg)) return "This run hit a problem and stopped early. Our team has been notified.";
+  return msg;
 }

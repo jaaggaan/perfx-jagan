@@ -96,7 +96,7 @@ export function AudienceFields() {
           <label className="block text-sm"><span className="text-xs text-stone-500">Languages (comma-separated, any of)</span><input name="languages" placeholder="e.g. Hindi, Tamil" className="input" /></label>
           <label className="block text-sm"><span className="text-xs text-stone-500">Min household income (₹/month)</span><input name="income_min" type="number" min={0} step={5000} placeholder="e.g. 50000" className="input" /></label>
         </div>
-        <p className="mt-1 text-xs text-stone-500">Leave blank for everyone. If too few test personas match, the run first creates more for this audience (counts toward the cost cap).</p>
+        <p className="mt-1 text-xs text-stone-500">Leave blank for everyone. If we have too few people for a narrow audience, we add more before the run starts.</p>
       </div>
     </div>
   );

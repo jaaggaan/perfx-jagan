@@ -89,7 +89,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: SP
         </Card>
         <div className="space-y-2">
           {hs?.length ? hs.map((h) => (
-            <div key={h.id} className="rounded-lg border border-stone-200 bg-white p-4">
+            <div key={h.id} className="glass rounded-2xl p-4">
               <div className="flex items-start justify-between gap-3">
                 <p className="text-sm">{h.text}</p>
                 <Badge tone={h.status === "simulated" ? "green" : h.status === "dropped" ? "gray" : "indigo"}>{h.status}</Badge>

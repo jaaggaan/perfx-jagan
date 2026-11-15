@@ -21,7 +21,7 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader title="New simulation" subtitle={`Pick ${OPTIONS_MIN} to ${OPTIONS_MAX} options. Mix option sets and single creatives.`} />
-      <DemoBanner>The audience is currently fictional test personas (100 written by hand, plus ones generated to fill your target), so results are a demo of the flow, not a prediction.</DemoBanner>
+      <DemoBanner>Results come from a test audience that is not yet calibrated to real ad results. Use them to explore, not to decide spend.</DemoBanner>
       {!can(ctx, "run_simulations") ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Your role can view simulations but not start them.</p> : null}
       {!ctx.hasConsent ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Give data consent on the Brand page before running simulations.</p> : null}
       <form action={startSimulation} className="space-y-6">
@@ -111,11 +111,13 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
               </label>
             ))}
           </div>
-          <div className="mt-3 max-w-xs">
-            <Field label="Cost cap for this run (₹)" hint="The run stops and reports what it has if this is reached.">
-              <input name="cost_cap_inr" type="number" min={10} defaultValue={DEFAULT_COST_CAP_INR} className="input" />
-            </Field>
-          </div>
+          {ctx.isAdmin ? (
+            <div className="mt-3 max-w-xs">
+              <Field label="Team only · AI cost cap for this run (₹)" hint="The run stops and reports what it has if this is reached.">
+                <input name="cost_cap_inr" type="number" min={10} defaultValue={DEFAULT_COST_CAP_INR} className="input" />
+              </Field>
+            </div>
+          ) : null}
         </Card>
 
         <Button disabled={!ctx.hasConsent || !can(ctx, "run_simulations")}>Run simulation</Button>

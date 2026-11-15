@@ -46,7 +46,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
         <>
           <div className="flex gap-2 text-sm">
             {["", "draft", "simulated", "live", "winner"].map((s) => (
-              <Link key={s} href={s ? `/creative?status=${s}` : "/creative"} className={`rounded px-2 py-1 ${filter === s || (!filter && !s) ? "bg-stone-900 text-white" : "bg-white border border-stone-200"}`}>
+              <Link key={s} href={s ? `/creative?status=${s}` : "/creative"} className={`rounded px-2 py-1 ${filter === s || (!filter && !s) ? "bg-stone-900 text-ink" : "bg-white border border-stone-200"}`}>
                 {s || "All"}
               </Link>
             ))}
@@ -54,7 +54,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
           {shown.length ? (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-6">
               {shown.map((c) => (
-                <Link key={c.id} href={`/creative/${c.id}`} className="rounded-lg border border-stone-200 bg-white p-2 hover:border-stone-400">
+                <Link key={c.id} href={`/creative/${c.id}`} className="glass rounded-2xl p-2 hover:border-stone-400">
                   <Thumb url={c.file_path ? urls.get(c.file_path) : undefined} kind={c.kind} name={c.name} />
                   <div className="mt-2 truncate text-sm font-medium">{c.name}</div>
                   <div className="mt-1 flex flex-wrap gap-1">

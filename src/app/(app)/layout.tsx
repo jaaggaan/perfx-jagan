@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { getContext } from "@/lib/context";
-import { SideNav, BrandSelect } from "@/components/nav";
+import { SideNav, BrandSelect, TopBar, Logo } from "@/components/nav";
 import { switchBrand } from "@/app/actions/workspace";
 import { ROLES } from "@/lib/config";
+import { can } from "@/lib/permissions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext();
@@ -13,29 +14,44 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { value: `${ctx.workspace.id}:new`, label: "+ Add a brand" },
   ];
   const current = ctx.brand ? `${ctx.workspace.id}:${ctx.brand.id}` : `${ctx.workspace.id}:new`;
+  const initial = (ctx.email[0] ?? "?").toUpperCase();
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-5 border-r border-stone-200 bg-stone-100/70 p-4 print:hidden">
-        <div>
-          <div className="text-lg font-semibold tracking-tight">PerfX</div>
-          <div className="text-xs text-stone-500">{ctx.workspace.name}</div>
-        </div>
-        <div>
-          <div className="label">Brand</div>
+    <div className="relative flex min-h-screen">
+      <div className="aurora print:hidden" aria-hidden="true" />
+      <aside className="sticky top-0 z-20 flex h-screen w-[248px] shrink-0 flex-col gap-5 border-r border-white/[0.07] bg-[#08090D]/75 px-3.5 py-5 backdrop-blur-2xl print:hidden">
+        <a href="/home" className="flex items-center gap-2.5 px-2">
+          <Logo />
+          <span className="text-lg font-semibold tracking-[-0.02em]">PerfX</span>
+        </a>
+        <div className="flex flex-col gap-1.5">
+          <span className="eyebrow px-1">{ctx.workspace.name}</span>
           <BrandSelect options={options} current={current} action={switchBrand} />
         </div>
-        <SideNav isAdmin={ctx.isAdmin} />
-        <div className="mt-auto space-y-2 text-xs text-stone-500">
-          <div className="rounded-md bg-amber-50 px-2 py-1.5 text-amber-800">Pre-V0 · test audience only</div>
-          <div className="truncate">{ctx.email}</div>
-          <div>{ROLES[ctx.workspace.role]}</div>
+        <nav aria-label="Main" className="flex flex-1 flex-col">
+          <SideNav isAdmin={ctx.isAdmin} />
+        </nav>
+        <div className="glass flex items-center gap-3 rounded-xl p-3">
+          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#2A2550] to-[#14303A] text-xs font-semibold">
+            {initial}
+          </span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-[13px]">{ctx.email}</div>
+            <div className="text-[11px] text-stone-400">{ROLES[ctx.workspace.role]}</div>
+          </div>
           <form action="/auth/signout" method="post">
-            <button className="text-stone-600 underline">Sign out</button>
+            <button className="rounded-lg p-1.5 text-stone-400 hover:bg-white/[0.06] hover:text-stone-900" aria-label="Sign out" title="Sign out">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" />
+              </svg>
+            </button>
           </form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-8 py-8 print:px-0 print:py-0">{children}</main>
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <TopBar canRun={can(ctx, "run_simulations")} />
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-8 py-8 print:px-0 print:py-0">{children}</main>
+      </div>
     </div>
   );
 }

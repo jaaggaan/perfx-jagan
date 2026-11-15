@@ -1,13 +1,28 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PersonaSwarm, SWARM_LEGEND, type SwarmCounts } from "@/components/persona-swarm";
 
-type Progress = { status: string; totalCalls: number; doneCalls: number; costInr: number; costCapInr: number; error: string | null };
+type Progress = { status: string; totalCalls: number; doneCalls: number; costInr?: number; costCapInr?: number; error: string | null };
+type Live = SwarmCounts & { feed: { who: string; state: string; quote: string }[] };
 
-/** Drives the simulation: calls /step repeatedly while this page is open. */
-export function RunProgress({ simulationId, initial }: { simulationId: string; initial: Progress }) {
+const ACTIVE = ["preparing", "running", "aggregating", "diagnosing"];
+const STATE_LABEL: Record<string, { label: string; color: string }> = {
+  buy: { label: "would buy", color: "#CFF79A" },
+  click: { label: "clicked", color: "#B4A9FF" },
+  stop: { label: "stopped", color: "#7FE7FF" },
+  past: { label: "scrolled past", color: "#A1A9B8" },
+};
+
+/**
+ * The live run screen. Drives the simulation (calls /step while open; the background timer
+ * keeps it going if the page is closed) and shows the persona swarm reacting in real time.
+ * `internal` (PerfX team only) also shows AI cost against the run's cap.
+ */
+export function RunProgress({ simulationId, initial, internal = false }: { simulationId: string; initial: Progress; internal?: boolean }) {
   const router = useRouter();
   const [p, setP] = useState(initial);
+  const [live, setLive] = useState<Live | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const running = useRef(false);
 
@@ -21,10 +36,11 @@ export function RunProgress({ simulationId, initial }: { simulationId: string; i
         try {
           const res = await fetch(`/api/simulations/${simulationId}/step`, { method: "POST" });
           const json = await res.json();
-          if (!res.ok) throw new Error(json.error ?? "Step failed");
+          if (!res.ok) throw new Error(json.error ?? "Something went wrong");
           setP(json);
+          setErr(null);
           failures = 0;
-          if (!["preparing", "running", "aggregating", "diagnosing"].includes(json.status)) {
+          if (!ACTIVE.includes(json.status)) {
             router.refresh();
             break;
           }
@@ -43,23 +59,136 @@ export function RunProgress({ simulationId, initial }: { simulationId: string; i
     };
   }, [simulationId, router]);
 
+  useEffect(() => {
+    let alive = true;
+    async function poll() {
+      while (alive) {
+        try {
+          const res = await fetch(`/api/simulations/${simulationId}/live`, { cache: "no-store" });
+          if (res.ok) setLive(await res.json());
+        } catch {
+          /* keep showing the last state */
+        }
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+    }
+    poll();
+    return () => {
+      alive = false;
+    };
+  }, [simulationId]);
+
   const pctDone = p.totalCalls ? Math.round((p.doneCalls / p.totalCalls) * 100) : 0;
-  const stage = p.status === "preparing" ? "Finding people who match your audience (creating more test personas if needed)" : p.status === "diagnosing" ? "Writing why + fix notes" : pctDone === 0 ? "Sampling personas" : pctDone < 100 ? "Personas reacting to your ads" : "Ranking results";
+  const stages = [
+    { key: "preparing", label: "Building your audience" },
+    { key: "running", label: "People reacting to ads" },
+    { key: "diagnosing", label: "Finding why + fixes" },
+    { key: "done", label: "Report" },
+  ];
+  const at = p.status === "aggregating" ? 1 : Math.max(0, stages.findIndex((s) => s.key === p.status));
+  const counts: SwarmCounts = live ?? { total: 0, seen: 0, stopped: 0, clicked: 0, wouldBuy: 0 };
+  const total = counts.total || 0;
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-6">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-medium">{stage}…</span>
-        <span className="tabular-nums text-stone-500">{p.doneCalls} / {p.totalCalls} calls · {pctDone}%</span>
+    <section className="space-y-5" aria-live="polite">
+      <ol aria-label="Run stages" className="flex flex-wrap gap-2">
+        {stages.map((s, i) => (
+          <li
+            key={s.key}
+            className={`flex h-8 items-center gap-2 rounded-full border px-3 text-[13px] ${
+              i < at
+                ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                : i === at
+                  ? "border-[#3DDCFF]/40 bg-[#3DDCFF]/10 text-stone-900"
+                  : "border-white/[0.08] text-stone-400"
+            }`}
+          >
+            {i < at ? "✓" : i === at ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#3DDCFF]/30 border-t-[#3DDCFF]" aria-hidden="true" /> : null}
+            {s.label}
+          </li>
+        ))}
+      </ol>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="glass relative overflow-hidden rounded-2xl p-5 lg:col-span-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[#3DDCFF] shadow-[0_0_10px_#3DDCFF]" aria-hidden="true" />
+            <span className="text-[15px] font-semibold">{total ? `${total} people from your target audience` : "Building your audience"}</span>
+            <span className="text-[13px] text-stone-500">each sees every ad in a feed, sound off</span>
+            <span className="ml-auto font-mono text-[13px]">{pctDone}%</span>
+          </div>
+          <div className="relative mt-4 h-[460px] rounded-xl border border-white/[0.05] bg-[radial-gradient(circle_at_50%_50%,rgba(139,123,255,0.07),transparent_70%)]">
+            <PersonaSwarm counts={total ? counts : undefined} size={300} className="absolute inset-4" />
+            <div className="absolute bottom-3 left-4 flex flex-wrap gap-4 text-xs text-stone-500">
+              {SWARM_LEGEND.map((l) => (
+                <span key={l.label} className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full" style={{ background: l.color }} aria-hidden="true" />
+                  {l.label}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { k: "Reacted", v: counts.seen, c: "#EDEFF4" },
+              { k: "Stopped", v: counts.stopped, c: "#7FE7FF" },
+              { k: "Clicked", v: counts.clicked, c: "#B4A9FF" },
+              { k: "Would buy", v: counts.wouldBuy, c: "#CFF79A" },
+            ].map((m) => (
+              <div key={m.k}>
+                <div className="eyebrow">{m.k}</div>
+                <div className="mt-1 font-mono text-2xl" style={{ color: m.c }}>
+                  {m.v}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-5">
+          <div className="glass rounded-2xl p-5">
+            <div className="eyebrow">What people are saying</div>
+            <ul className="mt-3 space-y-3">
+              {(live?.feed ?? []).map((f, i) => {
+                const s = STATE_LABEL[f.state] ?? STATE_LABEL.past;
+                return (
+                  <li key={i} className="flex gap-3" style={{ opacity: 1 - i * 0.14 }}>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink" style={{ background: s.color }} aria-hidden="true">
+                      {f.who[0]}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs text-stone-400">
+                        {f.who} · <span style={{ color: s.color }}>{s.label}</span>
+                      </div>
+                      <p className="mt-0.5 text-[13px] leading-snug text-stone-700">“{f.quote}”</p>
+                    </div>
+                  </li>
+                );
+              })}
+              {!live?.feed?.length ? <li className="text-sm text-stone-400">Reactions will appear here as people see your ads.</li> : null}
+            </ul>
+          </div>
+          <div className="glass grid grid-cols-2 gap-4 rounded-2xl p-5">
+            <div>
+              <div className="eyebrow">Progress</div>
+              <div className="mt-1 font-mono text-lg">{pctDone}%</div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#3DDCFF] to-[#8B7BFF] transition-all duration-700" style={{ width: `${pctDone}%` }} />
+              </div>
+            </div>
+            <div>
+              <div className="eyebrow">You can leave</div>
+              <p className="mt-1 text-[13px] leading-snug text-stone-500">The run keeps going in the background.</p>
+            </div>
+            {internal && p.costInr !== undefined ? (
+              <div className="col-span-2 border-t border-white/[0.06] pt-3 font-mono text-[11px] text-stone-400">
+                Team only · AI cost ₹{p.costInr.toFixed(2)} of ₹{p.costCapInr} cap · {p.doneCalls}/{p.totalCalls} calls
+              </div>
+            ) : null}
+          </div>
+        </div>
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded bg-stone-100">
-        <div className="h-full bg-indigo-600 transition-all" style={{ width: `${pctDone}%` }} />
-      </div>
-      <div className="mt-3 flex justify-between text-xs text-stone-500">
-        <span>Cost so far: ₹{p.costInr.toFixed(2)} of ₹{p.costCapInr} cap</span>
-        <span>You can close this page; the run continues in the background.</span>
-      </div>
-      {err ? <p className="mt-3 text-sm text-red-600">{err}</p> : null}
-    </div>
+      {err ? <p className="text-sm text-red-600">{err}</p> : null}
+    </section>
   );
 }

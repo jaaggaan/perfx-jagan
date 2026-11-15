@@ -35,9 +35,9 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   const matched = ads.filter((a) => a.creative_id);
   const spend = ads.reduce((s, a) => s + (Number(a.spend_inr) || 0), 0);
   const healthVerdict =
-    withResults.length >= 30 ? { tone: "green" as const, text: "Enough history to calibrate per brand (V0)" } :
-    withResults.length >= 10 ? { tone: "amber" as const, text: "Some history: brand data + category priors" } :
-    { tone: "red" as const, text: "Thin history: cold start with category priors" };
+    withResults.length >= 30 ? { tone: "green" as const, text: "Enough history to tune predictions to your brand" } :
+    withResults.length >= 10 ? { tone: "amber" as const, text: "Some history: your data plus category data" } :
+    { tone: "red" as const, text: "Little history: we start from category data" };
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -157,7 +157,6 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
               <Stat label="Spend covered" value={inr(spend)} />
             </div>
             <p className="mt-3 text-sm"><Badge tone={healthVerdict.tone}>{healthVerdict.text}</Badge></p>
-            <p className="mt-2 text-xs text-stone-400">Thresholds (10 / 30 ads with results) are Pre-V0 placeholders; set the real rule in V0.</p>
           </Card>
 
           {canConsent || canDelete ? (

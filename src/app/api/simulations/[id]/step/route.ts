@@ -12,6 +12,12 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (!sim) return NextResponse.json({ error: "Not found" }, { status: 404 });
   try {
     const progress = await stepSimulation(id);
+    const { data: { user } } = await supabase.auth.getUser();
+    const { data: profile } = user ? await supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle() : { data: null };
+    if (progress && !profile?.is_admin) {
+      // Brands see progress only: no AI cost, cap or internal error text
+      return NextResponse.json({ id: progress.id, status: progress.status, totalCalls: progress.totalCalls, doneCalls: progress.doneCalls, error: progress.error ? "This run stopped early. Partial results are shown." : null });
+    }
     return NextResponse.json(progress);
   } catch (e) {
     console.error("step failed", e); // details stay in server logs

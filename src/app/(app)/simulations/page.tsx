@@ -30,10 +30,10 @@ export default async function SimulationsPage() {
     <div className="space-y-6">
       <PageHeader title="Simulations" subtitle="Test 10 to 30 ad options on the audience before spending." actions={can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">New simulation</LinkButton> : null} />
       {sims?.length ? (
-        <div className="rounded-lg border border-stone-200 bg-white">
+        <div className="glass overflow-x-auto rounded-2xl">
           <table className="table">
             <thead>
-              <tr><th>Name</th><th>Goal</th><th>Options</th><th>Top pick</th><th>Preset</th><th>Status</th><th>Cost</th><th>Created</th></tr>
+              <tr><th>Name</th><th>Goal</th><th>Options</th><th>Top pick</th><th>Preset</th><th>Status</th>{ctx.isAdmin ? <th>AI cost</th> : null}<th>Created</th></tr>
             </thead>
             <tbody>
               {sims.map((s) => {
@@ -47,7 +47,7 @@ export default async function SimulationsPage() {
                     <td className="max-w-48 truncate">{top?.simulation_options?.label ?? "–"}</td>
                     <td className="capitalize">{s.preset}</td>
                     <td><Badge tone={STATUS_TONE[s.status] ?? "gray"}>{s.status}</Badge></td>
-                    <td>{inr(s.cost_inr, 2)}</td>
+                    {ctx.isAdmin ? <td className="font-mono text-xs text-stone-400">{inr(s.cost_inr, 2)}</td> : null}
                     <td>{date(s.created_at)}</td>
                   </tr>
                 );

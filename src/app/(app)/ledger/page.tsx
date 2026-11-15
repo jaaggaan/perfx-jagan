@@ -22,13 +22,13 @@ export default async function LedgerPage() {
     <div className="space-y-6">
       <PageHeader title="Ledger" subtitle="Every approved prediction is logged before launch and compared with real results after." />
       <div className="grid grid-cols-4 gap-3">
-        <Stat label="Real predictions" value={real.length} hint="from a real audience (V0+)" />
+        <Stat label="Real predictions" value={real.length} hint="from a calibrated audience" />
         <Stat label="Scored" value={scored.length} />
         <Stat label="Hit rate" value={scored.length ? `${Math.round((hits / scored.length) * 100)}%` : "–"} hint="share inside the predicted band" />
         <Stat label="Demo entries" value={(entries ?? []).length - real.length} hint="excluded from accuracy" />
       </div>
-      <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-        Demo entries come from test personas. They show how the ledger works and never count towards accuracy. Hit / miss is set by hand until calibration exists (V0).
+      <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        Demo entries come from the test audience. They show how the ledger works and never count towards accuracy.
       </p>
       {entries?.length ? (
         <Card title="Entries">
@@ -73,7 +73,7 @@ export default async function LedgerPage() {
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-xs text-stone-400">Simulated click rate is not a CTR forecast; the two become comparable once calibration is built (V0).</p>
+          <p className="mt-3 text-xs text-stone-400">The simulated click rate is a relative signal, not a CTR forecast. Compare rankings, not raw numbers.</p>
         </Card>
       ) : (
         <EmptyState title="Ledger is empty">Approve options in a finished simulation to log them here.</EmptyState>

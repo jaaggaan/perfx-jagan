@@ -9,7 +9,7 @@ export default async function WelcomePage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <form action={createWorkspace} className="w-full max-w-md space-y-4 rounded-xl border border-stone-200 bg-white p-8">
+      <form action={createWorkspace} className="w-full max-w-md space-y-4 glass rounded-2xl p-8">
         <div>
           <h1 className="text-xl font-semibold">Set up your workspace</h1>
           <p className="mt-1 text-sm text-stone-500">A workspace holds your brands and team. Agencies can add many brands to one workspace.</p>
@@ -28,7 +28,7 @@ export default async function WelcomePage() {
             ))}
           </select>
         </label>
-        <button className="w-full rounded-md bg-indigo-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-indigo-700">Create workspace</button>
+        <button className="btn-primary h-11 w-full rounded-xl text-sm font-semibold">Create workspace</button>
         <p className="text-xs text-stone-400">Invited by a colleague? Ask them to add your email in Settings → Team; you will join automatically.</p>
       </form>
     </main>

@@ -1,3 +1,4 @@
+import { Logo } from "@/components/nav";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -40,17 +41,25 @@ export default async function SharedResult({ params }: { params: Promise<{ token
   const brandName = (sim.brands as unknown as { name: string } | null)?.name;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-6 py-8 print:px-0">
+    <div className="relative min-h-screen">
+    <div className="aurora print:hidden" aria-hidden="true" />
+    <header className="relative z-10 flex h-16 items-center gap-3 border-b border-white/[0.06] px-8 print:hidden">
+      <Logo size={26} />
+      <span className="text-[17px] font-semibold">PerfX</span>
+      <span className="rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-stone-600">Shared report · read only</span>
+      {sim.share_expires_at ? <span className="ml-auto text-[13px] text-stone-400">Link expires {date(sim.share_expires_at)}</span> : null}
+    </header>
+    <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 py-10 print:px-0">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">PerfX · simulated audience test</div>
-          <h1 className="text-xl font-semibold tracking-tight">{sim.name}</h1>
-          <p className="text-sm text-stone-500">{brandName} · {GOALS[sim.goal as GoalKey]} · {results.length} options · {date(sim.created_at)}</p>
+          <div className="eyebrow mb-2">{brandName ? `${brandName} · ` : ""}simulated audience test</div>
+          <h1 className="text-4xl font-semibold tracking-[-0.035em]">{sim.name}</h1>
+          <p className="mt-2 text-[15px] text-stone-500">{GOALS[sim.goal as GoalKey]} · {results.length} ads · {date(sim.created_at)}</p>
         </div>
         <PrintButton />
       </header>
       {sim.is_demo ? <DemoBanner /> : null}
-      <AudienceSummary sim={sim} />
+      <div className="glass rounded-2xl p-5"><AudienceSummary sim={sim} /></div>
       <section className="space-y-3">
         <PickComparison results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} blindPickSkipped={!sim.blind_pick_option_id} />
       </section>
@@ -65,7 +74,8 @@ export default async function SharedResult({ params }: { params: Promise<{ token
           <QuestionList questions={questions} labelOf={labelOf} />
         </section>
       ) : null}
-      <footer className="border-t border-stone-200 pt-4 text-xs text-stone-400">Scoring {sim.scoring_version ?? "score-0.1"} · Simulated results, not calibrated predictions.</footer>
+      <footer className="border-t border-white/[0.06] pt-4 text-xs text-stone-400">Simulated predictions, not live campaign results. Made with PerfX.</footer>
     </main>
+    </div>
   );
 }

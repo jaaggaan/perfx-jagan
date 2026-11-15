@@ -1,37 +1,38 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {subtitle ? <p className="mt-1 text-sm text-stone-500">{subtitle}</p> : null}
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        {eyebrow ? <div className="eyebrow mb-2">{eyebrow}</div> : null}
+        <h1 className="text-3xl font-semibold tracking-[-0.03em] text-stone-900">{title}</h1>
+        {subtitle ? <div className="mt-2 text-[15px] text-stone-500">{subtitle}</div> : null}
       </div>
-      {actions ? <div className="flex gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
   );
 }
 
 export function Card({ title, children, actions, className = "" }: { title?: ReactNode; children: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-lg border border-stone-200 bg-white ${className}`}>
+    <section className={`glass rounded-2xl ${className}`}>
       {title ? (
-        <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
-          <h2 className="text-sm font-semibold">{title}</h2>
+        <div className="flex items-center justify-between gap-3 px-5 pt-5">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-stone-900">{title}</h2>
           {actions}
         </div>
       ) : null}
-      <div className="p-4">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
   );
 }
 
 const buttonStyles = {
-  primary: "bg-indigo-600 text-white hover:bg-indigo-700",
-  secondary: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50",
-  danger: "border border-red-200 bg-white text-red-700 hover:bg-red-50",
-  ghost: "text-stone-600 hover:bg-stone-100",
+  primary: "btn-primary font-semibold",
+  secondary: "border border-white/12 bg-white/[0.04] text-stone-900 hover:bg-white/[0.08]",
+  danger: "border border-red-200 bg-transparent text-red-600 hover:bg-red-50",
+  ghost: "text-stone-600 hover:bg-white/[0.06] hover:text-stone-900",
 };
 
 export function Button({
@@ -58,7 +59,7 @@ export function Button({
       value={value}
       disabled={disabled}
       formAction={formAction}
-      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition disabled:opacity-50 ${buttonStyles[variant]}`}
+      className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm transition disabled:opacity-50 ${buttonStyles[variant]}`}
     >
       {children}
     </button>
@@ -67,22 +68,22 @@ export function Button({
 
 export function LinkButton({ href, children, variant = "primary" }: { href: string; children: ReactNode; variant?: keyof typeof buttonStyles }) {
   return (
-    <Link href={href} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition ${buttonStyles[variant]}`}>
+    <Link href={href} className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm transition ${buttonStyles[variant]}`}>
       {children}
     </Link>
   );
 }
 
 const badgeStyles = {
-  gray: "bg-stone-100 text-stone-700",
+  gray: "bg-white/[0.06] text-stone-600",
   green: "bg-emerald-50 text-emerald-700",
-  amber: "bg-amber-50 text-amber-800",
-  red: "bg-red-50 text-red-700",
+  amber: "bg-amber-50 text-amber-700",
+  red: "bg-red-50 text-red-600",
   indigo: "bg-indigo-50 text-indigo-700",
 };
 
 export function Badge({ children, tone = "gray" }: { children: ReactNode; tone?: keyof typeof badgeStyles }) {
-  return <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium ${badgeStyles[tone]}`}>{children}</span>;
+  return <span className={`inline-flex h-[22px] items-center rounded-full px-2.5 text-xs font-medium ${badgeStyles[tone]}`}>{children}</span>;
 }
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
@@ -90,36 +91,36 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     <label className="block">
       <span className="label">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-xs text-stone-400">{hint}</span> : null}
+      {hint ? <span className="mt-1.5 block text-xs text-stone-400">{hint}</span> : null}
     </label>
   );
 }
 
 export function DemoBanner({ children }: { children?: ReactNode }) {
   return (
-    <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      <strong>Demo, not a prediction.</strong>{" "}
-      {children ?? "These results come from 100 fictional test personas. They are not calibrated to real ad results and must not be used to make spend decisions."}
+    <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <strong>Test audience.</strong>{" "}
+      {children ?? "These results come from a test audience that is not yet calibrated to real ad results. Use them to explore, not to decide spend."}
     </div>
   );
 }
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-10 text-center">
-      <p className="font-medium">{title}</p>
-      {children ? <div className="mx-auto mt-1 max-w-md text-sm text-stone-500">{children}</div> : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+    <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-12 text-center">
+      <p className="font-medium text-stone-900">{title}</p>
+      {children ? <div className="mx-auto mt-1.5 max-w-md text-sm text-stone-500">{children}</div> : null}
+      {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-4">
-      <div className="text-xs text-stone-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      {hint ? <div className="mt-1 text-xs text-stone-400">{hint}</div> : null}
+    <div className="glass rounded-2xl p-5">
+      <div className="eyebrow">{label}</div>
+      <div className="mt-2 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-stone-900">{value}</div>
+      {hint ? <div className="mt-1.5 text-xs text-stone-400">{hint}</div> : null}
     </div>
   );
 }

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { getContext } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
-import { Badge, Card, LinkButton, PageHeader, Stat, date } from "@/components/ui";
+import { Badge, LinkButton, PageHeader, date } from "@/components/ui";
+import { can } from "@/lib/permissions";
+
+const ACTIVE = ["preparing", "running", "aggregating", "diagnosing"];
 
 export default async function HomePage() {
   const ctx = await getContext();
@@ -9,7 +12,7 @@ export default async function HomePage() {
   if (!ctx.brand) {
     return (
       <div className="max-w-2xl">
-        <PageHeader title="Welcome to PerfX" subtitle="Start by adding your first brand." />
+        <PageHeader eyebrow="Welcome" title="Let's set up your first brand" subtitle="It takes about two minutes: name, category, who you sell to." />
         <LinkButton href="/brand?new=1">Add a brand</LinkButton>
       </div>
     );
@@ -18,58 +21,176 @@ export default async function HomePage() {
   const [creatives, pastAds, sims, plans, ledger] = await Promise.all([
     supabase.from("creatives").select("id", { count: "exact", head: true }).eq("brand_id", b.id),
     supabase.from("past_ads").select("id", { count: "exact", head: true }).eq("brand_id", b.id),
-    supabase.from("simulations").select("id, name, status, created_at, approvals(count)").eq("brand_id", b.id).neq("goal", "backtest").order("created_at", { ascending: false }).limit(5),
+    supabase
+      .from("simulations")
+      .select("id, name, status, goal, created_at, done_calls, total_calls, agents_per_run, approvals(count), sim_results(rank, win_chance, simulation_options(label))")
+      .eq("brand_id", b.id)
+      .neq("goal", "backtest")
+      .order("created_at", { ascending: false })
+      .limit(6),
     supabase.from("test_plans").select("id, name, status").eq("brand_id", b.id).eq("status", "live"),
     supabase.from("ledger_entries").select("id, status, is_demo").eq("brand_id", b.id),
   ]);
 
-  const running = (sims.data ?? []).filter((s) => ["preparing", "running", "diagnosing"].includes(s.status));
-  const awaiting = (sims.data ?? []).filter((s) => ["done", "capped"].includes(s.status) && ((s.approvals as unknown as { count: number }[])[0]?.count ?? 0) === 0);
+  const list = sims.data ?? [];
+  const running = list.filter((s) => ACTIVE.includes(s.status));
+  const awaiting = list.filter((s) => ["done", "capped"].includes(s.status) && ((s.approvals as unknown as { count: number }[])[0]?.count ?? 0) === 0);
   const realScored = (ledger.data ?? []).filter((e) => !e.is_demo && (e.status === "hit" || e.status === "miss"));
-  const hitRate = realScored.length ? Math.round((realScored.filter((e) => e.status === "hit").length / realScored.length) * 100) + "%" : "–";
+  const hits = realScored.filter((e) => e.status === "hit").length;
 
   const checklist = [
     { done: ctx.hasConsent, label: "Give data consent", href: "/brand" },
-    { done: (pastAds.count ?? 0) > 0, label: "Import past ads (CSV)", href: "/brand" },
-    { done: (creatives.count ?? 0) > 0, label: "Upload creatives", href: "/creative" },
-    { done: (sims.data ?? []).length > 0, label: "Run first simulation", href: "/simulations/new" },
+    { done: (pastAds.count ?? 0) > 0, label: "Import past ad results (CSV)", href: "/brand" },
+    { done: (creatives.count ?? 0) > 0, label: "Upload your ads", href: "/creative" },
+    { done: list.length > 0, label: "Run your first simulation", href: "/simulations/new" },
   ];
+  const doneCount = checklist.filter((c) => c.done).length;
+  const live = running[0];
+  const livePct = live && live.total_calls ? Math.round((live.done_calls / live.total_calls) * 100) : 0;
+  const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
+
+  const summary = [
+    running.length ? `${running.length} simulation${running.length > 1 ? "s" : ""} running` : null,
+    awaiting.length ? `${awaiting.length} report${awaiting.length > 1 ? "s" : ""} waiting for review` : null,
+    plans.data?.length ? `${plans.data.length} live test${plans.data.length > 1 ? "s" : ""}` : null,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-6">
-      <PageHeader title={b.name} subtitle={[b.category, b.kpi ? `KPI: ${b.kpi}` : null].filter(Boolean).join(" · ")} actions={<LinkButton href="/simulations/new">New simulation</LinkButton>} />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Creatives" value={creatives.count ?? 0} />
-        <Stat label="Past ads" value={pastAds.count ?? 0} />
-        <Stat label="Live micro-tests" value={plans.data?.length ?? 0} />
-        <Stat label="Accuracy to date" value={hitRate} hint="real predictions only" />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Setup checklist">
-          <ul className="space-y-2 text-sm">
+      <PageHeader
+        eyebrow={today}
+        title={b.name}
+        subtitle={summary.length ? summary.join(" · ") : "Nothing waiting on you. Test a new set of ads when you're ready."}
+        actions={can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">Test new ads</LinkButton> : null}
+      />
+
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="glass rounded-2xl p-5">
+          <div className="eyebrow">Running now</div>
+          <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{running.length}</div>
+          <div className="mt-1.5 text-[13px] text-stone-500">{live ? `${livePct}% through “${live.name}”` : "No runs in progress"}</div>
+        </div>
+        <div className="glass rounded-2xl p-5">
+          <div className="eyebrow">Waiting for review</div>
+          <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{awaiting.length}</div>
+          <div className="mt-1.5 text-[13px] text-stone-500">Make your blind pick, then approve</div>
+        </div>
+        <div className="glass rounded-2xl p-5">
+          <div className="eyebrow">Live micro-tests</div>
+          <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{plans.data?.length ?? 0}</div>
+          <div className="mt-1.5 text-[13px] text-stone-500">Small real-money checks</div>
+        </div>
+        <div className="glass rounded-2xl border-indigo-200 p-5">
+          <div className="eyebrow">Prediction accuracy</div>
+          {realScored.length >= 10 ? (
+            <>
+              <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{Math.round((hits / realScored.length) * 100)}%</div>
+              <div className="mt-1.5 text-[13px] text-stone-500">{realScored.length} predictions checked</div>
+            </>
+          ) : (
+            <>
+              <div className="mt-3 text-lg font-semibold text-indigo-900">Collecting</div>
+              <div className="mt-1.5 text-[13px] text-stone-500">Shown after 10 predictions are checked against real results</div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        {live ? (
+          <Link href={`/simulations/${live.id}`} className="glass group relative overflow-hidden rounded-2xl p-6 lg:col-span-2">
+            <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(61,220,255,0.18),transparent_65%)]" aria-hidden="true" />
+            <div className="flex items-center gap-2.5">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#3DDCFF] shadow-[0_0_10px_#3DDCFF]" aria-hidden="true" />
+              <span className="eyebrow text-[#7FE7FF]">Live</span>
+              <span className="ml-auto text-[13px] text-stone-500">{live.agents_per_run ? `${live.agents_per_run} people` : "Building audience"}</span>
+            </div>
+            <div className="mt-4 text-2xl font-semibold tracking-[-0.02em] group-hover:text-white">{live.name}</div>
+            <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+              <div className="h-full rounded-full bg-gradient-to-r from-[#3DDCFF] via-[#8B7BFF] to-[#B6F36A]" style={{ width: `${livePct}%` }} />
+            </div>
+            <div className="mt-3 flex justify-between text-[13px] text-stone-500">
+              <span>Watch the audience react →</span>
+              <span className="font-mono text-stone-900">{livePct}%</span>
+            </div>
+          </Link>
+        ) : (
+          <div className="glass relative overflow-hidden rounded-2xl p-6 lg:col-span-2">
+            <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(139,123,255,0.2),transparent_65%)]" aria-hidden="true" />
+            <div className="eyebrow">Next step</div>
+            <div className="mt-3 max-w-lg text-2xl font-semibold tracking-[-0.02em]">Pick 2–30 ads and see which one your audience would stop, click and buy for.</div>
+            <div className="mt-5">{can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">Start a simulation</LinkButton> : null}</div>
+          </div>
+        )}
+
+        <div className="glass rounded-2xl p-6">
+          <div className="flex items-center">
+            <span className="eyebrow">Finish setup</span>
+            <span className="ml-auto font-mono text-xs text-stone-500">
+              {doneCount}/{checklist.length}
+            </span>
+          </div>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+            <div className="h-full rounded-full bg-gradient-to-r from-[#3DDCFF] to-[#8B7BFF]" style={{ width: `${(doneCount / checklist.length) * 100}%` }} />
+          </div>
+          <ul className="mt-4 space-y-3 text-sm">
             {checklist.map((c) => (
-              <li key={c.label} className="flex items-center gap-2">
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${c.done ? "bg-emerald-600 text-white" : "border border-stone-300"}`}>{c.done ? "✓" : ""}</span>
-                {c.done ? <span className="text-stone-500 line-through">{c.label}</span> : <Link href={c.href} className="text-indigo-700">{c.label}</Link>}
+              <li key={c.label} className="flex items-center gap-2.5">
+                <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${c.done ? "bg-indigo-100 text-indigo-900" : "border border-white/20"}`}>{c.done ? "✓" : ""}</span>
+                {c.done ? <span className="text-stone-500 line-through">{c.label}</span> : <Link href={c.href} className="text-indigo-700 hover:text-indigo-900">{c.label}</Link>}
               </li>
             ))}
           </ul>
-        </Card>
-        <Card title="Needs attention">
-          <ul className="space-y-2 text-sm">
-            {running.map((s) => <li key={s.id}><Badge tone="indigo">running</Badge> <Link href={`/simulations/${s.id}`} className="text-indigo-700">{s.name}</Link></li>)}
-            {awaiting.map((s) => <li key={s.id}><Badge tone="amber">awaiting approval</Badge> <Link href={`/simulations/${s.id}`} className="text-indigo-700">{s.name}</Link></li>)}
-            {(plans.data ?? []).map((p) => <li key={p.id}><Badge tone="green">live test</Badge> <Link href={`/deploy/${p.id}`} className="text-indigo-700">{p.name}</Link></li>)}
-            {!running.length && !awaiting.length && !(plans.data ?? []).length ? <li className="text-stone-500">Nothing pending.</li> : null}
-          </ul>
-        </Card>
-      </div>
-      <Card title="Recent simulations">
-        <ul className="space-y-1 text-sm">
-          {(sims.data ?? []).map((s) => <li key={s.id}><Link href={`/simulations/${s.id}`} className="text-indigo-700">{s.name}</Link> · {s.status} · {date(s.created_at)}</li>)}
-          {!(sims.data ?? []).length ? <li className="text-stone-500">None yet.</li> : null}
-        </ul>
-      </Card>
+        </div>
+      </section>
+
+      <section className="glass overflow-hidden rounded-2xl">
+        <div className="flex items-center px-5 pt-5">
+          <h2 className="text-[15px] font-semibold">Recent simulations</h2>
+          <Link href="/simulations" className="ml-auto text-[13px] text-indigo-700">
+            View all
+          </Link>
+        </div>
+        {list.length ? (
+          <div className="overflow-x-auto p-2">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Status</th>
+                  <th>Audience&apos;s pick</th>
+                  <th>Win chance</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((s) => {
+                  const top = (s.sim_results as unknown as { rank: number; win_chance: number | null; simulation_options: { label: string } | null }[]).find((r) => r.rank === 1);
+                  const isRunning = ACTIVE.includes(s.status);
+                  const isAwaiting = awaiting.some((a) => a.id === s.id);
+                  return (
+                    <tr key={s.id}>
+                      <td>
+                        <Link href={`/simulations/${s.id}`} className="font-medium text-stone-900 hover:text-indigo-700">
+                          {s.name}
+                        </Link>
+                      </td>
+                      <td>
+                        {isRunning ? <Badge tone="indigo">Running</Badge> : isAwaiting ? <Badge tone="amber">Needs review</Badge> : s.status === "failed" ? <Badge tone="red">Stopped</Badge> : <Badge tone="green">Ready</Badge>}
+                      </td>
+                      <td className="max-w-56 truncate">{isAwaiting ? <span className="text-stone-400">Open to review</span> : top?.simulation_options?.label ?? "–"}</td>
+                      <td className="font-mono">{!isAwaiting && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
+                      <td className="text-stone-400">{date(s.created_at)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="px-5 pb-6 pt-3 text-sm text-stone-500">No simulations yet.</p>
+        )}
+      </section>
     </div>
   );
 }

@@ -44,16 +44,19 @@ const STAGES: { key: StageKey; label: string; hint: string }[] = [
 const CONF_TONE = { high: "green", medium: "amber", low: "red" } as const;
 const n0 = (x: number | null | undefined) => (x === null || x === undefined ? "–" : Math.round(Number(x)).toString());
 
-export function ScoringNote({ goal }: { goal: string }) {
+export function ScoringNote({ goal, internal = false }: { goal: string; internal?: boolean }) {
   const w = weightsFor(goal);
   return (
-    <p className="text-xs text-stone-500">
-      <strong>How to read this.</strong> Each ad gets four stage scores (0–100): Stop, Hold, Click and Buy intent. Buy intent comes from what each
-      simulated viewer said in their own words about buying, matched to a 1–5 scale (SSR method). The overall score combines the stages the way a real
-      funnel multiplies, weighted for this goal (stop {Math.round(w.stop * 100)}%, hold {Math.round(w.hold * 100)}%, click {Math.round(w.click * 100)}%, buy{" "}
-      {Math.round(w.buy * 100)}%). Every option is shown to the same people from your target audience, and everyone counts equally.
-      Range = 90% range when we re-sample the audience; confidence comes from how wide that range is. These are simulated
-      scores from a test audience, not calibrated CTR predictions.
+    <p className="text-xs leading-relaxed text-stone-500">
+      <strong className="text-stone-700">How to read this.</strong> Each ad gets four stage scores (0–100): Stop, Hold, Click and Buy intent. Buy intent
+      comes from what each simulated viewer said, in their own words, about buying. The overall score combines the stages the way a real funnel does,
+      tuned to this goal. Every ad is shown to the same people from your target audience, and everyone counts equally. Range shows how much the score
+      moves if we re-draw the audience; confidence comes from how tight that range is. These are simulated predictions, not live results.
+      {internal ? (
+        <span className="mt-1 block font-mono text-[11px] text-stone-400">
+          Team only · weights stop {Math.round(w.stop * 100)} / hold {Math.round(w.hold * 100)} / click {Math.round(w.click * 100)} / buy {Math.round(w.buy * 100)} · buy = SSR
+        </span>
+      ) : null}
     </p>
   );
 }
@@ -76,7 +79,7 @@ function StageBars({ s, goal, buySource }: { s: Record<StageKey, number> | null;
           </div>
         );
       })}
-      {buySource === "ladder" ? <p className="text-[10px] text-amber-700">Buy intent from yes/no answers (text-matching was off for this run).</p> : null}
+      {buySource === "ladder" ? <p className="text-[10px] text-amber-700">Buy intent estimated from yes/no answers for this run.</p> : null}
     </div>
   );
 }
@@ -148,7 +151,7 @@ export function PickComparison({ results, labelOf, blindPickId, blindPickSkipped
         <div className="mt-1 font-semibold">{labelOf(top.option_id)}</div>
         <div className="mt-1 text-sm">
           Score <strong>{n0(top.score)}</strong> <span className="text-stone-500">({n0(top.score_low)}–{n0(top.score_high)})</span>
-          {top.win_chance !== null ? <> · comes out #1 in <strong>{pct(top.win_chance, 0)}</strong> of re-samples</> : null}
+          {top.win_chance !== null ? <> · comes out #1 in <strong>{pct(top.win_chance, 0)}</strong> of re-draws</> : null}
         </div>
       </div>
       <div className="rounded-lg border border-stone-200 p-4">
@@ -185,14 +188,14 @@ export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { r
             </div>
             <div className="relative">
               <Thumb url={t.url} kind={t.kind} name={t.name} />
-              <div className="absolute right-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-sm font-semibold tabular-nums shadow" title="Overall score (0–100)">
+              <div className="absolute right-2 top-2 rounded-full bg-ground/80 px-2.5 py-1 text-sm font-semibold tabular-nums shadow backdrop-blur" title="Overall score (0–100)">
                 {n0(r.score)}
               </div>
             </div>
             <div className="mt-2 line-clamp-2 text-sm font-medium">{labelOf(r.option_id)}</div>
             <div className="mb-2 text-xs text-stone-500">
               range {n0(r.score_low)}–{n0(r.score_high)}
-              {r.win_chance ? ` · #1 in ${pct(r.win_chance, 0)} of re-samples` : ""}
+              {r.win_chance ? ` · #1 in ${pct(r.win_chance, 0)} of re-draws` : ""}
             </div>
             <StageBars s={r.stage_scores} goal={goal} buySource={r.buy_source} />
             <IntentSpread dist={r.intent_dist} />
@@ -204,13 +207,13 @@ export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { r
   );
 }
 
-export function DetailTable({ results, labelOf }: { results: ResultRow[]; labelOf: (id: string) => string }) {
+export function DetailTable({ results, labelOf, internal = false }: { results: ResultRow[]; labelOf: (id: string) => string; internal?: boolean }) {
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-indigo-700 print:hidden">Detailed numbers</summary>
       <table className="table mt-3">
         <thead>
-          <tr><th>#</th><th>Option</th><th>Score (range)</th><th title="Experimental: reactions weighted by a guess of who Meta would deliver each ad to. Not used for ranking.">Meta-delivery (experimental)</th><th>Cold / warm / past buyers · click</th><th>Stop</th><th>Watch</th><th>Click (range)</th><th>Cart</th><th>Buy</th><th>n</th></tr>
+          <tr><th>#</th><th>Option</th><th>Score (range)</th>{internal ? <th title="Team only. Experimental: reactions weighted by a guess of who Meta would deliver each ad to. Not used for ranking.">Meta-delivery (exp.)</th> : null}<th>Cold / warm / past buyers · click</th><th>Stop</th><th>Watch</th><th>Click (range)</th><th>Cart</th><th>Buy</th><th>n</th></tr>
         </thead>
         <tbody>
           {results.map((r) => (
@@ -218,7 +221,7 @@ export function DetailTable({ results, labelOf }: { results: ResultRow[]; labelO
               <td className="font-semibold">{r.rank}</td>
               <td className="max-w-64">{labelOf(r.option_id)}</td>
               <td className="tabular-nums">{n0(r.score)} <span className="text-xs text-stone-400">{n0(r.score_low)}–{n0(r.score_high)}</span></td>
-              <td className="tabular-nums text-stone-400">{n0(r.delivered_score)}</td>
+              {internal ? <td className="tabular-nums text-stone-400">{n0(r.delivered_score)}</td> : null}
               <td className="text-xs">
                 {(["cold", "warm", "past_buyer"] as const).map((k) => (r.by_brand_state?.[k] ? `${pct(r.by_brand_state[k].click_rate, 0)} (n=${r.by_brand_state[k].n})` : "–")).join(" / ")}
               </td>
@@ -290,7 +293,7 @@ export function AudienceSummary({ sim }: { sim: { campaign_type: string | null; 
       </div>
       <div>
         <div className="text-xs text-stone-500">People</div>
-        <div>{sim.agents_per_run} reacted{sim.matched_count !== null ? ` · ${sim.matched_count} matched` : ""}{sim.generated_count ? ` · ${sim.generated_count} test personas created for this audience` : ""}</div>
+        <div>{sim.agents_per_run} people from your audience</div>
       </div>
     </div>
   );
