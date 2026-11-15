@@ -30,13 +30,14 @@ export function PersonaSwarm({ counts, ambient = false, size = 300, className = 
   const ref = useRef<HTMLDivElement>(null);
   const prev = useRef<State[]>([]);
   const n = Math.max(1, Math.min(600, counts?.total || size));
+  const dot = n >= 200 ? 5 : n >= 100 ? 4 : 3; // px; small discs get small dots
 
   const dots = useMemo(() => {
     const out: { x: number; y: number; order: number }[] = [];
     for (let i = 0; i < n; i++) {
       const r = Math.sqrt((i + 0.5) / n) * 46;
       const a = i * 2.39996323;
-      out.push({ x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) * 0.94, order: h(i, 1) });
+      out.push({ x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a), order: h(i, 1) });
     }
     return out;
   }, [n]);
@@ -96,7 +97,7 @@ export function PersonaSwarm({ counts, ambient = false, size = 300, className = 
     const palette = [COLORS.stop, COLORS.stop, COLORS.click, COLORS.buy, COLORS.past];
     const ctx = gsap.context(() => {
       const tick = () => {
-        for (let k = 0; k < 14; k++) {
+        for (let k = 0; k < Math.max(2, Math.round(els.length / 30)); k++) {
           const el = els[Math.floor(Math.random() * els.length)];
           const c = palette[Math.floor(Math.random() * palette.length)];
           el.style.backgroundColor = c;
@@ -115,15 +116,17 @@ export function PersonaSwarm({ counts, ambient = false, size = 300, className = 
   }, [ambient, n]);
 
   return (
-    <div ref={ref} className={`relative ${className}`} aria-hidden="true">
+    <div className={`flex items-center justify-center ${className || "absolute inset-0"}`} aria-hidden="true">
+      <div ref={ref} className="relative aspect-square h-full max-h-full max-w-full">
       {dots.map((d, i) => (
         <span
           key={i}
           data-dot
-          className="absolute -ml-[4.5px] -mt-[4.5px] h-[9px] w-[9px] rounded-full transition-[background-color,box-shadow] duration-500"
-          style={{ left: `${d.x}%`, top: `${d.y}%`, backgroundColor: COLORS.wait }}
+          className="absolute rounded-full transition-[background-color,box-shadow] duration-500"
+          style={{ left: `${d.x}%`, top: `${d.y}%`, width: dot, height: dot, marginLeft: -dot / 2, marginTop: -dot / 2, backgroundColor: COLORS.wait }}
         />
       ))}
+      </div>
     </div>
   );
 }

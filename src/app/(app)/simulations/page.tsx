@@ -10,13 +10,14 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
   const f = (await searchParams).f ?? "all";
   const ctx = await requireBrand();
   const supabase = await createClient();
-  const { data: sims } = await supabase
+  const { data: sims, error } = await supabase
     .from("simulations")
-    .select("id, name, goal, preset, status, created_at, cost_inr, is_demo, agents_per_run, blind_pick_at, blind_pick_option_id, simulation_options(count), sim_results(rank, option_id, win_chance, simulation_options(label)), approvals(count)")
+    .select("id, name, goal, preset, status, created_at, cost_inr, is_demo, agents_per_run, blind_pick_at, blind_pick_option_id, simulation_options!simulation_id(count), sim_results(rank, option_id, win_chance, simulation_options(label)), approvals(count)")
     .eq("brand_id", ctx.brand.id)
     .neq("goal", "backtest")
     .order("created_at", { ascending: false });
 
+  if (error) console.error("simulations list", error.message);
   const ACTIVE = ["preparing", "running", "aggregating", "diagnosing"];
   const all = sims ?? [];
   const needsPick = (x: (typeof all)[number]) => ["done", "capped"].includes(x.status) && !x.blind_pick_at;

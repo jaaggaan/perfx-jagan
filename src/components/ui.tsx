@@ -109,8 +109,9 @@ export function DemoBanner({ children }: { children?: ReactNode }) {
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="rounded-2xl border border-dashed border-line-strong bg-stone-50 px-6 py-12 text-center">
-      <div className="relative mx-auto mb-4 h-24 w-24" aria-hidden="true">
-        <PersonaSwarm ambient size={60} className="absolute inset-0" />
+      <div className="relative mx-auto mb-5 h-40 w-40" aria-hidden="true">
+        <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(139,123,255,0.14),transparent_70%)]" />
+        <PersonaSwarm ambient size={140} className="absolute inset-0" />
       </div>
       <p className="font-medium text-stone-900">{title}</p>
       {children ? <div className="mx-auto mt-1.5 max-w-md text-sm text-stone-500">{children}</div> : null}
