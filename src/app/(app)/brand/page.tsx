@@ -180,6 +180,7 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
               <p className="text-[13px] leading-relaxed text-muted">Orders, products and prices, summed by city, never per person.</p>
             </div>
           </section>
+          {sp.import_error ? <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900"><strong>Import didn&apos;t work.</strong> {sp.import_error}</p> : null}
           {metaMsg ? <p role="status" className={`rounded-2xl border px-4 py-3 text-sm ${metaMsg.tone === "green" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : metaMsg.tone === "red" ? "border-red-200 bg-red-50 text-red-700" : "border-amber-300 bg-amber-50 text-amber-900"}`}>{metaMsg.text}</p> : null}
           {meta && metaLists ? (
             <Card title="Meta account for tests" actions={can(ctx, "deploy") ? <form action={disconnectMeta}><Button variant="ghost">Disconnect</Button></form> : null}>
@@ -224,7 +225,7 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
               </form>
             )}
             <p className="mt-3 text-xs text-stone-500">
-              Export from Ads Manager at ad level with: Ad name, Campaign name, Reporting starts/ends, Amount spent, Impressions, Link clicks, CTR, Cost per result, Purchase ROAS.
+              How to export: Ads Manager → open the <strong>Ads</strong> tab (not Campaigns) → Columns: Ad name, Amount spent, Impressions, Link clicks, CTR (link), Cost per result, Purchase ROAS → Reports → Export table data → .csv.
               Rows are linked to uploaded creatives when the ad name matches the creative name.
             </p>
             {imports.length ? (

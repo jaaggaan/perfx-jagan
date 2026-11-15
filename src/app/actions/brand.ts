@@ -139,19 +139,32 @@ const toDate = (v: unknown) => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 };
 
+/** Sends the person back to the import screen with a plain-language reason instead of an error page. */
+function importProblem(message: string): never {
+  redirect("/brand?tab=data&import_error=" + encodeURIComponent(message.slice(0, 400)));
+}
+
 export async function importPastAds(formData: FormData) {
   const ctx = await requireBrand();
   assertCan(ctx, "upload_past_ads");
-  if (!ctx.hasConsent) throw new Error("Brand consent is required before uploading data");
+  if (!ctx.hasConsent) importProblem("Give data consent on the Profile tab before uploading past ads.");
   const file = formData.get("file") as File | null;
-  if (!file || file.size === 0) throw new Error("Choose a CSV file");
+  if (!file || file.size === 0) importProblem("Choose a CSV file to import.");
   const windowMonths = Number(formData.get("window_months") ?? 12) || 12;
 
   const text = await file.text();
   const parsed = Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true });
   const headers = parsed.meta.fields ?? [];
   const cols = mapColumns(headers);
-  if (!cols.ad_name) throw new Error(`Couldn't find an "Ad name" column. Columns found: ${headers.join(", ")}`);
+  if (!cols.ad_name) {
+    const level = headers.some((h) => /ad set name/i.test(h)) ? "ad set" : headers.some((h) => /campaign name/i.test(h)) ? "campaign" : null;
+    importProblem(
+      level
+        ? `This file is a ${level}-level export, so it has no "Ad name" column. In Ads Manager open the Ads tab (not Campaigns or Ad sets), then Reports → Export table data → .csv.`
+        : `Couldn't find an "Ad name" column. Columns found: ${headers.slice(0, 12).join(", ")}${headers.length > 12 ? "…" : ""}`,
+    );
+  }
+  if (!parsed.data.length) importProblem("The file has no rows.");
 
   const supabase = await createClient();
   const { data: creatives } = await supabase.from("creatives").select("id, name").eq("brand_id", ctx.brand.id);
@@ -201,11 +214,11 @@ export async function importPastAds(formData: FormData) {
     })
     .select("id")
     .single();
-  if (error) throw error;
+  if (error) importProblem("The import couldn't be saved. Try again.");
 
   for (let i = 0; i < rows.length; i += 500) {
-    const { error: e } = await supabase.from("past_ads").insert(rows.slice(i, i + 500).map((r) => ({ ...r, import_id: imp.id })));
-    if (e) throw e;
+    const { error: e } = await supabase.from("past_ads").insert(rows.slice(i, i + 500).map((r) => ({ ...r, import_id: imp!.id })));
+    if (e) importProblem(`Some rows couldn't be saved (${i} of ${rows.length} imported). Check the file has one row per ad.`);
   }
   revalidatePath("/brand");
   redirect("/brand?tab=data&imported=" + rows.length);
