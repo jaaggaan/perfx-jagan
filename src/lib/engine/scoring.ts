@@ -24,6 +24,8 @@ export const GOAL_WEIGHTS: Record<string, Record<StageKey, number>> = {
   test_angle: { stop: 0.3, hold: 0.3, click: 0.3, buy: 0.1 },
   // Testing an offer: the offer mainly moves click and buy.
   test_offer: { stop: 0.15, hold: 0.15, click: 0.3, buy: 0.4 },
+  // Lead ads (16 Nov 2026, founder: form-fill replaces buy). Last stage = would submit the lead form. 🔴 weights for review.
+  get_leads: { stop: 0.2, hold: 0.15, click: 0.25, buy: 0.4 },
   // Back-tests compare with real CTR (clicks / impressions = stop × hold × click), so buy is left out.
   backtest: { stop: 1 / 3, hold: 1 / 3, click: 1 / 3, buy: 0 },
 };
@@ -71,6 +73,31 @@ export const SSR_ANCHOR_SETS: string[][] = [
     "Fifty-fifty, depends on price and reviews.",
     "Good chance I'd buy it soon.",
     "I'm buying it, no doubt.",
+  ],
+];
+
+/** Reference answers for lead ads: would they share name + phone in an instant form? */
+export const SSR_LEAD_ANCHOR_SETS: string[][] = [
+  [
+    "I definitely won't share my number for this. Not interested.",
+    "I probably won't fill the form. It doesn't really appeal to me.",
+    "I'm not sure. I might fill it or might not.",
+    "I'll probably fill in my details to know more.",
+    "I'm definitely filling the form right now.",
+  ],
+  [
+    "No way I'm giving my phone number for this.",
+    "Unlikely. I'd skip the form.",
+    "Maybe, if they don't spam me with calls.",
+    "Quite likely. I'd leave my details for a callback.",
+    "Yes, I'd sign up straight away.",
+  ],
+  [
+    "Zero chance I'd sign up.",
+    "Low chance, it doesn't convince me to share details.",
+    "Fifty-fifty, depends on what they offer and if it's genuine.",
+    "Good chance I'd submit the form today.",
+    "Signing up for sure, no doubt.",
   ],
 ];
 

@@ -47,6 +47,7 @@ import {
 import {
   DIAGNOSIS_SYSTEM,
   REACTION_SYSTEM,
+  REACTION_SYSTEM_LEADS,
   optionBlock,
   reactionUserPrompt,
   type OptionForPrompt,
@@ -285,12 +286,12 @@ function normalise(r: Reaction): Reaction {
 }
 
 /** SSR step: free-text intent → 1–5 spread → 0..1 score. Returns nulls if embeddings are unavailable. */
-async function scoreIntents(texts: string[]): Promise<{ dist: number[] | null; score: number | null }[]> {
+async function scoreIntents(texts: string[], kind: "buy" | "lead" = "buy"): Promise<{ dist: number[] | null; score: number | null }[]> {
   const empty = texts.map(() => ({ dist: null, score: null }));
   const idx = texts.map((t, i) => (t ? i : -1)).filter((i) => i >= 0);
   if (!idx.length || !embeddingsEnabled()) return empty;
   try {
-    const [anchors, vecs] = await Promise.all([anchorEmbeddings(), embedTexts(idx.map((i) => texts[i]))]);
+    const [anchors, vecs] = await Promise.all([anchorEmbeddings(kind), embedTexts(idx.map((i) => texts[i]))]);
     const out = [...empty] as { dist: number[] | null; score: number | null }[];
     idx.forEach((i, j) => {
       const dist = ssrDistribution(vecs[j], anchors);
@@ -396,14 +397,14 @@ export async function stepSimulation(simulationId: string) {
       try {
         const res = await callClaude({
           model: sim.model,
-          system: REACTION_SYSTEM,
+          system: sim.goal === "get_leads" ? REACTION_SYSTEM_LEADS : REACTION_SYSTEM,
           content: reactionUserPrompt(ctx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line]))),
           maxTokens: 170 * batch.length + 200,
         });
         const parsed = extractJson<Reaction[]>(res.text);
         const byCode = new Map(parsed.map((r) => [r.code, normalise(r)]));
         const matched = batch.map((p) => ({ p, r: byCode.get(p.code) })).filter((x): x is { p: typeof x.p; r: Reaction } => Boolean(x.r));
-        const intents = await scoreIntents(matched.map((x) => x.r.intent ?? ""));
+        const intents = await scoreIntents(matched.map((x) => x.r.intent ?? ""), sim.goal === "get_leads" ? "lead" : "buy");
         const rows = matched.map(({ p, r }, i) => ({
           simulation_id: simulationId,
           option_id: job.option_id,

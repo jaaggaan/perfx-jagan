@@ -63,11 +63,12 @@ export function ScoringNote({ goal, internal = false }: { goal: string; internal
 }
 
 function StageBars({ s, goal, buySource }: { s: Record<StageKey, number> | null; goal: string; buySource: string | null }) {
+  const stages = goal === "get_leads" ? STAGES.map((x) => (x.key === "buy" ? { ...x, label: "Form fill", hint: "How likely watchers are to submit the lead form" } : x)) : STAGES;
   const w = weightsFor(goal);
   if (!s) return null;
   return (
     <div className="space-y-1.5">
-      {STAGES.map((st) => {
+      {stages.map((st) => {
         const used = w[st.key] > 0;
         const v = Math.max(0, Math.min(100, Number(s[st.key] ?? 0)));
         return (

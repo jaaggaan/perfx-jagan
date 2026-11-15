@@ -19,7 +19,8 @@ const STATE_LABEL: Record<string, { label: string; color: string }> = {
  * keeps it going if the page is closed) and shows the persona swarm reacting in real time.
  * `internal` (PerfX team only) also shows AI cost against the run's cap.
  */
-export function RunProgress({ simulationId, initial, internal = false }: { simulationId: string; initial: Progress; internal?: boolean }) {
+export function RunProgress({ simulationId, initial, internal = false, goal }: { simulationId: string; initial: Progress; internal?: boolean; goal?: string }) {
+  const buyWord = goal === "get_leads" ? "Would sign up" : "Would buy";
   const router = useRouter();
   const [p, setP] = useState(initial);
   const [live, setLive] = useState<Live | null>(null);
@@ -120,7 +121,7 @@ export function RunProgress({ simulationId, initial, internal = false }: { simul
           <div className="relative mt-4 h-[460px] rounded-xl border border-line bg-[radial-gradient(circle_at_50%_50%,rgba(139,123,255,0.07),transparent_70%)]">
             <PersonaSwarm counts={total ? counts : undefined} size={300} className="absolute inset-4" />
             <div className="absolute bottom-3 left-4 flex flex-wrap gap-4 text-xs text-stone-500">
-              {SWARM_LEGEND.map((l) => (
+              {SWARM_LEGEND.map((l) => ({ ...l, label: l.label === "Would buy" ? buyWord : l.label })).map((l) => (
                 <span key={l.label} className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full" style={{ background: l.color }} aria-hidden="true" />
                   {l.label}
@@ -133,7 +134,7 @@ export function RunProgress({ simulationId, initial, internal = false }: { simul
               { k: "Reacted", v: counts.seen, c: "var(--c-fg)" },
               { k: "Stopped", v: counts.stopped, c: "var(--c-cyan-ink)" },
               { k: "Clicked", v: counts.clicked, c: "var(--c-violet-ink)" },
-              { k: "Would buy", v: counts.wouldBuy, c: "var(--c-lime-ink)" },
+              { k: buyWord, v: counts.wouldBuy, c: "var(--c-lime-ink)" },
             ].map((m) => (
               <div key={m.k}>
                 <div className="eyebrow">{m.k}</div>
@@ -150,7 +151,8 @@ export function RunProgress({ simulationId, initial, internal = false }: { simul
             <div className="eyebrow">What people are saying</div>
             <ul className="mt-3 space-y-3">
               {(live?.feed ?? []).map((f, i) => {
-                const s = STATE_LABEL[f.state] ?? STATE_LABEL.past;
+                const s0 = STATE_LABEL[f.state] ?? STATE_LABEL.past;
+                const s = f.state === "buy" ? { ...s0, label: buyWord.toLowerCase() } : s0;
                 return (
                   <li key={i} className="flex gap-3" style={{ opacity: 1 - i * 0.14 }}>
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink" style={{ background: s.color }} aria-hidden="true">

@@ -1,5 +1,5 @@
 import "server-only";
-import { SSR_ANCHOR_SETS } from "./scoring";
+import { SSR_ANCHOR_SETS, SSR_LEAD_ANCHOR_SETS } from "./scoring";
 
 /**
  * Text embeddings for the SSR purchase-intent step.
@@ -31,15 +31,20 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
   return out;
 }
 
-let anchorCache: Promise<number[][][]> | null = null;
+const anchorCache = new Map<string, Promise<number[][][]>>();
 
-/** Reference answers embedded once per server instance. */
-export function anchorEmbeddings() {
-  anchorCache ??= embedTexts(SSR_ANCHOR_SETS.flat())
-    .then((flat) => SSR_ANCHOR_SETS.map((set, i) => set.map((_, k) => flat[i * 5 + k])))
-    .catch((e) => {
-      anchorCache = null;
-      throw e;
-    });
-  return anchorCache;
+/** Reference answers embedded once per server instance. `kind` = "buy" (default) or "lead" (lead ads). */
+export function anchorEmbeddings(kind: "buy" | "lead" = "buy") {
+  const sets = kind === "lead" ? SSR_LEAD_ANCHOR_SETS : SSR_ANCHOR_SETS;
+  let p = anchorCache.get(kind);
+  if (!p) {
+    p = embedTexts(sets.flat())
+      .then((flat) => sets.map((set, i) => set.map((_, k) => flat[i * 5 + k])))
+      .catch((e) => {
+        anchorCache.delete(kind);
+        throw e;
+      });
+    anchorCache.set(kind, p);
+  }
+  return p;
 }

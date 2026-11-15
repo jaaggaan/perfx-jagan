@@ -5,6 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/thumbs";
 import { Thumb } from "@/components/thumb";
 import { autoTag, deleteCreative, updateCreative } from "@/app/actions/creative";
+import { makeVariations, toggleVariationKeep, variationToBrief } from "@/app/actions/studio";
+import { VARIATION_AXES } from "@/lib/engine/variations";
+import { SubmitButton } from "@/components/submit-button";
+import { can } from "@/lib/permissions";
 import { Badge, Button, Card, Field, PageHeader, date, inr } from "@/components/ui";
 
 const TAG_FIELDS: [string, string][] = [
@@ -18,13 +22,19 @@ const TAG_FIELDS: [string, string][] = [
   ["cta", "CTA"],
 ];
 
+export const maxDuration = 60; // writing variations is one AI call
+
 export default async function CreativeDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await requireBrand();
   const supabase = await createClient();
   const { data: c } = await supabase.from("creatives").select("*").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
   if (!c) notFound();
-  const { data: past } = await supabase.from("past_ads").select("ad_name, start_date, spend_inr, ctr, roas").eq("creative_id", id);
+  const [{ data: past }, { data: variations }] = await Promise.all([
+    supabase.from("past_ads").select("ad_name, start_date, spend_inr, ctr, roas").eq("creative_id", id),
+    supabase.from("creative_variations").select("*").eq("creative_id", id).order("created_at", { ascending: false }),
+  ]);
+  const canStudio = can(ctx, "studio");
   const urls = await signedUrls([c.file_path]);
   const tags = (c.tags ?? {}) as Record<string, string>;
 
@@ -76,6 +86,79 @@ export default async function CreativeDetail({ params }: { params: Promise<{ id:
           <Button>Save</Button>
         </form>
       </div>
+      <Card title="Make variations" actions={<span className="text-xs text-faint">Copy + concept for each variant</span>}>
+        {canStudio ? (
+          <form action={makeVariations} className="flex flex-col gap-4">
+            <input type="hidden" name="creative_id" value={c.id} />
+            <div>
+              <span className="label">What should change?</span>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(VARIATION_AXES).map(([k, label], i) => (
+                  <label key={k} className="flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line px-3.5 text-[13px] transition hover:border-line-strong has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700">
+                    <input type="checkbox" name="axis" value={k} defaultChecked={i < 2} className="sr-only" />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="block">
+                <span className="label">Variants per change</span>
+                <select name="per_axis" defaultValue="2" className="input w-28">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                </select>
+              </label>
+              <SubmitButton pending="Writing variations…">Make variations</SubmitButton>
+            </div>
+          </form>
+        ) : (
+          <p className="text-sm text-muted">Your role can view variations but not make new ones.</p>
+        )}
+
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-line-strong p-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold">Image and video variations</span>
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">Coming soon</span>
+            </div>
+            <p className="text-[13px] leading-relaxed text-muted">Resize to every placement, swap backgrounds and on-screen text, and generate new visuals from a winning ad.</p>
+          </div>
+          {(variations ?? []).map((v) => (
+            <div key={v.id} className={`flex flex-col gap-2 rounded-2xl border p-4 ${v.kept ? "border-emerald-300 bg-emerald-50" : "border-line"}`}>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium capitalize text-indigo-700">{v.axis}</span>
+                <span className="text-sm font-semibold">{v.title}</span>
+              </div>
+              {v.hook ? <p className="text-[15px] font-medium leading-snug">“{v.hook}”</p> : null}
+              <dl className="grid gap-1 text-[13px] text-stone-600">
+                {v.on_screen_text ? <div><dt className="inline text-faint">On screen: </dt><dd className="inline">{v.on_screen_text}</dd></div> : null}
+                {v.headline ? <div><dt className="inline text-faint">Headline: </dt><dd className="inline">{v.headline}</dd></div> : null}
+                {v.primary_text ? <div><dt className="inline text-faint">Primary text: </dt><dd className="inline">{v.primary_text}</dd></div> : null}
+                {v.visual_direction ? <div><dt className="inline text-faint">Visual: </dt><dd className="inline">{v.visual_direction}</dd></div> : null}
+              </dl>
+              {(v.script as { sec: string; shot: string; text: string }[]).length ? (
+                <details className="text-[13px]">
+                  <summary className="cursor-pointer text-indigo-700">Script</summary>
+                  <ol className="mt-2 space-y-1.5">
+                    {(v.script as { sec: string; shot: string; text: string }[]).map((b, i) => (
+                      <li key={i} className="flex gap-3"><span className="w-12 shrink-0 font-mono text-xs text-faint">{b.sec}s</span><span>{b.shot}{b.text ? <span className="text-muted"> — “{b.text}”</span> : null}</span></li>
+                    ))}
+                  </ol>
+                </details>
+              ) : null}
+              {canStudio ? (
+                <div className="mt-auto flex gap-2 pt-1">
+                  <form action={toggleVariationKeep}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="kept" value={String(v.kept)} /><Button variant="secondary">{v.kept ? "Kept ✓" : "Keep"}</Button></form>
+                  {v.brief_id ? <Link href={`/creative/studio/${v.brief_id}`} className="inline-flex h-10 items-center text-sm text-indigo-700">Open brief →</Link> : <form action={variationToBrief}><input type="hidden" name="id" value={v.id} /><Button variant="ghost">Send to Studio</Button></form>}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </Card>
+
       <Card title="Past results for this ad">
         {past?.length ? (
           <table className="table">

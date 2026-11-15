@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireBrand } from "@/lib/context";
 import { generateCopy } from "@/lib/engine/copy";
+import { generateVariations, VARIATION_AXES, type VariationAxis } from "@/lib/engine/variations";
 import { VERSIONS } from "@/lib/config";
 import { assertCan } from "@/lib/permissions";
 
@@ -110,5 +111,87 @@ export async function setRequestStatus(formData: FormData) {
   if (data) {
     await supabase.from("briefs").update({ status: status === "delivered" ? "delivered" : status === "in_production" ? "in_production" : "requested" }).eq("id", data.brief_id).eq("brand_id", ctx.brand.id);
     revalidatePath(`/creative/studio/${data.brief_id}`);
+  }
+}
+
+/** "Make variations" on an ad: AI writes copy + concept variants along the chosen axes. */
+export async function makeVariations(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "studio");
+  const supabase = await createClient();
+  const creativeId = String(formData.get("creative_id"));
+  const axes = formData.getAll("axis").map(String).filter((a): a is VariationAxis => a in VARIATION_AXES);
+  const perAxis = Math.max(1, Math.min(3, Number(formData.get("per_axis")) || 2));
+  if (!axes.length) throw new Error("Pick at least one thing to change");
+  const { data: c } = await supabase.from("creatives").select("*").eq("id", creativeId).eq("brand_id", ctx.brand.id).single();
+  if (!c) throw new Error("Not found");
+
+  const b = ctx.brand;
+  const out = await generateVariations({
+    brand: b.name,
+    category: b.category,
+    ad: { name: c.name, kind: c.kind, description: c.description, headline: c.headline, offer: c.offer, language: c.language, tags: (c.tags ?? {}) as Record<string, string> },
+    audience: [b.age_range ? `age ${b.age_range}` : null, b.genders, b.target_tiers?.join(", "), b.languages?.join(", ")].filter(Boolean).join(" · ") || null,
+    axes,
+    perAxis,
+  });
+  if (out.variations.length) {
+    await supabase.from("creative_variations").insert(
+      out.variations.map((v) => ({
+        brand_id: b.id,
+        creative_id: c.id,
+        axis: v.axis,
+        title: String(v.title).slice(0, 120),
+        hook: v.hook ?? null,
+        on_screen_text: v.on_screen_text ?? null,
+        headline: v.headline ?? null,
+        primary_text: v.primary_text ?? null,
+        visual_direction: v.visual_direction ?? null,
+        script: Array.isArray(v.script) ? v.script.slice(0, 6) : [],
+        model: out.model,
+        prompt_version: VERSIONS.variationPrompt,
+        created_by: ctx.userId,
+      })),
+    );
+  }
+  revalidatePath(`/creative/${c.id}`);
+}
+
+export async function toggleVariationKeep(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "studio");
+  const supabase = await createClient();
+  const id = String(formData.get("id"));
+  const kept = String(formData.get("kept")) === "true";
+  const { data } = await supabase.from("creative_variations").update({ kept: !kept }).eq("id", id).eq("brand_id", ctx.brand.id).select("creative_id").single();
+  if (data) revalidatePath(`/creative/${data.creative_id}`);
+}
+
+/** Turns one variation into a Studio brief for production. */
+export async function variationToBrief(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "studio");
+  const supabase = await createClient();
+  const id = String(formData.get("id"));
+  const { data: v } = await supabase.from("creative_variations").select("*, creatives(name, language, offer)").eq("id", id).eq("brand_id", ctx.brand.id).single();
+  if (!v) throw new Error("Not found");
+  const c = v.creatives as unknown as { name: string; language: string | null; offer: string | null } | null;
+  const script = (v.script as { sec: string; shot: string; text: string }[]).map((s) => `${s.sec}s: ${s.shot}${s.text ? ` — “${s.text}”` : ""}`).join("\n");
+  const { data: brief } = await supabase
+    .from("briefs")
+    .insert({
+      brand_id: ctx.brand.id,
+      title: `${v.title} (variation of ${c?.name ?? "ad"})`.slice(0, 140),
+      angle: v.axis === "angle" ? v.title : null,
+      offer: c?.offer ?? null,
+      language: c?.language ?? null,
+      notes: [v.hook ? `Hook: ${v.hook}` : null, v.on_screen_text ? `On-screen: ${v.on_screen_text}` : null, v.headline ? `Headline: ${v.headline}` : null, v.primary_text ? `Primary text: ${v.primary_text}` : null, v.visual_direction ? `Visual: ${v.visual_direction}` : null, script ? `Script:\n${script}` : null].filter(Boolean).join("\n"),
+      created_by: ctx.userId,
+    })
+    .select("id")
+    .single();
+  if (brief) {
+    await supabase.from("creative_variations").update({ brief_id: brief.id, kept: true }).eq("id", id);
+    redirect(`/creative/studio/${brief.id}`);
   }
 }

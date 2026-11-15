@@ -100,7 +100,7 @@ export function SimWizard({
             <span className="label">Name this test</span>
             <input name="name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Diwali creative test" />
           </label>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {goals.map((x) => (
               <button
                 key={x.key}

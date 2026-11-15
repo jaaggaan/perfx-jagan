@@ -76,6 +76,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
           simulationId={sim.id}
           initial={{ status: sim.status, totalCalls: sim.total_calls, doneCalls: sim.done_calls, costInr: Number(sim.cost_inr), costCapInr: Number(sim.cost_cap_inr), error: sim.error }}
           internal={ctx.isAdmin}
+          goal={sim.goal}
         />
       ) : null}
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PersonaSwarm } from "@/components/persona-swarm";
 import type { ReactNode } from "react";
 
 export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
@@ -108,6 +109,9 @@ export function DemoBanner({ children }: { children?: ReactNode }) {
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="rounded-2xl border border-dashed border-line-strong bg-stone-50 px-6 py-12 text-center">
+      <div className="relative mx-auto mb-4 h-24 w-24" aria-hidden="true">
+        <PersonaSwarm ambient size={60} className="absolute inset-0" />
+      </div>
       <p className="font-medium text-stone-900">{title}</p>
       {children ? <div className="mx-auto mt-1.5 max-w-md text-sm text-stone-500">{children}</div> : null}
       {action ? <div className="mt-5">{action}</div> : null}
@@ -117,7 +121,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="glass rounded-2xl p-5">
+    <div className="glass lift rounded-2xl p-5">
       <div className="eyebrow">{label}</div>
       <div className="mt-2 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-stone-900">{value}</div>
       {hint ? <div className="mt-1.5 text-xs text-stone-400">{hint}</div> : null}

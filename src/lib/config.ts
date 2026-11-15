@@ -27,10 +27,11 @@ export function costInr(model: string, inputTokens: number, outputTokens: number
 /** Version tags stored on every run (gym-ready: runs stay comparable over time). */
 export const VERSIONS = {
   engine: "engine-0.4", // 0.4: audience targeting, campaign types, repeat views, Meta-style delivery
-  reactionPrompt: "react-0.4",
+  reactionPrompt: "react-0.5",
   diagnosisPrompt: "diag-0.1",
   askPrompt: "ask-0.1",
   copyPrompt: "copy-0.1",
+  variationPrompt: "var-0.1",
   taggingPrompt: "tag-0.2",
   enrichPrompt: "enrich-0.1",
   generatePrompt: "gen-0.1",
@@ -58,6 +59,7 @@ export const GOALS = {
   pick_winner: "Pick the winner",
   test_angle: "Test an angle",
   test_offer: "Test an offer",
+  get_leads: "Get leads",
   backtest: "Back-test (admin)",
 } as const;
 export type GoalKey = keyof typeof GOALS;

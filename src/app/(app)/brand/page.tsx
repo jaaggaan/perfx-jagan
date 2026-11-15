@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { saveBrand, importPastAds, withdrawConsent, deletePastAds, rematchPastAds } from "@/app/actions/brand";
 import { Badge, Button, Card, Field, PageHeader, Stat, Tabs, date, inr } from "@/components/ui";
 import { CONSENT_TEXT } from "@/lib/config";
+import { brandConnection, metaConfigured } from "@/lib/meta/graph";
+import { listAccountsAndPages } from "@/lib/meta/lists";
+import { saveMetaAccount, disconnectMeta } from "@/app/actions/meta";
 import { can } from "@/lib/permissions";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -31,6 +34,19 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
     ads = a.data ?? [];
     imports = i.data ?? [];
   }
+
+  const metaReady = metaConfigured();
+  const meta = b && tab === "data" && metaReady ? await brandConnection(b.id).catch(() => null) : null;
+  const metaLists = meta ? await listAccountsAndPages(meta.token) : null;
+  const META_MSG: Record<string, { tone: "green" | "amber" | "red"; text: string }> = {
+    connected: { tone: "green", text: "Meta connected. Now choose the ad account and Page to use." },
+    cancelled: { tone: "amber", text: "Meta login was cancelled." },
+    expired: { tone: "amber", text: "That login link expired. Try again." },
+    no_access: { tone: "red", text: "Your role can't connect Meta for this brand." },
+    failed: { tone: "red", text: "Meta didn't accept the login. Try again, or check the app is set up." },
+    not_configured: { tone: "amber", text: "Meta login isn't switched on for PerfX yet." },
+  };
+  const metaMsg = sp.meta ? META_MSG[sp.meta] : null;
 
   const withResults = ads.filter((a) => a.ctr !== null || a.roas !== null);
   const matched = ads.filter((a) => a.creative_id);
@@ -146,8 +162,17 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
             </div>
             <div className="glass flex flex-col gap-2 rounded-2xl p-5">
               <span className="text-[15px] font-semibold">Meta</span>
-              <span className="self-start"><Badge tone="amber">Coming soon</Badge></span>
-              <p className="text-[13px] leading-relaxed text-muted">Direct sync of past ads and results, waiting on Meta&apos;s app approval.</p>
+              <span className="self-start">
+                {meta ? <Badge tone="green">Connected · {meta.meta_user_name}</Badge> : metaReady ? <Badge>Not connected</Badge> : <Badge tone="amber">Coming soon</Badge>}
+              </span>
+              <p className="text-[13px] leading-relaxed text-muted">
+                {meta ? `PerfX can build paused test campaigns in ${meta.ad_account_name ?? "your ad account"}. Nothing spends until you press Go live.` : "Log in with Meta so PerfX can build your micro-tests in your ad account, paused until you approve."}
+              </p>
+              {metaReady && !meta && can(ctx, "deploy") ? (
+                <a href="/api/meta/connect" className="btn-primary mt-1 inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-semibold">
+                  Log in with Meta
+                </a>
+              ) : null}
             </div>
             <div className="glass flex flex-col gap-2 rounded-2xl p-5">
               <span className="text-[15px] font-semibold">Shopify</span>
@@ -155,6 +180,31 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
               <p className="text-[13px] leading-relaxed text-muted">Orders, products and prices, summed by city, never per person.</p>
             </div>
           </section>
+          {metaMsg ? <p role="status" className={`rounded-2xl border px-4 py-3 text-sm ${metaMsg.tone === "green" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : metaMsg.tone === "red" ? "border-red-200 bg-red-50 text-red-700" : "border-amber-300 bg-amber-50 text-amber-900"}`}>{metaMsg.text}</p> : null}
+          {meta && metaLists ? (
+            <Card title="Meta account for tests" actions={can(ctx, "deploy") ? <form action={disconnectMeta}><Button variant="ghost">Disconnect</Button></form> : null}>
+              <form action={saveMetaAccount} className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                <fieldset disabled={!can(ctx, "deploy")} className="contents">
+                  <Field label="Ad account">
+                    <select name="ad_account_id" defaultValue={meta.ad_account_id ?? ""} className="input">
+                      <option value="">Choose…</option>
+                      {metaLists.accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency ?? "–"})</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Facebook Page (the ads run as this Page)">
+                    <select name="page_id" defaultValue={meta.page_id ?? ""} className="input">
+                      <option value="">Choose…</option>
+                      {metaLists.pages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </Field>
+                  <Button>Save</Button>
+                </fieldset>
+              </form>
+              <p className="mt-3 text-xs text-faint">
+                Login valid until {meta.token_expires_at ? date(meta.token_expires_at) : "Meta ends it"}. Your Meta login is stored encrypted and is never shown in PerfX.
+              </p>
+            </Card>
+          ) : null}
           <Card title="Past ads (CSV from Meta Ads Manager)">
             {!ctx.hasConsent ? (
               <p className="text-sm text-stone-500">Give data consent above before uploading past ads.</p>

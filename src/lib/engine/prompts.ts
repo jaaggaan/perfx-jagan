@@ -70,6 +70,22 @@ For everyone who WATCHED, also write "intent": what this person would honestly s
 Reply with JSON only, no prose: an array with one object per person, in the given order:
 [{"code": "TP-001", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
 
+/**
+ * Lead-ad version of the reaction rules: the last steps are opening and submitting
+ * Meta's instant lead form (name + phone) instead of carting and buying.
+ */
+export const REACTION_SYSTEM_LEADS = REACTION_SYSTEM.replace(
+  "Most people ignore most ads. Typical outcome: most do not stop, few click, very few buy. Do not be generous.",
+  "This is a LEAD ad: tapping opens an instant form asking for name and phone number. Many Indians avoid sharing their number (fear of spam calls). Most people ignore most ads; very few submit the form. Do not be generous.",
+)
+  .replace(
+    "Outcome ladder (each step requires the previous one): stopped → watched → clicked → carted → bought.",
+    'Outcome ladder (each step requires the previous one): stopped → watched → clicked (opened the form) → carted (started filling it) → bought (submitted the form with real details). Keep the JSON keys "carted" and "bought" for these last two steps.',
+  )
+  .replace('"So, would you buy this?"', '"So, would you fill in your name and number for this?"')
+  .replace("(price, trust, need, COD, reviews)", "(spam calls, trust, need, what they get in return)")
+  .replace("Looks nice but ₹1,499 is a lot, I'd wait for a sale", "Maybe, but I don't want sales calls all day");
+
 export function personaLine(p: PersonaForPrompt) {
   const lines = [
     `${p.code}: ${p.age ?? "?"}${p.gender ?? ""}, ${p.occupation ?? ""}, ${p.city ?? ""} (${p.state ?? ""}, ${p.tier ?? ""})`,
@@ -140,7 +156,7 @@ export const DIAGNOSIS_SYSTEM = `You are a senior Indian performance-creative st
 You get: the ad, its stage scores (0-100) next to the median of all ads in the same test, and what simulated viewers said.
 Explain why it scored as it did and give ONE concrete fix. Rules:
 - Use only the evidence given. Quote viewers' words (short, in quotes) where you can. Do not invent numbers.
-- Stages: stop = grabs attention while scrolling; hold = keeps them watching; click = makes them tap; buy = makes them want to purchase.
+- Stages: stop = grabs attention while scrolling; hold = keeps them watching; click = makes them tap; buy = makes them want to purchase (for lead ads: makes them submit the lead form with their name and number).
 - The weakest stage is the one furthest below the median (or lowest if none are below).
 - The fix must be specific and doable in a re-edit or re-shoot (e.g. "put the ₹499 price in the first frame in Hindi"), not generic advice.
 Return JSON only:
@@ -175,3 +191,15 @@ Return JSON only: {"personas": [ {"name", "age" (number), "gender" ("F"|"M"), "c
 "income" (household per month, e.g. "₹45K"), "education", "phone", "media_habits", "shopping", "price_sensitivity" ("Low"|"Medium"|"High"),
 "trusts", "turn_offs", "seasonal", "summary" (2 sentences), "income_month_inr" (number), "meta_interests" (2-4 of the 9 Meta categories),
 "profile": {<every key from the question set>: "answer, max 15 words"}} ]}`;
+
+export const VARIATION_SYSTEM = `You are a senior Indian performance-creative strategist. You get ONE existing Meta ad and write
+variations of it for a creator or editor to produce. Each variation changes ONE thing (the axis you are given) and keeps
+what already works. Rules:
+- Specific and producible with a phone camera or a simple edit. No celebrity, no claims the ad does not support, no fake urgency.
+- Indian context: language and tone must fit the audience; prices in ₹; mention COD, reviews or "Made in India" only if relevant.
+- Sound off: the hook and on-screen text must work without audio.
+Return JSON only: an array of objects:
+[{"axis": "hook", "title": "max 6 words", "hook": "first 3 seconds, max 10 words", "on_screen_text": "max 12 words",
+  "headline": "max 40 characters", "primary_text": "max 125 characters", "visual_direction": "max 30 words",
+  "script": [{"sec": "0-3", "shot": "what we see", "text": "on-screen or voice line"}]}]
+Script: 3 to 5 beats, total 10 to 20 seconds.`;

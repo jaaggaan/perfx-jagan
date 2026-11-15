@@ -3,6 +3,7 @@ import { getContext } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, LinkButton, PageHeader, date } from "@/components/ui";
 import { can } from "@/lib/permissions";
+import { HomeHero } from "@/components/home-hero";
 
 const ACTIVE = ["preparing", "running", "aggregating", "diagnosing"];
 
@@ -61,26 +62,27 @@ export default async function HomePage() {
         eyebrow={today}
         title={b.name}
         subtitle={summary.length ? summary.join(" · ") : "Nothing waiting on you. Test a new set of ads when you're ready."}
-        actions={can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">Test new ads</LinkButton> : null}
       />
 
+      <HomeHero brand={b.name} people={0} canRun={can(ctx, "run_simulations")} live={live ? { id: live.id, name: live.name, pct: livePct } : null} />
+
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="glass rounded-2xl p-5">
+        <div className="glass lift rounded-2xl p-5">
           <div className="eyebrow">Running now</div>
           <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{running.length}</div>
           <div className="mt-1.5 text-[13px] text-stone-500">{live ? `${livePct}% through “${live.name}”` : "No runs in progress"}</div>
         </div>
-        <div className="glass rounded-2xl p-5">
+        <div className="glass lift rounded-2xl p-5">
           <div className="eyebrow">Waiting for review</div>
           <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{awaiting.length}</div>
           <div className="mt-1.5 text-[13px] text-stone-500">Make your blind pick, then approve</div>
         </div>
-        <div className="glass rounded-2xl p-5">
+        <div className="glass lift rounded-2xl p-5">
           <div className="eyebrow">Live micro-tests</div>
           <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{plans.data?.length ?? 0}</div>
           <div className="mt-1.5 text-[13px] text-stone-500">Small real-money checks</div>
         </div>
-        <div className="glass rounded-2xl border-indigo-200 p-5">
+        <div className="glass lift rounded-2xl p-5">
           <div className="eyebrow">Prediction accuracy</div>
           {realScored.length >= 10 ? (
             <>

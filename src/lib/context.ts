@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -38,8 +39,13 @@ export type AppContext = {
   hasConsent: boolean;
 };
 
-/** Everything a signed-in page needs: who you are, your workspace, the selected brand. */
-export async function getContext(): Promise<AppContext> {
+/**
+ * Everything a signed-in page needs: who you are, your workspace, the selected brand.
+ * Wrapped in React cache so the layout and the page share one lookup per request.
+ */
+export const getContext = cache(loadContext);
+
+async function loadContext(): Promise<AppContext> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -62,24 +68,20 @@ export async function getContext(): Promise<AppContext> {
   const wsId = jar.get(WS_COOKIE)?.value;
   const workspace = workspaces.find((w) => w.id === wsId) ?? workspaces[0] ?? null;
 
-  let brands: Brand[] = [];
+  // Brands and their consent in one round trip
+  const brands: Brand[] = [];
+  const consented = new Set<string>();
   if (workspace) {
-    const { data } = await supabase.from("brands").select("*").eq("workspace_id", workspace.id).order("created_at");
-    brands = (data ?? []) as Brand[];
+    const { data } = await supabase.from("brands").select("*, brand_consents(id, withdrawn_at)").eq("workspace_id", workspace.id).order("created_at");
+    for (const row of data ?? []) {
+      const { brand_consents, ...b } = row as Brand & { brand_consents: { id: string; withdrawn_at: string | null }[] | null };
+      if ((brand_consents ?? []).some((c) => !c.withdrawn_at)) consented.add(b.id);
+      brands.push(b as Brand);
+    }
   }
   const brandId = jar.get(BRAND_COOKIE)?.value;
   const brand = brands.find((b) => b.id === brandId) ?? brands[0] ?? null;
-
-  let hasConsent = false;
-  if (brand) {
-    const { data: consent } = await supabase
-      .from("brand_consents")
-      .select("id")
-      .eq("brand_id", brand.id)
-      .is("withdrawn_at", null)
-      .limit(1);
-    hasConsent = (consent ?? []).length > 0;
-  }
+  const hasConsent = brand ? consented.has(brand.id) : false;
 
   return {
     userId: user.id,
