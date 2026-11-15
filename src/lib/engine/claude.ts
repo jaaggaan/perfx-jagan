@@ -43,3 +43,24 @@ export function extractJson<T>(text: string): T {
   const end = body.lastIndexOf(close);
   return JSON.parse(body.slice(start, end + 1)) as T;
 }
+
+/** Forces a structured reply through a tool call, so the output is always valid JSON. */
+export async function callClaudeStructured<T>(opts: {
+  model: string;
+  system: string;
+  content: string;
+  schema: Anthropic.Tool.InputSchema;
+  maxTokens?: number;
+}): Promise<{ data: T; costInr: number }> {
+  const res = await getClient().messages.create({
+    model: opts.model,
+    max_tokens: opts.maxTokens ?? 3000,
+    system: opts.system,
+    tools: [{ name: "report", description: "Return the analysis.", input_schema: opts.schema }],
+    tool_choice: { type: "tool", name: "report" },
+    messages: [{ role: "user", content: opts.content }],
+  });
+  const block = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+  if (!block) throw new Error("No structured reply");
+  return { data: block.input as T, costInr: costInr(opts.model, res.usage.input_tokens, res.usage.output_tokens) };
+}
