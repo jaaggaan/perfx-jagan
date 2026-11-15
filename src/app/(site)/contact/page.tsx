@@ -8,7 +8,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
   return (
     <section className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-[0.9fr_1.1fr]">
       <div className="flex flex-col gap-5">
-        <span data-hero className="eyebrow text-cyan-ink">
+        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
           Contact
         </span>
         <h1 data-hero className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[50px]">
@@ -19,13 +19,13 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
         </p>
         <ul data-hero className="mt-2 flex flex-col gap-3 text-[15px]">
           <li className="glass rounded-2xl px-5 py-4">
-            <b>🎬 Demo</b> <span className="text-muted">· your ads, tested live</span>
+            <b>Technical demo</b> <span className="text-muted">· your ads, tested live</span>
           </li>
           <li className="glass rounded-2xl px-5 py-4">
-            <b>🧪 Pilot</b> <span className="text-muted">· real campaigns, real results</span>
+            <b>Pilot</b> <span className="text-muted">· real campaigns, real results</span>
           </li>
           <li className="glass rounded-2xl px-5 py-4">
-            <b>🏢 Agencies</b> <span className="text-muted">· all your brands, one place</span>
+            <b>Agencies</b> <span className="text-muted">· all your brands, one place</span>
           </li>
         </ul>
       </div>

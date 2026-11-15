@@ -340,3 +340,12 @@ input[type="radio"] {
   from { width: 0; }
   to { width: 100%; }
 }
+
+/* Website: engineering grid behind hero sections */
+.grid-bg {
+  background-image:
+    linear-gradient(to right, var(--c-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--c-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, black 30%, transparent 75%);
+}

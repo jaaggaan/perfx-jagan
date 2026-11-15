@@ -40,7 +40,7 @@ export default function PricingPage() {
   return (
     <>
       <section className="mx-auto max-w-6xl px-5 pb-4 pt-16 text-center">
-        <span data-hero className="eyebrow text-cyan-ink">
+        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
           Pricing
         </span>
         <h1 data-hero className="mx-auto mt-4 max-w-3xl text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[54px]">

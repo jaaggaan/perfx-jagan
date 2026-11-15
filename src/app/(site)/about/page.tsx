@@ -5,10 +5,10 @@ import { Section } from "@/components/site/site-chrome";
 export const metadata: Metadata = { title: "About · PerfX", description: "We're building the most accurate model of the Indian consumer, starting with ads." };
 
 const BELIEFS = [
-  { i: "◎", t: "Show the score", d: "Wins and misses, logged." },
-  { i: "🇮🇳", t: "India first", d: "Built from India's own data." },
-  { i: "🔒", t: "Your data is yours", d: "Consent first. Never sold." },
-  { i: "±", t: "Honest confidence", d: "Every answer says how sure." },
+  { i: "01", t: "Show the score", d: "Wins and misses, logged." },
+  { i: "02", t: "India first", d: "Built from India's own data." },
+  { i: "03", t: "Your data is yours", d: "Consent first. Never sold." },
+  { i: "04", t: "Honest confidence", d: "Every answer says how sure." },
 ];
 
 const ROADMAP = [
@@ -21,7 +21,7 @@ export default function AboutPage() {
   return (
     <>
       <section className="mx-auto max-w-6xl px-5 pb-4 pt-16 text-center">
-        <span data-hero className="eyebrow text-cyan-ink">
+        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
           About PerfX
         </span>
         <h1 data-hero className="mx-auto mt-4 max-w-4xl text-[42px] font-semibold leading-[1.0] tracking-[-0.045em] md:text-[64px]">
@@ -50,8 +50,8 @@ export default function AboutPage() {
       <Section eyebrow="What we believe" title="Four rules.">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {BELIEFS.map((b) => (
-            <div key={b.t} data-reveal className="glass lift rounded-3xl p-6">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-50 text-[22px] text-violet-ink">{b.i}</span>
+            <div key={b.t} data-reveal className="rounded-2xl border border-line bg-panel/60 p-6">
+              <span className="font-mono text-[12px] text-[#3ddcff]">{b.i}</span>
               <h3 className="mt-5 text-[18px] font-semibold">{b.t}</h3>
               <p className="mt-1 text-[14px] text-muted">{b.d}</p>
             </div>
@@ -73,7 +73,7 @@ export default function AboutPage() {
           <Link href="/contact" className="btn-primary rounded-xl px-6 py-3 text-[15px] font-semibold">
             Talk to us
           </Link>
-          <span className="text-[14px] text-faint">Built in Bengaluru 🇮🇳</span>
+          <span className="font-mono text-[12px] text-faint">Built in Bengaluru</span>
         </div>
       </Section>
     </>

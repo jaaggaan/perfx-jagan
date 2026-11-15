@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { Logo } from "@/components/nav";
-import { ThemeToggle, type Theme } from "@/components/theme-toggle";
 
 const NAV = [
-  { href: "/#how", label: "How it works" },
-  { href: "/#india", label: "Built for India" },
+  { href: "/#how", label: "Engine" },
+  { href: "/#india", label: "Audience intelligence" },
   { href: "/pricing", label: "Pricing" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
@@ -19,9 +18,9 @@ export function Wordmark() {
   );
 }
 
-export function SiteHeader({ signedIn, theme }: { signedIn: boolean; theme: Theme }) {
+export function SiteHeader({ signedIn }: { signedIn: boolean }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-sidebar backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-line bg-[#05060a]/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
         <Wordmark />
         <nav className="hidden items-center gap-6 text-[14px] text-muted md:flex">
@@ -32,7 +31,6 @@ export function SiteHeader({ signedIn, theme }: { signedIn: boolean; theme: Them
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <ThemeToggle initial={theme} compact />
           {signedIn ? (
             <Link href="/home" className="btn-primary rounded-xl px-4 py-2 text-[14px] font-semibold">
               Open PerfX
@@ -69,9 +67,9 @@ export function SiteHeader({ signedIn, theme }: { signedIn: boolean; theme: Them
 }
 
 const FOOTER = [
-  { title: "Product", links: [["How it works", "/#how"], ["What you can test", "/#test"], ["Built for India", "/#india"], ["Accuracy", "/#proof"]] },
+  { title: "Product", links: [["Engine", "/#how"], ["Audience intelligence", "/#india"], ["Accuracy", "/#proof"], ["Budget", "/#savings"]] },
   { title: "Company", links: [["About", "/about"], ["Pricing", "/pricing"], ["Contact", "/contact"]] },
-  { title: "Resources", links: [["FAQ", "/#faq"], ["Privacy and data", "/privacy"]] },
+  { title: "Resources", links: [["Privacy and data", "/privacy"]] },
   { title: "Get started", links: [["Request access", "/signup"], ["Log in", "/login"], ["Book a demo", "/contact"]] },
 ];
 
@@ -112,7 +110,7 @@ export function Section({ id, eyebrow, title, lede, children, className = "" }: 
   return (
     <section id={id} className={`mx-auto max-w-6xl scroll-mt-20 px-5 py-20 ${className}`}>
       <div data-reveal className="flex max-w-2xl flex-col gap-3">
-        {eyebrow ? <span className="eyebrow text-violet-ink">{eyebrow}</span> : null}
+        {eyebrow ? <span className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">{eyebrow}</span> : null}
         <h2 className="text-3xl font-semibold leading-[1.1] tracking-[-0.03em] md:text-[40px]">{title}</h2>
         {lede ? <p className="text-[16px] leading-relaxed text-muted">{lede}</p> : null}
       </div>

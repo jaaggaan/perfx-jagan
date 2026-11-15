@@ -15,7 +15,7 @@ const ROWS: [string, string][] = [
 export default function PrivacyPage() {
   return (
     <section className="mx-auto max-w-3xl px-5 py-16">
-      <span data-hero className="eyebrow text-cyan-ink">
+      <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
         Privacy and data
       </span>
       <h1 data-hero className="mt-4 text-[38px] font-semibold leading-[1.08] tracking-[-0.035em] md:text-[46px]">
