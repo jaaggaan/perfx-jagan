@@ -33,7 +33,8 @@ export async function proxy(request: NextRequest) {
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("next", path);
+    url.search = "";
+    url.searchParams.set("next", path + request.nextUrl.search); // come back to the same tab after sign-in
     return NextResponse.redirect(url);
   }
   return response;
