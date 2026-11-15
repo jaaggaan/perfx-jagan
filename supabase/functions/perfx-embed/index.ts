@@ -19,8 +19,8 @@ function safeEqual(a: string, b: string) {
 }
 
 Deno.serve(async (req: Request) => {
-  const secret = Deno.env.get("PERFX_EMBED_SECRET");
-  if (!secret || secret.length < 32 || !safeEqual(req.headers.get("x-perfx-secret") ?? "", secret)) {
+  const secret = Deno.env.get("PERFX_EMBED_SECRET")?.trim(); // trim: a pasted secret can carry a stray newline
+  if (!secret || secret.length < 32 || !safeEqual((req.headers.get("x-perfx-secret") ?? "").trim(), secret)) {
     return new Response(JSON.stringify({ error: "unauthorised" }), { status: 401 });
   }
   let texts: unknown;

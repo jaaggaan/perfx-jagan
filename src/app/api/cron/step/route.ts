@@ -7,7 +7,7 @@ export const maxDuration = 60;
 const BUDGET_MS = 45_000; // stop starting new steps after this, so the function ends in time
 
 function authorised(req: Request) {
-  const secret = process.env.CRON_SECRET;
+  const secret = process.env.CRON_SECRET?.trim(); // trim: a pasted secret can carry a stray newline
   if (!secret) return false;
   const got = Buffer.from(req.headers.get("authorization") ?? "");
   const want = Buffer.from(`Bearer ${secret}`);

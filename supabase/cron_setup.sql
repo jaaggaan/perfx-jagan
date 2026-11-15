@@ -1,6 +1,10 @@
 -- Background simulation runs: Supabase calls the app every minute.
 -- Run once in the Supabase SQL editor AFTER the app is deployed.
--- Replace YOUR-APP-URL and YOUR_CRON_SECRET (same value as the CRON_SECRET env var in Vercel).
+--
+-- Step 1 (secret stays encrypted, never typed into SQL):
+--   Supabase dashboard -> Integrations -> Vault -> Add new secret
+--   Name: perfx_cron_secret   Value: same as CRON_SECRET in Vercel
+-- Step 2: replace YOUR-APP-URL below, then run this file.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
@@ -11,7 +15,9 @@ select cron.schedule(
   $$
   select net.http_post(
     url := 'https://YOUR-APP-URL/api/cron/step',
-    headers := jsonb_build_object('Authorization', 'Bearer YOUR_CRON_SECRET', 'Content-Type', 'application/json'),
+    headers := jsonb_build_object(
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'perfx_cron_secret'),
+      'Content-Type', 'application/json'),
     body := '{}'::jsonb,
     timeout_milliseconds := 60000
   );

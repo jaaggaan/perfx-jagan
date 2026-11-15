@@ -21,7 +21,7 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
   for (let i = 0; i < texts.length; i += 32) {
     const res = await fetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-perfx-secret": process.env.PERFX_EMBED_SECRET ?? "" },
+      headers: { "content-type": "application/json", "x-perfx-secret": process.env.PERFX_EMBED_SECRET?.trim() ?? "" },
       body: JSON.stringify({ texts: texts.slice(i, i + 32) }),
     });
     if (!res.ok) throw new Error(`Embedding function returned ${res.status}`);
