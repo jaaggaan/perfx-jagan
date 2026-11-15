@@ -104,7 +104,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
               <Field label="Language variants (optional)" hint="e.g. Hindi / Hinglish / English">
                 <textarea name="languages" rows={2} className="input" />
               </Field>
-              <p className="text-xs text-muted">Each ad is combined with each variant. A simulation takes 10 to 30 ads.</p>
+              <p className="text-xs text-muted">Each ad is combined with each variant. A simulation takes 2 to 30 ads.</p>
               <Button>Create set</Button>
             </form>
           </Card>

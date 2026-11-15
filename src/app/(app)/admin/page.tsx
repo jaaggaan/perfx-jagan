@@ -74,7 +74,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
             <form action={startBacktest} className="space-y-3">
               <input type="hidden" name="brand_id" value={brandId} />
               <Field label="Name"><input name="name" className="input" /></Field>
-              <p className="text-xs text-stone-500">Past ads with a matched creative and a CTR. Pick 10–30. Real results stay hidden from the simulation.</p>
+              <p className="text-xs text-stone-500">Past ads with a matched creative and a CTR. Pick 2–30. Real results stay hidden from the simulation.</p>
               <div className="max-h-72 overflow-y-auto rounded-xl border border-line p-3 text-sm">
                 {(ads ?? []).map((a) => (
                   <label key={a.id} className="flex items-center gap-2">

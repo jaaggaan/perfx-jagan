@@ -84,7 +84,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
         </div>
       ) : (
         <EmptyState title={f === "all" ? "No simulations yet" : "Nothing here"} action={f === "all" && can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">Start one</LinkButton> : null}>
-          {f === "all" ? "Upload your ads first, then pick 10 to 30 to compare." : "Try another filter."}
+          {f === "all" ? "Upload your ads first, then pick 2 to 30 to compare." : "Try another filter."}
         </EmptyState>
       )}
     </div>

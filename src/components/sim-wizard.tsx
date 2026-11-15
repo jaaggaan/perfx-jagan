@@ -109,7 +109,10 @@ export function SimWizard({
                 aria-pressed={goal === x.key}
                 className={`flex flex-col gap-2 rounded-2xl border p-4 text-left transition ${goal === x.key ? "border-indigo-500 bg-indigo-50" : "border-line hover:border-line-strong"}`}
               >
-                <span className="text-[15px] font-semibold">{x.label}</span>
+                <span className="flex items-center gap-2 text-[15px] font-semibold">
+                  {x.label}
+                  {x.key === "get_leads" ? <span className="rounded-full bg-lime/20 px-2 py-0.5 text-[11px] font-semibold text-lime-ink">New</span> : null}
+                </span>
                 <span className="text-[13px] leading-relaxed text-muted">{x.desc}</span>
               </button>
             ))}
@@ -240,6 +243,12 @@ export function SimWizard({
             ))}
           </dl>
           {blockedReason ? <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{blockedReason}</p> : null}
+          {!countOk ? (
+            <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Pick between {min} and {max} ads to run (you have {count}).{" "}
+              <button type="button" onClick={() => setStep(1)} className="font-semibold underline">Go to Ads</button>
+            </p>
+          ) : null}
         </Section>
 
         <div className="mt-auto flex items-center gap-3 border-t border-line pt-5">

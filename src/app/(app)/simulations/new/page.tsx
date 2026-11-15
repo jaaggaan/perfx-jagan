@@ -13,7 +13,7 @@ const GOAL_DESC: Record<string, string> = {
   pick_winner: "Rank your ads and find the one to back with budget.",
   test_angle: "Which message or hook pulls the most attention.",
   test_offer: "% off vs free gift vs COD: which makes people buy.",
-  get_leads: "Lead ads: which ad gets people to fill the form with their name and number.",
+  get_leads: "For Meta Lead Ads (instant form): which ad gets people to share their name and phone number.",
 };
 
 export default async function NewSimulation({ searchParams }: { searchParams: SP }) {

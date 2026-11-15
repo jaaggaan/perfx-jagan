@@ -48,7 +48,8 @@ export type PresetKey = keyof typeof PRESETS;
 /** Personas per AI call. 1 = each persona judged alone (more independent, ~2× cost vs 10 per call). Decided 15 Nov 2026. */
 export const PERSONA_BATCH_SIZE = 1;
 export const DEFAULT_COST_CAP_INR = 500;
-export const OPTIONS_MIN = 10;
+/** Minimum ads per simulation. Was 10; lowered to 2 on 16 Nov 2026 so small A/B tests (2–3 ads) can run. Flagged for founder review. */
+export const OPTIONS_MIN = 2;
 /** Follow-up questions to the audience per simulation. */
 export const MAX_QUESTIONS_PER_SIM = 5;
 export const OPTIONS_MAX = 30;
@@ -59,7 +60,7 @@ export const GOALS = {
   pick_winner: "Pick the winner",
   test_angle: "Test an angle",
   test_offer: "Test an offer",
-  get_leads: "Get leads",
+  get_leads: "Get leads (Lead Ads)",
   backtest: "Back-test (admin)",
 } as const;
 export type GoalKey = keyof typeof GOALS;
