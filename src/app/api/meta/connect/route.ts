@@ -16,7 +16,10 @@ export async function GET(req: Request) {
   url.searchParams.set("client_id", appCreds().id);
   url.searchParams.set("redirect_uri", `${site}/api/meta/callback`);
   url.searchParams.set("state", state);
-  url.searchParams.set("scope", META_SCOPES.join(","));
+  // Business apps use a "Facebook Login for Business" configuration; classic apps use a scope list
+  const configId = process.env.META_LOGIN_CONFIG_ID?.trim();
+  if (configId) url.searchParams.set("config_id", configId);
+  else url.searchParams.set("scope", META_SCOPES.join(","));
   url.searchParams.set("response_type", "code");
   return NextResponse.redirect(url);
 }
