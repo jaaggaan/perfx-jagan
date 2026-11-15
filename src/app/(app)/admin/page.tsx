@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { generatePersonasAction, startBacktest } from "@/app/actions/admin";
 import { EnrichButton } from "@/components/enrich-button";
 import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
-import { Badge, Button, Card, Field, PageHeader, date, inr } from "@/components/ui";
+import { Badge, Button, Card, Field, PageHeader, Tabs, date, inr } from "@/components/ui";
 import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR } from "@/lib/config";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -16,7 +16,6 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
   const tab = sp.tab ?? "runs";
   await requireAdmin();
   const db = createAdminClient();
-  const tabCls = (t: string) => `rounded-md px-3 py-1.5 text-sm ${tab === t ? "bg-white shadow-sm font-medium" : "text-stone-600"}`;
 
   let body: React.ReactNode = null;
 
@@ -76,7 +75,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
               <input type="hidden" name="brand_id" value={brandId} />
               <Field label="Name"><input name="name" className="input" /></Field>
               <p className="text-xs text-stone-500">Past ads with a matched creative and a CTR. Pick 10–30. Real results stay hidden from the simulation.</p>
-              <div className="max-h-72 overflow-y-auto rounded border border-stone-200 p-2 text-sm">
+              <div className="max-h-72 overflow-y-auto rounded-xl border border-line p-3 text-sm">
                 {(ads ?? []).map((a) => (
                   <label key={a.id} className="flex items-center gap-2">
                     <input type="checkbox" name="past_ad_id" value={a.id} defaultChecked /> {a.ad_name} <span className="text-stone-400">· {inr(a.spend_inr)}</span>
@@ -112,7 +111,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
     body = (
       <div className="space-y-6">
         <Card title={`Persona set ${VERSIONS.personaSet} · ${list.length} personas (${list.length - generated} hand-written, ${generated} generated)`}>
-          <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">TEST ONLY: fictional personas for demoing the tool. Hidden from brands. Replaced by the synthetic Indian population (public data + our question set) in V0.</p>
+          <p className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">TEST ONLY: fictional personas for demoing the tool. Hidden from brands. Replaced by the synthetic Indian population (public data + our question set) in V0.</p>
           <div className="flex flex-wrap items-center gap-4">
             <EnrichButton remaining={notFilled} />
             <a href="/api/admin/personas/export" className="text-sm text-indigo-700 underline">Download CSV (for the master sheet)</a>
@@ -202,13 +201,16 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Admin" subtitle="PerfX team only: runs, back-tests, test personas, versions." />
-      <div className="inline-flex gap-1 rounded-lg bg-stone-200/70 p-1">
-        <Link href="/admin" className={tabCls("runs")}>Run monitor</Link>
-        <Link href="/admin?tab=backtest" className={tabCls("backtest")}>Back-test</Link>
-        <Link href="/admin?tab=personas" className={tabCls("personas")}>Test personas</Link>
-        <Link href="/admin?tab=versions" className={tabCls("versions")}>Versions</Link>
-      </div>
+      <PageHeader eyebrow="PerfX team only" title="Admin" subtitle="The population, the engine and its health. Nothing here is visible to brands." />
+      <Tabs
+        active={tab}
+        tabs={[
+          { key: "runs", label: "Run monitor", href: "/admin" },
+          { key: "backtest", label: "Back-test", href: "/admin?tab=backtest" },
+          { key: "personas", label: "Population", href: "/admin?tab=personas" },
+          { key: "versions", label: "Versions", href: "/admin?tab=versions" },
+        ]}
+      />
       {body}
     </div>
   );

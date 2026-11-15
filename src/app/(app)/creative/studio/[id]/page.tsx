@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
@@ -19,8 +20,8 @@ export default async function BriefPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="max-w-5xl space-y-6">
-      <PageHeader title={brief.title} subtitle={[brief.angle, brief.offer, brief.language, brief.format, brief.segment].filter(Boolean).join(" · ")} />
-      {brief.notes ? <p className="rounded-md bg-white p-3 text-sm text-stone-600 border border-stone-200">{brief.notes}</p> : null}
+      <PageHeader eyebrow={<Link href="/creative/studio" className="hover:text-fg">← Studio</Link>} title={brief.title} subtitle={[brief.angle, brief.offer, brief.language, brief.format, brief.segment].filter(Boolean).join(" · ")} />
+      {brief.notes ? <p className="glass rounded-2xl px-5 py-4 text-sm leading-relaxed text-stone-600">{brief.notes}</p> : null}
 
       <Card title="AI copy and hooks" actions={<form action={generateForBrief}><input type="hidden" name="brief_id" value={brief.id} /><Button variant="secondary">Generate 5 more of each</Button></form>}>
         {copy?.length ? (
@@ -30,13 +31,13 @@ export default async function BriefPage({ params }: { params: Promise<{ id: stri
                 <div className="label">{KIND_LABEL[k]}</div>
                 <ul className="space-y-1.5">
                   {copy.filter((c) => c.kind === k).map((c) => (
-                    <li key={c.id} className={`flex items-start justify-between gap-2 rounded border p-2 text-sm ${c.kept ? "border-emerald-300 bg-emerald-50" : "border-stone-200"}`}>
-                      <span>{c.text}</span>
+                    <li key={c.id} className={`flex items-start gap-3 rounded-xl border p-3 text-sm leading-snug transition ${c.kept ? "border-emerald-300 bg-emerald-50" : "border-line"}`}>
                       <form action={toggleKeep}>
                         <input type="hidden" name="id" value={c.id} />
                         <input type="hidden" name="kept" value={String(c.kept)} />
-                        <button className="text-xs text-indigo-700">{c.kept ? "Kept" : "Keep"}</button>
+                        <button aria-label={c.kept ? "Remove from kept" : "Keep this line"} className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[11px] ${c.kept ? "border-emerald-500 bg-emerald-500 text-ink" : "border-line-strong"}`}>{c.kept ? "✓" : ""}</button>
                       </form>
+                      <span>{c.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -68,7 +69,7 @@ export default async function BriefPage({ params }: { params: Promise<{ id: stri
                     <form action={setRequestStatus} className="flex items-center gap-2">
                       <input type="hidden" name="id" value={r.id} />
                       <Badge tone={r.status === "delivered" ? "green" : "amber"}>{r.status.replace("_", " ")}</Badge>
-                      <select name="status" defaultValue={r.status} className="rounded border border-stone-300 px-1 py-0.5 text-xs">
+                      <select name="status" defaultValue={r.status} className="input h-8 w-auto py-0 text-xs">
                         <option value="requested">requested</option>
                         <option value="in_production">in production</option>
                         <option value="delivered">delivered</option>

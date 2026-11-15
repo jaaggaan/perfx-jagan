@@ -46,14 +46,14 @@ export function UploadCreative({ brandId }: { brandId: string }) {
 
   if (!open)
     return (
-      <button onClick={() => setOpen(true)} className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-ink hover:bg-indigo-700">
+      <button onClick={() => setOpen(true)} className="btn-primary inline-flex h-10 items-center rounded-xl px-4 text-sm font-semibold">
         Upload creatives
       </button>
     );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <form onSubmit={onSubmit} className="w-full max-w-lg space-y-3 rounded-2xl border border-white/10 bg-panel p-6 shadow-2xl">
+      <form onSubmit={onSubmit} className="w-full max-w-lg space-y-3 rounded-2xl border border-line bg-panel p-6 shadow-2xl">
         <h2 className="text-base font-semibold">Upload creatives</h2>
         <input type="file" name="files" multiple accept="image/*,video/*" className="text-sm" />
         <p className="text-xs text-stone-500">
@@ -82,8 +82,8 @@ export function UploadCreative({ brandId }: { brandId: string }) {
         </div>
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-2 text-sm text-stone-600">Cancel</button>
-          <button disabled={busy} className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-ink disabled:opacity-50">
+          <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-xl px-4 text-sm text-muted hover:bg-stone-100">Cancel</button>
+          <button disabled={busy} className="btn-primary h-10 rounded-xl px-4 text-sm font-semibold disabled:opacity-50">
             {busy ? "Uploading and tagging…" : "Upload"}
           </button>
         </div>

@@ -5,7 +5,7 @@ import { signedUrls } from "@/lib/thumbs";
 import { UploadCreative } from "@/components/upload-creative";
 import { Thumb } from "@/components/thumb";
 import { createOptionSet, deleteOptionSet } from "@/app/actions/creative";
-import { Badge, Button, Card, EmptyState, Field, LinkButton, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Field, LinkButton, PageHeader, Tabs } from "@/components/ui";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -23,13 +23,14 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
   const filter = sp.status;
   const shown = (creatives ?? []).filter((c) => !filter || c.status === filter);
 
-  const tabCls = (t: string) => `rounded-md px-3 py-1.5 text-sm ${tab === t ? "bg-white shadow-sm font-medium" : "text-stone-600"}`;
+  const STATUS_TONE: Record<string, "gray" | "indigo" | "amber" | "green"> = { draft: "gray", simulated: "indigo", live: "amber", winner: "green" };
 
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow={ctx.brand.name}
         title="Ad Creative"
-        subtitle="Every ad becomes a tagged option. Option sets combine creatives with headline, offer and language variants."
+        subtitle="Every ad is tagged automatically: hook, format, offer, angle, language, faces."
         actions={
           <>
             <LinkButton href="/creative/studio" variant="secondary">Studio</LinkButton>
@@ -37,33 +38,43 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
           </>
         }
       />
-      <div className="inline-flex gap-1 rounded-lg bg-stone-200/70 p-1">
-        <Link href="/creative" className={tabCls("library")}>Library ({creatives?.length ?? 0})</Link>
-        <Link href="/creative?tab=sets" className={tabCls("sets")}>Option sets ({sets?.length ?? 0})</Link>
-      </div>
+      <Tabs
+        active={tab}
+        tabs={[
+          { key: "library", label: "Library", href: "/creative", count: creatives?.length ?? 0 },
+          { key: "sets", label: "Ad sets", href: "/creative?tab=sets", count: sets?.length ?? 0 },
+        ]}
+      />
 
       {tab === "library" ? (
         <>
-          <div className="flex gap-2 text-sm">
-            {["", "draft", "simulated", "live", "winner"].map((s) => (
-              <Link key={s} href={s ? `/creative?status=${s}` : "/creative"} className={`rounded px-2 py-1 ${filter === s || (!filter && !s) ? "bg-stone-900 text-ink" : "bg-white border border-stone-200"}`}>
-                {s || "All"}
-              </Link>
-            ))}
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+            {["", "draft", "simulated", "live", "winner"].map((s) => {
+              const on = filter === s || (!filter && !s);
+              return (
+                <Link key={s} href={s ? `/creative?status=${s}` : "/creative"} aria-current={on ? "page" : undefined} className={`inline-flex h-8 items-center rounded-full border px-3.5 text-[13px] font-medium capitalize transition ${on ? "border-line-strong bg-stone-100 text-fg" : "border-line text-muted hover:text-fg"}`}>
+                  {s || "All"}
+                </Link>
+              );
+            })}
           </div>
           {shown.length ? (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-6">
-              {shown.map((c) => (
-                <Link key={c.id} href={`/creative/${c.id}`} className="glass rounded-2xl p-2 hover:border-stone-400">
-                  <Thumb url={c.file_path ? urls.get(c.file_path) : undefined} kind={c.kind} name={c.name} />
-                  <div className="mt-2 truncate text-sm font-medium">{c.name}</div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    <Badge>{c.kind}</Badge>
-                    {c.tags_source === "none" ? <Badge tone="amber">untagged</Badge> : <Badge tone="indigo">{(c.tags as Record<string, string>)?.angle || "tagged"}</Badge>}
-                    {c.status !== "draft" ? <Badge tone="green">{c.status}</Badge> : null}
-                  </div>
-                </Link>
-              ))}
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {shown.map((c) => {
+                const tags = (c.tags ?? {}) as Record<string, string>;
+                return (
+                  <Link key={c.id} href={`/creative/${c.id}`} className="glass group flex flex-col gap-2.5 rounded-2xl p-2.5 transition hover:-translate-y-0.5 hover:border-indigo-200">
+                    <div className="relative">
+                      <Thumb url={c.file_path ? urls.get(c.file_path) : undefined} kind={c.kind} name={c.name} size="tall" />
+                      <span className="absolute left-2 top-2"><Badge tone={STATUS_TONE[c.status] ?? "gray"}>{c.status}</Badge></span>
+                    </div>
+                    <div className="truncate px-1 text-sm font-medium">{c.name}</div>
+                    <div className="truncate px-1 text-xs text-faint">
+                      {c.tags_source === "none" ? <span className="text-amber-700">Not tagged yet</span> : [tags.language, tags.angle, tags.format].filter(Boolean).join(" · ") || "Tagged"}
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           ) : (
             <EmptyState title="No creatives yet">Upload images or videos. They are tagged automatically (hook, offer, angle, language, faces).</EmptyState>
@@ -71,12 +82,12 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
         </>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card title="New option set">
+          <Card title="New ad set">
             <form action={createOptionSet} className="space-y-3">
               <Field label="Set name"><input name="name" className="input" placeholder="e.g. Diwali hooks test" /></Field>
               <div>
                 <span className="label">Creatives</span>
-                <div className="max-h-56 space-y-1 overflow-y-auto rounded border border-stone-200 p-2 text-sm">
+                <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-line p-3 text-sm">
                   {(creatives ?? []).map((c) => (
                     <label key={c.id} className="flex items-center gap-2">
                       <input type="checkbox" name="creative_id" value={c.id} /> {c.name}
@@ -93,7 +104,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
               <Field label="Language variants (optional)" hint="e.g. Hindi / Hinglish / English">
                 <textarea name="languages" rows={2} className="input" />
               </Field>
-              <p className="text-xs text-stone-500">Options = creatives × headlines × offers × languages. A simulation takes 10 to 30 options.</p>
+              <p className="text-xs text-muted">Each ad is combined with each variant. A simulation takes 10 to 30 ads.</p>
               <Button>Create set</Button>
             </form>
           </Card>
@@ -101,7 +112,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
             {(sets ?? []).length ? (
               (sets ?? []).map((s) => (
                 <Card key={s.id} title={s.name} actions={<form action={deleteOptionSet}><input type="hidden" name="id" value={s.id} /><Button variant="ghost">Delete</Button></form>}>
-                  <p className="mb-2 text-xs text-stone-500">{s.option_set_items.length} options</p>
+                  <p className="mb-2 text-xs text-muted">{s.option_set_items.length} ads</p>
                   <ul className="max-h-40 overflow-y-auto text-sm text-stone-700">
                     {s.option_set_items.map((i: { id: string; label: string }) => <li key={i.id}>• {i.label}</li>)}
                   </ul>
@@ -109,7 +120,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
                 </Card>
               ))
             ) : (
-              <EmptyState title="No option sets yet" />
+              <EmptyState title="No ad sets yet">Group ads with headline, offer or language variants to test them together.</EmptyState>
             )}
           </div>
         </div>

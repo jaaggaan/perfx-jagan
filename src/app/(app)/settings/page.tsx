@@ -3,11 +3,15 @@ import { getContext } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { cancelInvite, inviteMember, removeMember, updateMemberRole } from "@/app/actions/workspace";
 import { createApiKey, revokeApiKey } from "@/app/actions/misc";
-import { Badge, Button, Card, Field, PageHeader, Stat, date, inr } from "@/components/ui";
+import { Badge, Button, Card, Field, PageHeader, Stat, Tabs, date, inr } from "@/components/ui";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { getTheme } from "@/lib/theme";
 import { ROLES } from "@/lib/config";
 import { can } from "@/lib/permissions";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const tab = (await searchParams).tab ?? "team";
+  const theme = await getTheme();
   const ctx = await getContext();
   const supabase = await createClient();
   const wsId = ctx.workspace!.id;
@@ -29,8 +33,19 @@ export default async function SettingsPage() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader title="Settings" subtitle={ctx.workspace!.name} />
+      <PageHeader eyebrow={ctx.workspace!.name} title="Settings" subtitle="Team, usage, appearance and integrations." />
+      <Tabs
+        active={tab}
+        tabs={[
+          { key: "team", label: "Team", href: "/settings" },
+          { key: "usage", label: "Usage", href: "/settings?tab=usage" },
+          { key: "appearance", label: "Appearance", href: "/settings?tab=appearance" },
+          ...(canKeys ? [{ key: "api", label: "Score API", href: "/settings?tab=api" }] : []),
+          { key: "consent", label: "Consent log", href: "/settings?tab=consent" },
+        ]}
+      />
 
+      {tab === "team" ? (
       <Card title="Team">
         <table className="table">
           <thead><tr><th>Person</th><th>Role</th><th></th></tr></thead>
@@ -70,15 +85,28 @@ export default async function SettingsPage() {
         </form>
         ) : <p className="mt-3 text-xs text-stone-500">Only the Founder / CMO can invite people or change roles.</p>}
       </Card>
+      ) : null}
 
+      {tab === "appearance" ? (
+        <Card title="Appearance">
+          <div className="flex flex-wrap items-center gap-4">
+            <p className="text-sm text-muted">Light is the default. Your choice is saved in this browser.</p>
+            <span className="ml-auto"><ThemeToggle initial={theme} /></span>
+          </div>
+        </Card>
+      ) : null}
+
+      {tab === "usage" ? (
       <Card title="Usage">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Stat label="Simulations this month" value={monthSims.length} />
           <Stat label="Simulations all time" value={(sims ?? []).length} />
           {ctx.isAdmin ? <Stat label="Team only · AI cost this month" value={inr(monthSims.reduce((s, x) => s + Number(x.cost_inr), 0), 2)} /> : null}
         </div>
       </Card>
+      ) : null}
 
+      {tab === "consent" ? (
       <Card title="Data consent log">
         <table className="table">
           <thead><tr><th>Brand</th><th>Version</th><th>Given</th><th>Withdrawn</th></tr></thead>
@@ -89,13 +117,14 @@ export default async function SettingsPage() {
           </tbody>
         </table>
       </Card>
+      ) : null}
 
-      {canKeys ? (
+      {canKeys && tab === "api" ? (
       <Card title="Score API keys">
         <p className="mb-3 text-sm text-stone-600">
           Lets an outside tool or a future agent submit ads for scoring: <code className="rounded bg-stone-100 px-1">POST /api/v1/score</code>, then poll <code className="rounded bg-stone-100 px-1">GET /api/v1/score/&#123;id&#125;</code> with <code className="rounded bg-stone-100 px-1">Authorization: Bearer pfx_…</code>.
         </p>
-        {newKey ? <p className="mb-3 rounded-md bg-emerald-50 p-3 text-sm">New key (copy it now, it is shown only for a minute): <code className="break-all font-mono">{newKey}</code></p> : null}
+        {newKey ? <p className="mb-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm">New key (copy it now, it is shown only for a minute): <code className="break-all font-mono">{newKey}</code></p> : null}
         <form action={createApiKey} className="mb-3 flex items-end gap-2">
           <Field label="Label"><input name="label" className="input w-64" placeholder="e.g. Agent prototype" /></Field>
           <Button variant="secondary">Create key</Button>

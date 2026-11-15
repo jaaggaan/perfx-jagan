@@ -101,13 +101,13 @@ export default async function HomePage() {
           <Link href={`/simulations/${live.id}`} className="glass group relative overflow-hidden rounded-2xl p-6 lg:col-span-2">
             <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(61,220,255,0.18),transparent_65%)]" aria-hidden="true" />
             <div className="flex items-center gap-2.5">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#3DDCFF] shadow-[0_0_10px_#3DDCFF]" aria-hidden="true" />
-              <span className="eyebrow text-[#7FE7FF]">Live</span>
+              <span className="h-2 w-2 animate-pulse rounded-full bg-cyan shadow-[0_0_10px_var(--c-cyan)]" aria-hidden="true" />
+              <span className="eyebrow text-cyan-ink">Live</span>
               <span className="ml-auto text-[13px] text-stone-500">{live.agents_per_run ? `${live.agents_per_run} people` : "Building audience"}</span>
             </div>
-            <div className="mt-4 text-2xl font-semibold tracking-[-0.02em] group-hover:text-white">{live.name}</div>
-            <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-              <div className="h-full rounded-full bg-gradient-to-r from-[#3DDCFF] via-[#8B7BFF] to-[#B6F36A]" style={{ width: `${livePct}%` }} />
+            <div className="mt-4 text-2xl font-semibold tracking-[-0.02em] group-hover:text-indigo-700">{live.name}</div>
+            <div className="mt-5 h-2 overflow-hidden rounded-full bg-stone-200">
+              <div className="h-full rounded-full bg-gradient-to-r from-cyan via-violet to-lime" style={{ width: `${livePct}%` }} />
             </div>
             <div className="mt-3 flex justify-between text-[13px] text-stone-500">
               <span>Watch the audience react →</span>
@@ -130,13 +130,13 @@ export default async function HomePage() {
               {doneCount}/{checklist.length}
             </span>
           </div>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#3DDCFF] to-[#8B7BFF]" style={{ width: `${(doneCount / checklist.length) * 100}%` }} />
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-stone-200">
+            <div className="h-full rounded-full bg-gradient-to-r from-cyan to-violet" style={{ width: `${(doneCount / checklist.length) * 100}%` }} />
           </div>
           <ul className="mt-4 space-y-3 text-sm">
             {checklist.map((c) => (
               <li key={c.label} className="flex items-center gap-2.5">
-                <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${c.done ? "bg-indigo-100 text-indigo-900" : "border border-white/20"}`}>{c.done ? "✓" : ""}</span>
+                <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${c.done ? "bg-indigo-100 text-indigo-900" : "border border-line-strong"}`}>{c.done ? "✓" : ""}</span>
                 {c.done ? <span className="text-stone-500 line-through">{c.label}</span> : <Link href={c.href} className="text-indigo-700 hover:text-indigo-900">{c.label}</Link>}
               </li>
             ))}

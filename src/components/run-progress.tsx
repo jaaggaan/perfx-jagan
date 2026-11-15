@@ -8,10 +8,10 @@ type Live = SwarmCounts & { feed: { who: string; state: string; quote: string }[
 
 const ACTIVE = ["preparing", "running", "aggregating", "diagnosing"];
 const STATE_LABEL: Record<string, { label: string; color: string }> = {
-  buy: { label: "would buy", color: "#CFF79A" },
-  click: { label: "clicked", color: "#B4A9FF" },
-  stop: { label: "stopped", color: "#7FE7FF" },
-  past: { label: "scrolled past", color: "#A1A9B8" },
+  buy: { label: "would buy", color: "var(--c-lime-ink)" },
+  click: { label: "clicked", color: "var(--c-violet-ink)" },
+  stop: { label: "stopped", color: "var(--c-cyan-ink)" },
+  past: { label: "scrolled past", color: "var(--c-muted)" },
 };
 
 /**
@@ -99,11 +99,11 @@ export function RunProgress({ simulationId, initial, internal = false }: { simul
               i < at
                 ? "border-emerald-300 bg-emerald-50 text-emerald-700"
                 : i === at
-                  ? "border-[#3DDCFF]/40 bg-[#3DDCFF]/10 text-stone-900"
-                  : "border-white/[0.08] text-stone-400"
+                  ? "border-cyan/40 bg-cyan/10 text-stone-900"
+                  : "border-line text-stone-400"
             }`}
           >
-            {i < at ? "✓" : i === at ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#3DDCFF]/30 border-t-[#3DDCFF]" aria-hidden="true" /> : null}
+            {i < at ? "✓" : i === at ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-cyan/30 border-t-cyan" aria-hidden="true" /> : null}
             {s.label}
           </li>
         ))}
@@ -112,12 +112,12 @@ export function RunProgress({ simulationId, initial, internal = false }: { simul
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="glass relative overflow-hidden rounded-2xl p-5 lg:col-span-2">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-[#3DDCFF] shadow-[0_0_10px_#3DDCFF]" aria-hidden="true" />
+            <span className="h-2 w-2 animate-pulse rounded-full bg-cyan shadow-[0_0_10px_var(--c-cyan)]" aria-hidden="true" />
             <span className="text-[15px] font-semibold">{total ? `${total} people from your target audience` : "Building your audience"}</span>
             <span className="text-[13px] text-stone-500">each sees every ad in a feed, sound off</span>
             <span className="ml-auto font-mono text-[13px]">{pctDone}%</span>
           </div>
-          <div className="relative mt-4 h-[460px] rounded-xl border border-white/[0.05] bg-[radial-gradient(circle_at_50%_50%,rgba(139,123,255,0.07),transparent_70%)]">
+          <div className="relative mt-4 h-[460px] rounded-xl border border-line bg-[radial-gradient(circle_at_50%_50%,rgba(139,123,255,0.07),transparent_70%)]">
             <PersonaSwarm counts={total ? counts : undefined} size={300} className="absolute inset-4" />
             <div className="absolute bottom-3 left-4 flex flex-wrap gap-4 text-xs text-stone-500">
               {SWARM_LEGEND.map((l) => (
@@ -130,10 +130,10 @@ export function RunProgress({ simulationId, initial, internal = false }: { simul
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { k: "Reacted", v: counts.seen, c: "#EDEFF4" },
-              { k: "Stopped", v: counts.stopped, c: "#7FE7FF" },
-              { k: "Clicked", v: counts.clicked, c: "#B4A9FF" },
-              { k: "Would buy", v: counts.wouldBuy, c: "#CFF79A" },
+              { k: "Reacted", v: counts.seen, c: "var(--c-fg)" },
+              { k: "Stopped", v: counts.stopped, c: "var(--c-cyan-ink)" },
+              { k: "Clicked", v: counts.clicked, c: "var(--c-violet-ink)" },
+              { k: "Would buy", v: counts.wouldBuy, c: "var(--c-lime-ink)" },
             ].map((m) => (
               <div key={m.k}>
                 <div className="eyebrow">{m.k}</div>
@@ -172,8 +172,8 @@ export function RunProgress({ simulationId, initial, internal = false }: { simul
             <div>
               <div className="eyebrow">Progress</div>
               <div className="mt-1 font-mono text-lg">{pctDone}%</div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
-                <div className="h-full rounded-full bg-gradient-to-r from-[#3DDCFF] to-[#8B7BFF] transition-all duration-700" style={{ width: `${pctDone}%` }} />
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-200">
+                <div className="h-full rounded-full bg-gradient-to-r from-cyan to-violet transition-all duration-700" style={{ width: `${pctDone}%` }} />
               </div>
             </div>
             <div>
@@ -181,7 +181,7 @@ export function RunProgress({ simulationId, initial, internal = false }: { simul
               <p className="mt-1 text-[13px] leading-snug text-stone-500">The run keeps going in the background.</p>
             </div>
             {internal && p.costInr !== undefined ? (
-              <div className="col-span-2 border-t border-white/[0.06] pt-3 font-mono text-[11px] text-stone-400">
+              <div className="col-span-2 border-t border-line pt-3 font-mono text-[11px] text-stone-400">
                 Team only · AI cost ₹{p.costInr.toFixed(2)} of ₹{p.costCapInr} cap · {p.doneCalls}/{p.totalCalls} calls
               </div>
             ) : null}

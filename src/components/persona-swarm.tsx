@@ -4,12 +4,13 @@ import gsap from "gsap";
 
 export type SwarmCounts = { total: number; seen: number; stopped: number; clicked: number; wouldBuy: number };
 
+// Theme-aware: the values are CSS variables set for light and dark in globals.css
 const COLORS = {
-  wait: "#232836",
-  past: "#4B5468",
-  stop: "#3DDCFF",
-  click: "#8B7BFF",
-  buy: "#B6F36A",
+  wait: "var(--s-wait)",
+  past: "var(--s-past)",
+  stop: "var(--s-stop)",
+  click: "var(--s-click)",
+  buy: "var(--s-buy)",
 } as const;
 type State = keyof typeof COLORS;
 
@@ -66,16 +67,22 @@ export function PersonaSwarm({ counts, ambient = false, size = 300, className = 
     if (!root || ambient) return;
     const els = root.querySelectorAll<HTMLSpanElement>("[data-dot]");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const first = prev.current.length === 0;
     els.forEach((el, i) => {
       const st = states[i];
       if (prev.current[i] === st) return;
-      const glow = st === "buy" ? "0 0 10px rgba(182,243,106,0.85)" : "0 0 0 rgba(0,0,0,0)";
-      if (reduce || prev.current.length === 0) {
-        gsap.set(el, { backgroundColor: COLORS[st], boxShadow: glow, scale: st === "past" ? 0.75 : st === "wait" ? 0.8 : 1 });
+      const rest = st === "past" ? 0.75 : st === "wait" ? 0.8 : 1;
+      const apply = () => {
+        el.style.backgroundColor = COLORS[st];
+        el.style.boxShadow = st === "buy" ? `0 0 10px ${COLORS.buy}` : "none";
+      };
+      if (reduce || first) {
+        apply();
+        gsap.set(el, { scale: rest });
       } else {
-        gsap.timeline()
-          .to(el, { backgroundColor: COLORS[st], scale: 2, boxShadow: `0 0 16px ${COLORS[st]}`, duration: 0.25, ease: "power2.out", delay: Math.random() * 0.6 })
-          .to(el, { scale: st === "past" ? 0.75 : 1, boxShadow: glow, duration: 0.6, ease: "elastic.out(1, 0.5)" });
+        const delay = Math.random() * 0.6;
+        gsap.delayedCall(delay, apply);
+        gsap.timeline({ delay }).to(el, { scale: 2, duration: 0.22, ease: "power2.out" }).to(el, { scale: rest, duration: 0.6, ease: "elastic.out(1, 0.5)" });
       }
     });
     prev.current = states;
@@ -92,10 +99,13 @@ export function PersonaSwarm({ counts, ambient = false, size = 300, className = 
         for (let k = 0; k < 14; k++) {
           const el = els[Math.floor(Math.random() * els.length)];
           const c = palette[Math.floor(Math.random() * palette.length)];
-          gsap.timeline()
-            .to(el, { backgroundColor: c, scale: 1.8, boxShadow: `0 0 14px ${c}`, duration: 0.35, ease: "power2.out" })
-            .to(el, { scale: 1, boxShadow: "0 0 0 rgba(0,0,0,0)", duration: 0.8 })
-            .to(el, { backgroundColor: COLORS.wait, duration: 1.6, delay: 1.5 + Math.random() * 2 });
+          el.style.backgroundColor = c;
+          el.style.boxShadow = `0 0 12px ${c}`;
+          gsap.timeline().to(el, { scale: 1.8, duration: 0.35, ease: "power2.out" }).to(el, { scale: 1, duration: 0.8 });
+          gsap.delayedCall(1.6 + Math.random() * 2.5, () => {
+            el.style.backgroundColor = COLORS.wait;
+            el.style.boxShadow = "none";
+          });
         }
       };
       tick();
@@ -110,7 +120,7 @@ export function PersonaSwarm({ counts, ambient = false, size = 300, className = 
         <span
           key={i}
           data-dot
-          className="absolute -ml-[4.5px] -mt-[4.5px] h-[9px] w-[9px] rounded-full"
+          className="absolute -ml-[4.5px] -mt-[4.5px] h-[9px] w-[9px] rounded-full transition-[background-color,box-shadow] duration-500"
           style={{ left: `${d.x}%`, top: `${d.y}%`, backgroundColor: COLORS.wait }}
         />
       ))}

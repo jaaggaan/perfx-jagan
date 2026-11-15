@@ -18,7 +18,7 @@ export function AudienceFields() {
         <span className="label">Campaign type</span>
         <div className="grid gap-2 md:grid-cols-3">
           {(Object.keys(CAMPAIGN_TYPES) as CampaignType[]).map((k) => (
-            <label key={k} className="flex cursor-pointer gap-2 rounded-md border border-stone-200 p-2 text-sm has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
+            <label key={k} className="flex cursor-pointer gap-2.5 rounded-2xl border border-line p-3 text-sm transition hover:border-line-strong has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
               <input
                 type="radio"
                 name="campaign_type"

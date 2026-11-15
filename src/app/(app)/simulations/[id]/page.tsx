@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
@@ -46,6 +47,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow={<Link href="/simulations" className="hover:text-fg">← Simulations</Link>}
         title={sim.name}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
@@ -66,7 +68,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
         }
       />
       {sim.is_demo ? <DemoBanner /> : null}
-      <Card title="Campaign and audience"><AudienceSummary sim={sim} /></Card>
+      <Card><AudienceSummary sim={sim} /></Card>
       {sim.error ? <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{friendlyError(sim.error, ctx.isAdmin)}</p> : null}
 
       {isRunning ? (
@@ -78,15 +80,15 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
       ) : null}
 
       {!sim.blind_pick_at && (isRunning || finished) ? (
-        <Card title="Your pick first (optional)">
-          <p className="mb-3 text-sm text-stone-600">Before seeing the ranking, which option would you have run? It lets you compare your instinct with the simulation. You can skip.</p>
+        <Card title="Before you see the ranking: which ad would you run?">
+          <p className="mb-4 text-sm text-muted">Pick blind. We hide the scores until you choose, so we can tell you honestly whether the audience agreed. You can skip.</p>
           <form action={setBlindPick} className="space-y-3">
             <input type="hidden" name="simulation_id" value={sim.id} />
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               {(options ?? []).map((o) => {
                 const t = thumbOf(o.id);
                 return (
-                  <label key={o.id} className="cursor-pointer rounded-md border border-stone-200 p-2 text-xs has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
+                  <label key={o.id} className="cursor-pointer rounded-2xl border border-line p-2.5 text-xs transition hover:border-line-strong has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
                     <input type="radio" name="option_id" value={o.id} className="mb-1" required />
                     <Thumb url={t.url} kind={t.kind} name={t.name} />
                     <div className="mt-1 line-clamp-2">{o.label}</div>
@@ -106,11 +108,11 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
 
       {showResults && results.length ? (
         <>
-          <Card title="Your pick vs PerfX">
+          <Card>
             <PickComparison results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} blindPickSkipped={!sim.blind_pick_option_id} />
           </Card>
 
-          <Card title={`Ranking · ${results.length} options`}>
+          <Card title={`Ranking · ${results.length} ads`}>
             <div className="mb-4"><ScoringNote goal={sim.goal} internal={ctx.isAdmin} /></div>
             <RankedGrid results={results} goal={sim.goal} labelOf={labelOf} thumbOf={thumbOf} blindPickId={sim.blind_pick_option_id} />
             <div className="mt-4"><DetailTable results={results} labelOf={labelOf} internal={ctx.isAdmin} /></div>
@@ -153,7 +155,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
             )}
           </Card>
 
-          <Card title="Approve options to take forward" className="print:hidden">
+          <Card title="Approve ads to take forward" className="print:hidden">
             {can(ctx, "approve") ? (
             <form action={saveApproval} className="space-y-3">
               <input type="hidden" name="simulation_id" value={sim.id} />

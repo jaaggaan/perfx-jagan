@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
@@ -30,8 +31,9 @@ export default async function CreativeDetail({ params }: { params: Promise<{ id:
   return (
     <div className="max-w-5xl space-y-6">
       <PageHeader
+        eyebrow={<Link href="/creative" className="hover:text-fg">← Ad Creative</Link>}
         title={c.name}
-        subtitle={<>Tags: <Badge tone={c.tags_source === "human" ? "green" : c.tags_source === "auto" ? "indigo" : "amber"}>{c.tags_source === "none" ? "not tagged" : `${c.tags_source}`}</Badge></>}
+        subtitle={<>Tags: <Badge tone={c.tags_source === "human" ? "green" : c.tags_source === "auto" ? "indigo" : "amber"}>{c.tags_source === "none" ? "not tagged yet" : c.tags_source === "human" ? "checked by your team" : "auto-tagged"}</Badge></>}
         actions={
           <>
             <form action={autoTag}><input type="hidden" name="id" value={c.id} /><Button variant="secondary">Re-run auto-tag</Button></form>
@@ -40,11 +42,12 @@ export default async function CreativeDetail({ params }: { params: Promise<{ id:
         }
       />
       <div className="grid gap-6 md:grid-cols-[280px_1fr]">
-        <div>
-          <Thumb url={c.file_path ? urls.get(c.file_path) : undefined} kind={c.kind} name={c.name} />
+        <div className="glass h-fit rounded-2xl p-3">
           {c.kind === "video" && c.file_path && urls.get(c.file_path) ? (
-            <video src={urls.get(c.file_path)} controls className="mt-3 w-full rounded" />
-          ) : null}
+            <video src={urls.get(c.file_path)} controls className="w-full rounded-xl" />
+          ) : (
+            <Thumb url={c.file_path ? urls.get(c.file_path) : undefined} kind={c.kind} name={c.name} size="tall" />
+          )}
         </div>
         <form action={updateCreative} className="space-y-4">
           <input type="hidden" name="id" value={c.id} />
@@ -63,7 +66,7 @@ export default async function CreativeDetail({ params }: { params: Promise<{ id:
               <Field label="Primary text"><input name="primary_text" defaultValue={c.primary_text ?? ""} className="input" /></Field>
             </div>
           </Card>
-          <Card title="Tags" actions={<span className="text-xs text-stone-400">Editing marks tags as human-checked</span>}>
+          <Card title="Tags" actions={<span className="text-xs text-faint">Editing marks tags as checked by your team</span>}>
             <div className="grid grid-cols-2 gap-3">
               {TAG_FIELDS.map(([k, label]) => (
                 <Field key={k} label={label}><input name={`tag_${k}`} defaultValue={tags[k] ?? ""} className="input" /></Field>

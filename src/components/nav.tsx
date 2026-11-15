@@ -83,13 +83,13 @@ function NavLink({ href, label, icon, path, tag }: { href: string; label: string
       aria-current={active ? "page" : undefined}
       className={`flex h-10 items-center gap-3 rounded-xl border px-3 text-sm font-medium transition ${
         active
-          ? "border-indigo-200 bg-gradient-to-r from-indigo-100 to-transparent text-[#F4F2FF]"
-          : "border-transparent text-stone-500 hover:bg-white/[0.04] hover:text-stone-900"
+          ? "border-indigo-200 bg-gradient-to-r from-indigo-100 to-transparent text-fg"
+          : "border-transparent text-stone-500 hover:bg-stone-100 hover:text-stone-900"
       }`}
     >
       <Icon k={icon} />
       <span>{label}</span>
-      {tag ? <span className="ml-auto rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-stone-500">{tag}</span> : null}
+      {tag ? <span className="ml-auto rounded-md bg-stone-200 px-1.5 py-0.5 font-mono text-[10px] text-stone-500">{tag}</span> : null}
     </Link>
   );
 }
@@ -127,7 +127,7 @@ export function TopBar({ canRun }: { canRun: boolean }) {
   const path = usePathname();
   const title = TITLES.find(([p]) => path === p || path.startsWith(p + "/"))?.[1] ?? "PerfX";
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-white/[0.06] bg-ground/60 px-8 backdrop-blur-xl print:hidden">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-line bg-ground/60 px-8 backdrop-blur-xl print:hidden">
       <span className="text-sm text-stone-500">{title}</span>
       {canRun && path !== "/simulations/new" ? (
         <Link href="/simulations/new" className="btn-primary ml-auto inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-[13px] font-semibold">

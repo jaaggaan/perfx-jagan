@@ -42,6 +42,7 @@ const STAGES: { key: StageKey; label: string; hint: string }[] = [
 ];
 
 const CONF_TONE = { high: "green", medium: "amber", low: "red" } as const;
+const STAGE_COLOR: Record<StageKey, string> = { stop: "bg-cyan", hold: "bg-gradient-to-r from-cyan to-violet", click: "bg-violet", buy: "bg-lime" };
 const n0 = (x: number | null | undefined) => (x === null || x === undefined ? "–" : Math.round(Number(x)).toString());
 
 export function ScoringNote({ goal, internal = false }: { goal: string; internal?: boolean }) {
@@ -65,17 +66,17 @@ function StageBars({ s, goal, buySource }: { s: Record<StageKey, number> | null;
   const w = weightsFor(goal);
   if (!s) return null;
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       {STAGES.map((st) => {
         const used = w[st.key] > 0;
         const v = Math.max(0, Math.min(100, Number(s[st.key] ?? 0)));
         return (
           <div key={st.key} className="flex items-center gap-2 text-xs" title={st.hint}>
-            <span className={`w-16 shrink-0 ${used ? "text-stone-600" : "text-stone-300"}`}>{st.label}</span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded bg-stone-100">
-              <div className={`h-full ${used ? "bg-indigo-500" : "bg-stone-300"}`} style={{ width: `${v}%` }} />
+            <span className={`w-16 shrink-0 ${used ? "text-stone-600" : "text-faint"}`}>{st.label}</span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-200">
+              <div className={`h-full rounded-full ${used ? STAGE_COLOR[st.key] : "bg-stone-300"}`} style={{ width: `${v}%` }} />
             </div>
-            <span className={`w-7 text-right tabular-nums ${used ? "" : "text-stone-300"}`}>{n0(v)}</span>
+            <span className={`w-7 text-right font-mono tabular-nums ${used ? "" : "text-faint"}`}>{n0(v)}</span>
           </div>
         );
       })}
@@ -104,7 +105,7 @@ function WhyFix({ r }: { r: ResultRow }) {
   const d = r.diagnosis;
   return (
     <details className="mt-2 text-xs">
-      <summary className="cursor-pointer font-medium text-indigo-700 print:hidden">Why + fix</summary>
+      <summary className="cursor-pointer font-medium text-indigo-700 print:hidden">Why it scored this way + fix</summary>
       <div className="mt-2 space-y-2 text-stone-700">
         {d ? (
           <>
@@ -116,7 +117,7 @@ function WhyFix({ r }: { r: ResultRow }) {
               <div><Badge tone="red">held it back</Badge><ul className="mt-1 list-disc pl-4">{d.lost_because.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
             ) : null}
             {d.fix ? (
-              <p className="rounded bg-indigo-50 px-2 py-1.5 text-indigo-900"><strong>Fix{d.weakest_stage ? ` (${d.weakest_stage})` : ""}:</strong> {d.fix}</p>
+              <p className="rounded-lg bg-indigo-50 px-3 py-2 text-indigo-900"><strong>Fix{d.weakest_stage ? ` (${d.weakest_stage})` : ""}:</strong> {d.fix}</p>
             ) : null}
           </>
         ) : (
@@ -145,42 +146,39 @@ export function PickComparison({ results, labelOf, blindPickId, blindPickSkipped
   if (!top) return null;
   const mine = blindPickId ? results.find((r) => r.option_id === blindPickId) : null;
   return (
-    <div className="grid gap-3 md:grid-cols-2">
-      <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4">
-        <div className="text-xs font-medium uppercase tracking-wide text-indigo-700">PerfX #1</div>
-        <div className="mt-1 font-semibold">{labelOf(top.option_id)}</div>
-        <div className="mt-1 text-sm">
-          Score <strong>{n0(top.score)}</strong> <span className="text-stone-500">({n0(top.score_low)}–{n0(top.score_high)})</span>
-          {top.win_chance !== null ? <> · comes out #1 in <strong>{pct(top.win_chance, 0)}</strong> of re-draws</> : null}
+    <div className="flex flex-wrap items-center gap-6">
+      <div className="min-w-0">
+        <div className="eyebrow">Your blind pick</div>
+        <div className="mt-1 text-[15px] font-medium">{mine ? labelOf(mine.option_id) : blindPickSkipped ? "Skipped" : "No pick"}</div>
+        {mine ? <div className="mt-0.5 text-xs text-faint">Ranked #{mine.rank} of {results.length} · score {n0(mine.score)}</div> : null}
+      </div>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-faint" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      <div className="min-w-0">
+        <div className="eyebrow">The audience&apos;s pick</div>
+        <div className="mt-1 text-[15px] font-semibold text-lime-ink">{labelOf(top.option_id)}</div>
+        <div className="mt-0.5 text-xs text-faint">
+          Score {n0(top.score)} ({n0(top.score_low)}–{n0(top.score_high)}){top.win_chance !== null ? ` · #1 in ${pct(top.win_chance, 0)} of re-draws` : ""}
         </div>
       </div>
-      <div className="rounded-lg border border-stone-200 p-4">
-        <div className="text-xs font-medium uppercase tracking-wide text-stone-500">Your blind pick</div>
-        {mine ? (
-          <>
-            <div className="mt-1 font-semibold">{labelOf(mine.option_id)}</div>
-            <div className="mt-1 text-sm">
-              Ranked <strong>#{mine.rank}</strong> of {results.length} · score {n0(mine.score)}
-              {mine.rank === 1 ? <> — <span className="text-emerald-700">same as PerfX</span></> : <> — {n0(Number(top.score) - Number(mine.score))} points below #1</>}
-            </div>
-          </>
-        ) : (
-          <div className="mt-1 text-sm text-stone-500">{blindPickSkipped ? "Skipped for this run." : "No pick recorded."}</div>
-        )}
-      </div>
+      <p className="ml-auto max-w-md text-[13px] leading-relaxed text-muted">
+        {mine ? (mine.rank === 1 ? "Same pick. Your instinct and the audience agree; the micro-test will confirm it with real money." : `Different picks. Your choice came #${mine.rank}, ${n0(Number(top.score) - Number(mine.score))} points behind. A small live test settles it.`) : "Make a blind pick on your next run to compare your instinct with the audience."}
+      </p>
     </div>
   );
 }
 
 export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { results: ResultRow[]; goal: string; labelOf: (id: string) => string; thumbOf: (id: string) => ThumbInfo; blindPickId: string | null }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 print:grid-cols-3">
       {results.map((r) => {
         const t = thumbOf(r.option_id);
         return (
-          <div key={r.id} className={`break-inside-avoid rounded-lg border p-3 ${r.rank === 1 ? "border-indigo-400 ring-1 ring-indigo-200" : "border-stone-200"}`}>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-semibold">#{r.rank}{r.rank === 1 ? " · Winner" : ""}</span>
+          <div key={r.id} className={`break-inside-avoid rounded-2xl border p-4 ${r.rank === 1 ? "border-indigo-400 bg-indigo-50 shadow-[0_12px_40px_-18px_rgba(123,104,245,0.7)]" : "border-line bg-white"}`}>
+            <div className="mb-3 flex items-center justify-between">
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <span className="font-mono text-xs text-faint">#{r.rank}</span>
+                {r.rank === 1 ? <span className="rounded-full bg-lime px-2 py-0.5 text-[11px] font-semibold text-[#0b1a05]">Winner</span> : null}
+              </span>
               <div className="flex items-center gap-1">
                 {r.option_id === blindPickId ? <Badge tone="indigo">your pick</Badge> : null}
                 {r.confidence ? <Badge tone={CONF_TONE[r.confidence]}>{r.confidence} confidence</Badge> : null}
@@ -192,10 +190,15 @@ export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { r
                 {n0(r.score)}
               </div>
             </div>
-            <div className="mt-2 line-clamp-2 text-sm font-medium">{labelOf(r.option_id)}</div>
-            <div className="mb-2 text-xs text-stone-500">
-              range {n0(r.score_low)}–{n0(r.score_high)}
-              {r.win_chance ? ` · #1 in ${pct(r.win_chance, 0)} of re-draws` : ""}
+            <div className="mt-3 line-clamp-2 text-sm font-medium">{labelOf(r.option_id)}</div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-semibold tracking-[-0.03em]">{n0(r.score)}</span>
+              <span className="font-mono text-xs text-faint">range {n0(r.score_low)}–{n0(r.score_high)}</span>
+              {r.win_chance ? <span className="ml-auto font-mono text-xs text-indigo-700">{pct(r.win_chance, 0)} win</span> : null}
+            </div>
+            <div className="relative mb-3 mt-2 h-1.5 rounded-full bg-stone-200" aria-hidden="true">
+              <div className="absolute inset-y-0 rounded-full bg-indigo-200" style={{ left: `${Number(r.score_low ?? r.score)}%`, width: `${Math.max(1, Number(r.score_high ?? r.score) - Number(r.score_low ?? r.score))}%` }} />
+              <div className="absolute -top-1 h-3.5 w-0.5 bg-fg" style={{ left: `${Number(r.score)}%` }} />
             </div>
             <StageBars s={r.stage_scores} goal={goal} buySource={r.buy_source} />
             <IntentSpread dist={r.intent_dist} />
@@ -254,7 +257,7 @@ export function QuestionList({ questions, labelOf }: { questions: QuestionRow[];
   return (
     <div className="space-y-4">
       {questions.map((q) => (
-        <div key={q.id} className="break-inside-avoid rounded-md border border-stone-200 p-3 text-sm">
+        <div key={q.id} className="break-inside-avoid rounded-2xl border border-line p-4 text-sm">
           <div className="font-medium">“{q.question}”</div>
           <div className="text-xs text-stone-500">About: {q.option_id ? labelOf(q.option_id) : "–"} · {q.answers.length} answers</div>
           {q.summary?.one_line ? <p className="mt-2">{q.summary.one_line}</p> : null}

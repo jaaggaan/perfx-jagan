@@ -9,7 +9,7 @@ export function PrintButton({ label = "Download PDF" }: { label?: string }) {
     <button
       type="button"
       onClick={() => window.print()}
-      className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50 print:hidden"
+      className="inline-flex items-center gap-1.5 h-10 rounded-xl border border-line-strong bg-white px-4 text-sm font-medium text-stone-800 hover:bg-stone-50 print:hidden"
     >
       {label}
     </button>
@@ -30,7 +30,7 @@ export function CopyLink({ path }: { path: string }) {
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         }}
-        className="rounded-md border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50"
+        className="h-10 rounded-xl border border-line-strong px-4 text-sm hover:bg-stone-100"
       >
         {copied ? "Copied" : "Copy"}
       </button>

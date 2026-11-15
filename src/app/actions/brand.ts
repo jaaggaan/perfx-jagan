@@ -208,7 +208,7 @@ export async function importPastAds(formData: FormData) {
     if (e) throw e;
   }
   revalidatePath("/brand");
-  redirect("/brand?imported=" + rows.length);
+  redirect("/brand?tab=data&imported=" + rows.length);
 }
 
 /** Re-runs the ad-name match after new creatives are uploaded. */

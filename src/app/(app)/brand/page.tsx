@@ -1,7 +1,7 @@
 import { getContext } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { saveBrand, importPastAds, withdrawConsent, deletePastAds, rematchPastAds } from "@/app/actions/brand";
-import { Badge, Button, Card, Field, PageHeader, Stat, date, inr } from "@/components/ui";
+import { Badge, Button, Card, Field, PageHeader, Stat, Tabs, date, inr } from "@/components/ui";
 import { CONSENT_TEXT } from "@/lib/config";
 import { can } from "@/lib/permissions";
 
@@ -13,6 +13,7 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   const sp = await searchParams;
   const ctx = await getContext();
   const isNew = sp.new === "1" || !ctx.brand;
+  const tab = isNew ? "profile" : sp.tab ?? "profile";
   const b = isNew ? null : ctx.brand;
   const supabase = await createClient();
   const canEdit = can(ctx, "edit_brand");
@@ -40,14 +41,35 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
     { tone: "red" as const, text: "Little history: we start from category data" };
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <PageHeader
-        title={isNew ? "Add a brand" : b!.name}
-        subtitle={isNew ? "One form: what the simulation needs to know about the brand." : "Brand profile, consent and past-ad data."}
-      />
-      {sp.saved ? <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Saved.</p> : null}
-      {sp.imported ? <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Imported {sp.imported} ads.</p> : null}
+    <div className="max-w-5xl space-y-6">
+      {isNew ? (
+        <PageHeader eyebrow="Brand" title="Add a brand" subtitle="One form: what the simulated audience needs to know about the brand." />
+      ) : (
+        <section className="flex flex-wrap items-center gap-4">
+          <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-100 to-indigo-200 text-xl font-semibold text-indigo-900">
+            {b!.name[0]?.toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-3xl font-semibold tracking-[-0.03em]">{b!.name}</h1>
+            <p className="mt-1 text-sm text-muted">{[b!.category, b!.brand_stage === "known" ? "Known brand" : b!.brand_stage === "new" ? "New brand" : null, b!.cod_share_pct ? `${b!.cod_share_pct}% COD` : null].filter(Boolean).join(" · ") || "Brand profile"}</p>
+          </div>
+          <span className="ml-auto"><Badge tone={healthVerdict.tone}>{healthVerdict.text}</Badge></span>
+        </section>
+      )}
+      {sp.saved ? <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved.</p> : null}
+      {sp.imported ? <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Imported {sp.imported} ads.</p> : null}
+      {!isNew ? (
+        <Tabs
+          active={tab}
+          tabs={[
+            { key: "profile", label: "Profile, products, goals", href: "/brand" },
+            { key: "data", label: "Data & connections", href: "/brand?tab=data" },
+            { key: "consent", label: "Consent & data rights", href: "/brand?tab=consent" },
+          ]}
+        />
+      ) : null}
 
+      {tab === "profile" ? (
       <Card title="Brand profile">
         {!canEdit ? <p className="mb-3 text-sm text-stone-500">View only: your role cannot edit the brand profile.</p> : null}
         <form action={saveBrand} className="grid grid-cols-2 gap-4">
@@ -95,12 +117,11 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
           <Field label="KPI target"><input name="kpi_target" defaultValue={b?.kpi_target ?? ""} className="input" /></Field>
           <Field label="Monthly Meta budget (₹)"><input name="monthly_budget_inr" defaultValue={b?.monthly_budget_inr ?? ""} className="input" /></Field>
 
-          <div className="col-span-2 rounded-md border border-stone-200 bg-stone-50 p-3 text-sm">
+          {ctx.hasConsent && b ? null : (
+          <div className="col-span-2 rounded-2xl border border-line bg-stone-50 p-4 text-sm">
             <div className="mb-2 font-medium">Data consent (DPDP)</div>
-            <p className="text-stone-600">{CONSENT_TEXT}</p>
-            {ctx.hasConsent && b ? (
-              <p className="mt-2"><Badge tone="green">Consent given</Badge></p>
-            ) : canConsent ? (
+            <p className="leading-relaxed text-stone-600">{CONSENT_TEXT}</p>
+            {canConsent ? (
               <label className="mt-3 flex items-center gap-2">
                 <input type="checkbox" name="consent" /> We agree to the above on behalf of the brand
               </label>
@@ -108,13 +129,32 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
               <p className="mt-2 text-xs text-amber-700">Consent must be given by the workspace Founder / CMO.</p>
             )}
           </div>
+          )}
           {canEdit ? <div className="col-span-2"><Button>{isNew ? "Create brand" : "Save"}</Button></div> : null}
           </fieldset>
         </form>
       </Card>
+      ) : null}
 
-      {b ? (
+      {b && tab === "data" ? (
         <>
+          <section className="grid gap-4 md:grid-cols-3">
+            <div className="glass flex flex-col gap-2 rounded-2xl p-5">
+              <span className="text-[15px] font-semibold">Ads Manager CSV</span>
+              <span className="self-start"><Badge tone={imports.length ? "green" : "gray"}>{imports.length ? `Imported · ${date(imports[0].created_at)}` : "Not imported yet"}</Badge></span>
+              <p className="text-[13px] leading-relaxed text-muted">Past ads with spend, CTR, CPA and ROAS, matched to your creatives by ad name.</p>
+            </div>
+            <div className="glass flex flex-col gap-2 rounded-2xl p-5">
+              <span className="text-[15px] font-semibold">Meta</span>
+              <span className="self-start"><Badge tone="amber">Coming soon</Badge></span>
+              <p className="text-[13px] leading-relaxed text-muted">Direct sync of past ads and results, waiting on Meta&apos;s app approval.</p>
+            </div>
+            <div className="glass flex flex-col gap-2 rounded-2xl p-5">
+              <span className="text-[15px] font-semibold">Shopify</span>
+              <span className="self-start"><Badge>Coming soon</Badge></span>
+              <p className="text-[13px] leading-relaxed text-muted">Orders, products and prices, summed by city, never per person.</p>
+            </div>
+          </section>
           <Card title="Past ads (CSV from Meta Ads Manager)">
             {!ctx.hasConsent ? (
               <p className="text-sm text-stone-500">Give data consent above before uploading past ads.</p>
@@ -150,7 +190,7 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
           </Card>
 
           <Card title="Data health" actions={ads.length && canUpload ? <form action={rematchPastAds}><Button variant="secondary">Re-match creatives</Button></form> : null}>
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Stat label="Past ads" value={ads.length} />
               <Stat label="With results" value={withResults.length} />
               <Stat label="Matched to creatives" value={matched.length} hint="needed to simulate past ads" />
@@ -159,9 +199,19 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
             <p className="mt-3 text-sm"><Badge tone={healthVerdict.tone}>{healthVerdict.text}</Badge></p>
           </Card>
 
+        </>
+      ) : null}
+
+      {b && tab === "consent" ? (
+        <>
+          <Card title="Data consent (DPDP)">
+            <p className="text-sm leading-relaxed text-stone-600">{CONSENT_TEXT}</p>
+            <p className="mt-4">{ctx.hasConsent ? <Badge tone="green">Consent given</Badge> : <Badge tone="amber">No consent yet</Badge>}</p>
+            {!ctx.hasConsent ? <p className="mt-2 text-xs text-muted">Give consent on the Profile tab (Founder / CMO only).</p> : null}
+          </Card>
           {canConsent || canDelete ? (
           <Card title="Data rights">
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               {ctx.hasConsent && canConsent ? <form action={withdrawConsent}><Button variant="danger">Withdraw consent</Button></form> : null}
               {ads.length && canDelete ? <form action={deletePastAds}><Button variant="danger">Delete all past-ad data</Button></form> : null}
             </div>

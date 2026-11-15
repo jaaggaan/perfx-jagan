@@ -1,54 +1,81 @@
 import Link from "next/link";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
-import { Badge, EmptyState, LinkButton, PageHeader, date, inr } from "@/components/ui";
+import { Badge, EmptyState, LinkButton, PageHeader, Tabs, date, inr } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
 import { can } from "@/lib/permissions";
 
-const STATUS_TONE: Record<string, "gray" | "green" | "amber" | "red" | "indigo"> = {
-  preparing: "indigo",
-  running: "indigo",
-  aggregating: "indigo",
-  diagnosing: "indigo",
-  done: "green",
-  capped: "amber",
-  failed: "red",
-  cancelled: "gray",
-};
 
-export default async function SimulationsPage() {
+export default async function SimulationsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const f = (await searchParams).f ?? "all";
   const ctx = await requireBrand();
   const supabase = await createClient();
   const { data: sims } = await supabase
     .from("simulations")
-    .select("id, name, goal, preset, status, created_at, cost_inr, is_demo, simulation_options(count), sim_results(rank, option_id, simulation_options(label))")
+    .select("id, name, goal, preset, status, created_at, cost_inr, is_demo, agents_per_run, blind_pick_at, blind_pick_option_id, simulation_options(count), sim_results(rank, option_id, win_chance, simulation_options(label)), approvals(count)")
     .eq("brand_id", ctx.brand.id)
     .neq("goal", "backtest")
     .order("created_at", { ascending: false });
 
+  const ACTIVE = ["preparing", "running", "aggregating", "diagnosing"];
+  const all = sims ?? [];
+  const needsPick = (x: (typeof all)[number]) => ["done", "capped"].includes(x.status) && !x.blind_pick_at;
+  const groups: Record<string, (x: (typeof all)[number]) => boolean> = {
+    all: () => true,
+    running: (x) => ACTIVE.includes(x.status),
+    review: (x) => needsPick(x) || (["done", "capped"].includes(x.status) && ((x.approvals as unknown as { count: number }[])[0]?.count ?? 0) === 0),
+    ready: (x) => ["done", "capped"].includes(x.status) && !needsPick(x),
+  };
+  const shown = all.filter(groups[f] ?? groups.all);
+  const label = (x: (typeof all)[number]) =>
+    ACTIVE.includes(x.status) ? { t: "Running", tone: "indigo" as const } :
+    needsPick(x) ? { t: "Your pick needed", tone: "amber" as const } :
+    x.status === "failed" ? { t: "Stopped", tone: "red" as const } :
+    x.status === "cancelled" ? { t: "Cancelled", tone: "gray" as const } :
+    { t: "Ready", tone: "green" as const };
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Simulations" subtitle="Test 10 to 30 ad options on the audience before spending." actions={can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">New simulation</LinkButton> : null} />
-      {sims?.length ? (
-        <div className="glass overflow-x-auto rounded-2xl">
-          <table className="table">
+      <PageHeader
+        eyebrow={ctx.brand.name}
+        title="Simulations"
+        subtitle="Every test you've run and what the audience picked."
+        actions={can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">New simulation</LinkButton> : null}
+      />
+      <Tabs
+        active={f}
+        tabs={[
+          { key: "all", label: "All", href: "/simulations", count: all.length },
+          { key: "running", label: "Running", href: "/simulations?f=running", count: all.filter(groups.running).length },
+          { key: "review", label: "Needs review", href: "/simulations?f=review", count: all.filter(groups.review).length },
+          { key: "ready", label: "Ready", href: "/simulations?f=ready", count: all.filter(groups.ready).length },
+        ]}
+      />
+      {shown.length ? (
+        <div className="glass overflow-x-auto rounded-2xl p-2">
+          <table className="table min-w-[860px]">
             <thead>
-              <tr><th>Name</th><th>Goal</th><th>Options</th><th>Top pick</th><th>Preset</th><th>Status</th>{ctx.isAdmin ? <th>AI cost</th> : null}<th>Created</th></tr>
+              <tr><th>Simulation</th><th>Goal</th><th>Status</th><th>Audience&apos;s pick</th><th>Win chance</th><th>People</th>{ctx.isAdmin ? <th>AI cost</th> : null}<th>Date</th></tr>
             </thead>
             <tbody>
-              {sims.map((s) => {
-                const top = (s.sim_results as unknown as { rank: number; simulation_options: { label: string } | null }[]).find((r) => r.rank === 1);
+              {shown.map((s) => {
+                const top = (s.sim_results as unknown as { rank: number; win_chance: number | null; simulation_options: { label: string } | null }[]).find((r) => r.rank === 1);
                 const count = (s.simulation_options as unknown as { count: number }[])[0]?.count ?? 0;
+                const st = label(s);
+                const hidden = needsPick(s);
                 return (
-                  <tr key={s.id} className="hover:bg-stone-50">
-                    <td><Link href={`/simulations/${s.id}`} className="font-medium text-indigo-700">{s.name}</Link>{s.is_demo ? <span className="ml-2"><Badge tone="amber">demo</Badge></span> : null}</td>
-                    <td>{GOALS[s.goal as GoalKey]}</td>
-                    <td>{count}</td>
-                    <td className="max-w-48 truncate">{top?.simulation_options?.label ?? "–"}</td>
-                    <td className="capitalize">{s.preset}</td>
-                    <td><Badge tone={STATUS_TONE[s.status] ?? "gray"}>{s.status}</Badge></td>
-                    {ctx.isAdmin ? <td className="font-mono text-xs text-stone-400">{inr(s.cost_inr, 2)}</td> : null}
-                    <td>{date(s.created_at)}</td>
+                  <tr key={s.id}>
+                    <td>
+                      <Link href={`/simulations/${s.id}`} className="font-medium text-fg hover:text-indigo-700">{s.name}</Link>
+                      <div className="mt-0.5 text-xs text-faint">{count} ads · <span className="capitalize">{s.preset}</span>{s.is_demo ? " · test audience" : ""}</div>
+                    </td>
+                    <td className="text-muted">{GOALS[s.goal as GoalKey]}</td>
+                    <td><Badge tone={st.tone}>{st.t}</Badge></td>
+                    <td className="max-w-56 truncate">{hidden ? <span className="text-faint">Hidden until you pick</span> : top?.simulation_options?.label ?? "–"}</td>
+                    <td className="font-mono">{!hidden && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
+                    <td className="font-mono">{s.agents_per_run ?? "–"}</td>
+                    {ctx.isAdmin ? <td className="font-mono text-xs text-faint">{inr(s.cost_inr, 2)}</td> : null}
+                    <td className="text-faint">{date(s.created_at)}</td>
                   </tr>
                 );
               })}
@@ -56,8 +83,8 @@ export default async function SimulationsPage() {
           </table>
         </div>
       ) : (
-        <EmptyState title="No simulations yet" action={<LinkButton href="/simulations/new">Start one</LinkButton>}>
-          Upload creatives first, then pick 10 to 30 options to compare.
+        <EmptyState title={f === "all" ? "No simulations yet" : "Nothing here"} action={f === "all" && can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">Start one</LinkButton> : null}>
+          {f === "all" ? "Upload your ads first, then pick 10 to 30 to compare." : "Try another filter."}
         </EmptyState>
       )}
     </div>

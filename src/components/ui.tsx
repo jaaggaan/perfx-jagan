@@ -30,9 +30,9 @@ export function Card({ title, children, actions, className = "" }: { title?: Rea
 
 const buttonStyles = {
   primary: "btn-primary font-semibold",
-  secondary: "border border-white/12 bg-white/[0.04] text-stone-900 hover:bg-white/[0.08]",
+  secondary: "border border-line-strong bg-stone-50 text-stone-900 hover:bg-stone-100",
   danger: "border border-red-200 bg-transparent text-red-600 hover:bg-red-50",
-  ghost: "text-stone-600 hover:bg-white/[0.06] hover:text-stone-900",
+  ghost: "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
 };
 
 export function Button({
@@ -75,7 +75,7 @@ export function LinkButton({ href, children, variant = "primary" }: { href: stri
 }
 
 const badgeStyles = {
-  gray: "bg-white/[0.06] text-stone-600",
+  gray: "bg-stone-200 text-stone-600",
   green: "bg-emerald-50 text-emerald-700",
   amber: "bg-amber-50 text-amber-700",
   red: "bg-red-50 text-red-600",
@@ -107,7 +107,7 @@ export function DemoBanner({ children }: { children?: ReactNode }) {
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-12 text-center">
+    <div className="rounded-2xl border border-dashed border-line-strong bg-stone-50 px-6 py-12 text-center">
       <p className="font-medium text-stone-900">{title}</p>
       {children ? <div className="mx-auto mt-1.5 max-w-md text-sm text-stone-500">{children}</div> : null}
       {action ? <div className="mt-5">{action}</div> : null}
@@ -138,4 +138,44 @@ export function inr(x: number | null | undefined, digits = 0) {
 export function date(x: string | null | undefined) {
   if (!x) return "–";
   return new Date(x).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Segmented tabs driven by links (?tab=…), so every tab has its own URL. */
+export function Tabs({ tabs, active }: { tabs: { key: string; label: string; href: string; count?: number }[]; active: string }) {
+  return (
+    <nav aria-label="Sections" className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-stone-50 p-1">
+      {tabs.map((t) => (
+        <Link
+          key={t.key}
+          href={t.href}
+          aria-current={t.key === active ? "page" : undefined}
+          className={`inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13px] font-medium transition ${t.key === active ? "bg-white text-fg shadow-sm ring-1 ring-line" : "text-muted hover:text-fg"}`}
+        >
+          {t.label}
+          {t.count !== undefined ? <span className="font-mono text-[11px] text-faint">{t.count}</span> : null}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Horizontal bars for ranked values (e.g. CTR by hook). `max` sets the 100% width. */
+export function BarList({ rows, max, format }: { rows: { label: ReactNode; value: number; note?: ReactNode }[]; max?: number; format?: (v: number) => string }) {
+  const top = max ?? Math.max(0.0001, ...rows.map((r) => r.value));
+  return (
+    <ul className="flex flex-col gap-3">
+      {rows.map((r, i) => (
+        <li key={i} className="flex flex-col gap-1.5">
+          <div className="flex items-baseline gap-2 text-[13px]">
+            <span className="min-w-0 truncate">{r.label}</span>
+            {r.note ? <span className="text-xs text-faint">{r.note}</span> : null}
+            <span className="ml-auto font-mono">{format ? format(r.value) : r.value}</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-stone-200">
+            <div className={`h-full rounded-full ${i === 0 ? "bg-gradient-to-r from-violet to-lime" : "bg-gradient-to-r from-cyan to-violet"}`} style={{ width: `${Math.max(3, (r.value / top) * 100)}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
 }
