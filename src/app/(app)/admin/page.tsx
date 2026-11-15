@@ -183,6 +183,34 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
     );
   }
 
+  if (tab === "leads") {
+    const { data: leads } = await db.from("contact_requests").select("id, name, email, company, role, ad_spend, topic, message, created_at").order("created_at", { ascending: false }).limit(200);
+    body = (
+      <Card title={`Website contact requests · ${leads?.length ?? 0}`}>
+        {leads?.length ? (
+          <table className="table">
+            <thead><tr><th>When</th><th>Name</th><th>Email</th><th>Company</th><th>Topic</th><th>Ad spend</th><th>Message</th></tr></thead>
+            <tbody>
+              {leads.map((l) => (
+                <tr key={l.id}>
+                  <td>{date(l.created_at)}</td>
+                  <td>{l.name}{l.role ? <div className="text-xs text-stone-500">{l.role}</div> : null}</td>
+                  <td><a className="text-indigo-700" href={`mailto:${l.email}`}>{l.email}</a></td>
+                  <td>{l.company}</td>
+                  <td><Badge tone="indigo">{l.topic ?? "demo"}</Badge></td>
+                  <td>{l.ad_spend}</td>
+                  <td className="max-w-xs whitespace-pre-wrap text-xs">{l.message}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-sm text-stone-500">No requests yet. They arrive from the Contact page on the website.</p>
+        )}
+      </Card>
+    );
+  }
+
   if (tab === "versions") {
     body = (
       <Card title="Engine settings in use">
@@ -218,6 +246,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
           { key: "backtest", label: "Back-test", href: "/admin?tab=backtest" },
           { key: "personas", label: "Population", href: "/admin?tab=personas" },
           { key: "versions", label: "Versions", href: "/admin?tab=versions" },
+          { key: "leads", label: "Website requests", href: "/admin?tab=leads" },
         ]}
       />
       {body}

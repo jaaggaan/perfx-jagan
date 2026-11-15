@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/api/v1", "/api/cron", "/share/"]; // score API and cron use their own key auth; /share/<token> is a read-only link
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/api/v1", "/api/cron", "/share/"]; // score API and cron use their own key auth; /share/<token> is a read-only link
+const PUBLIC_PAGES = new Set(["/", "/about", "/pricing", "/contact", "/privacy"]); // the public website (exact paths)
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -29,7 +30,7 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
+  const isPublic = PUBLIC_PAGES.has(path) || PUBLIC_PATHS.some((p) => path.startsWith(p));
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
