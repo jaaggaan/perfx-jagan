@@ -507,14 +507,15 @@ export async function aggregateSimulation(simulationId: string) {
 
   const opts = options ?? [];
   const groups = opts.map((o) => reactions.filter((r) => r.option_id === o.id));
-  // Main score = Meta-style delivered audience (reactions weighted by how likely Meta would show the ad to each person).
-  const boots = bootstrapOverall(groups, weights, 400, true);
+  // Main score: the target audience with everyone counted equally (how survey panels and Aaru-style simulations report).
+  // The Meta-delivery-weighted score is kept only as an experimental number until real delivery data calibrates it (V0).
+  const boots = bootstrapOverall(groups, weights, 400, false);
 
   const rows = opts.map((o, i) => {
     const rs = groups[i];
-    const { scores, buySource } = stageScores(rs, true);
+    const { scores, buySource } = stageScores(rs, false);
     const score = overallScore(scores, weights);
-    const same = stageScores(rs, false).scores;
+    const delivered = stageScores(rs, true).scores;
     const byState = Object.fromEntries(
       (["cold", "warm", "past_buyer"] as const)
         .map((k) => [k, rs.filter((r) => r.brand_state === k)] as const)
@@ -559,8 +560,8 @@ export async function aggregateSimulation(simulationId: string) {
       hold_rate: scores.hold / 100,
       click_given_hold: scores.click / 100,
       stage_scores: scores,
-      same_audience_score: overallScore(same, weights),
-      same_audience_stage_scores: same,
+      delivered_score: overallScore(delivered, weights),
+      delivered_stage_scores: delivered,
       by_brand_state: byState,
       buy_source: buySource,
       intent_dist: meanDist(rs.filter((r) => r.watched && r.intent_dist).map((r) => r.intent_dist as number[])),

@@ -28,7 +28,7 @@ export type ResultRow = {
   segments: Record<string, Record<string, { n: number; click_rate: number }>>;
   diagnosis: { verdict?: string; won_because?: string[]; lost_because?: string[]; weakest_stage?: StageKey; fix?: string } | null;
   diagnosis_status: string | null;
-  same_audience_score?: number | null;
+  delivered_score?: number | null;
   by_brand_state?: Record<string, { n: number; click_rate: number }> | null;
 };
 
@@ -51,8 +51,8 @@ export function ScoringNote({ goal }: { goal: string }) {
       <strong>How to read this.</strong> Each ad gets four stage scores (0–100): Stop, Hold, Click and Buy intent. Buy intent comes from what each
       simulated viewer said in their own words about buying, matched to a 1–5 scale (SSR method). The overall score combines the stages the way a real
       funnel multiplies, weighted for this goal (stop {Math.round(w.stop * 100)}%, hold {Math.round(w.hold * 100)}%, click {Math.round(w.click * 100)}%, buy{" "}
-      {Math.round(w.buy * 100)}%). Scores are for the audience Meta would most likely deliver each ad to (people whose feed matches the ad, plus warm and engaged shoppers count more);
-      the &ldquo;same audience&rdquo; score in Detailed numbers treats everyone equally. Range = 90% range when we re-sample the audience; confidence comes from how wide that range is. These are simulated
+      {Math.round(w.buy * 100)}%). Every option is shown to the same people from your target audience, and everyone counts equally.
+      Range = 90% range when we re-sample the audience; confidence comes from how wide that range is. These are simulated
       scores from a test audience, not calibrated CTR predictions.
     </p>
   );
@@ -210,7 +210,7 @@ export function DetailTable({ results, labelOf }: { results: ResultRow[]; labelO
       <summary className="cursor-pointer text-indigo-700 print:hidden">Detailed numbers</summary>
       <table className="table mt-3">
         <thead>
-          <tr><th>#</th><th>Option</th><th>Score (range)</th><th>Same audience</th><th>Cold / warm / past buyers · click</th><th>Stop</th><th>Watch</th><th>Click (range)</th><th>Cart</th><th>Buy</th><th>n</th></tr>
+          <tr><th>#</th><th>Option</th><th>Score (range)</th><th title="Experimental: reactions weighted by a guess of who Meta would deliver each ad to. Not used for ranking.">Meta-delivery (experimental)</th><th>Cold / warm / past buyers · click</th><th>Stop</th><th>Watch</th><th>Click (range)</th><th>Cart</th><th>Buy</th><th>n</th></tr>
         </thead>
         <tbody>
           {results.map((r) => (
@@ -218,7 +218,7 @@ export function DetailTable({ results, labelOf }: { results: ResultRow[]; labelO
               <td className="font-semibold">{r.rank}</td>
               <td className="max-w-64">{labelOf(r.option_id)}</td>
               <td className="tabular-nums">{n0(r.score)} <span className="text-xs text-stone-400">{n0(r.score_low)}–{n0(r.score_high)}</span></td>
-              <td className="tabular-nums">{n0(r.same_audience_score)}</td>
+              <td className="tabular-nums text-stone-400">{n0(r.delivered_score)}</td>
               <td className="text-xs">
                 {(["cold", "warm", "past_buyer"] as const).map((k) => (r.by_brand_state?.[k] ? `${pct(r.by_brand_state[k].click_rate, 0)} (n=${r.by_brand_state[k].n})` : "–")).join(" / ")}
               </td>

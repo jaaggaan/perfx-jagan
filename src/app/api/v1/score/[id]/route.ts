@@ -21,7 +21,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const { data: results } = await db
     .from("sim_results")
-    .select("rank, score, same_audience_score, by_brand_state, score_low, score_high, win_chance, confidence, stage_scores, buy_source, intent_dist, stop_rate, watch_rate, click_rate, click_low, click_high, cart_rate, buy_rate, simulation_options(label, position)")
+    .select("rank, score, delivered_score, by_brand_state, score_low, score_high, win_chance, confidence, stage_scores, buy_source, intent_dist, stop_rate, watch_rate, click_rate, click_low, click_high, cart_rate, buy_rate, simulation_options(label, position)")
     .eq("simulation_id", id)
     .order("rank");
   return NextResponse.json({
@@ -31,7 +31,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     goal: sim.goal,
     audience: { campaign_type: sim.campaign_type, target: sim.target, mix: sim.audience_mix, people: sim.agents_per_run, generated_personas: sim.generated_count },
     versions: { engine: sim.engine_version, prompt: sim.prompt_version, scoring: sim.scoring_version, personas: sim.persona_set_version, model: sim.model },
-    note: "score = goal-weighted geometric mean of stage scores (0-100). Simulated, not calibrated CTR.",
+    note: "score = goal-weighted geometric mean of stage scores (0-100), target audience counted equally. delivered_score is experimental (guessed Meta delivery weights), not used for ranking. Simulated, not calibrated CTR.",
     results,
   });
 }

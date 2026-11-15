@@ -70,7 +70,8 @@ npm run dev
 - **Persona set `test-v2`** = the 100 hand-written personas (copied from `test-v1`) + personas generated to fill audience gaps. Admin → Test personas: *Fill question set* (Claude fills the 48 answers per persona, ~₹0.05 each), *Generate for a segment*, *Download CSV*.
 - **Target audience per run** (age, gender, tier, Meta interest categories, languages, income). If fewer people match than the preset needs (Quick 100, Deep 300), the run starts in *preparing* and generates more test personas for that audience (up to 300 per run, counted in the cost cap).
 - **Campaign type** sets the audience mix (cold / warm / past buyers) and repeat views; all editable per run. Each person gets a situation line (e.g. "added an item to cart 4 days ago; has seen this ad twice"), so fatigue and retargeting show up in reactions.
-- **Meta-style delivery**: each reaction gets a weight for how likely Meta would show that ad to that person (feed interests vs the ad's interest categories, engaged shopper, warm/past buyer). The main score uses these weights; the *same audience* score (everyone equal) is kept in Detailed numbers.
+- **Ranking = target audience, everyone counted equally** (how survey panels such as Kantar/System1/Zappi and Aaru-style simulations report). Each run's audience matches the brand's target and campaign mix.
+- **Meta-delivery score (experimental)**: reactions weighted by a guess of who Meta would deliver each ad to (feed interests vs the ad's interest categories, engaged shopper, warm/past buyer). Shown in Detailed numbers only, not used for ranking. In V0 it is replaced by the brand's real Meta delivery breakdowns (age, gender, region, placement) and kept only if back-tests show it improves accuracy.
 
 ## How options are scored (scoring v0.2)
 | Stage | Score (0–100) | Real-world twin |
@@ -134,7 +135,7 @@ Enforced in server actions (`src/lib/permissions.ts`) and in the database (`0002
 - Goal weights and confidence thresholds are drafts, not fitted to data (calibration comes in V0).
 - The text-matching model (gte-small) is English; personas are asked to state buying intent in plain English.
 - Runs from before scoring v0.2 show no stage bars.
-- Campaign-type mixes, repeat-view shares and delivery weights are starting guesses, to be replaced by each brand's Meta numbers and calibrated in V0.
+- Campaign-type mixes and repeat-view shares are starting guesses; delivery weights are experimental and not used for ranking, to be replaced by each brand's Meta numbers and calibrated in V0.
 - Generated personas are fictional and AI-written; the V0 population is built from public Indian data + our question set.
 - Videos are judged from their written description (no frame decoding yet).
 - Meta and Shopify are CSV / manual (API needs Meta App Review, V1).

@@ -1,7 +1,7 @@
 -- PerfX audience v2 (15 Nov 2026)
 -- Persona question set (profile fields), test-v2 persona set (copy of test-v1 + generated personas),
 -- audience targeting per run, campaign types (cold / warm / past buyers), repeat views + fatigue,
--- and Meta-style delivery weighting.
+-- and an experimental Meta-style delivery score (ranking uses everyone counted equally, like survey panels).
 
 -- ── Personas ──
 alter table public.personas
@@ -61,6 +61,6 @@ alter table public.sim_reactions
   add column if not exists delivery_weight numeric;  -- Meta-style likelihood of being shown this ad (relative)
 
 alter table public.sim_results
-  add column if not exists same_audience_score numeric,
-  add column if not exists same_audience_stage_scores jsonb,
+  add column if not exists delivered_score numeric,          -- EXPERIMENTAL: reactions weighted by guessed Meta delivery (not used for ranking)
+  add column if not exists delivered_stage_scores jsonb,
   add column if not exists by_brand_state jsonb;      -- {cold: {n, click_rate}, warm: …, past_buyer: …}
