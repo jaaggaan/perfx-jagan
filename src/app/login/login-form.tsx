@@ -5,6 +5,9 @@ import { PersonaSwarm } from "@/components/persona-swarm";
 import { Logo } from "@/components/nav";
 import { ThemeToggle, type Theme } from "@/components/theme-toggle";
 
+// Google sign-in shows only once the provider is switched on in Supabase (Auth → Providers → Google)
+const GOOGLE_ON = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "on";
+
 export function LoginForm({ theme }: { theme: Theme }) {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
@@ -72,12 +75,16 @@ export function LoginForm({ theme }: { theme: Theme }) {
             </form>
           )}
 
-          <div className="flex items-center gap-3 text-xs text-stone-400">
-            <span className="h-px flex-1 bg-stone-200" /> or <span className="h-px flex-1 bg-stone-200" />
-          </div>
-          <button onClick={google} className="h-12 rounded-xl border border-line-strong bg-stone-50 text-[15px] font-medium hover:bg-stone-100">
-            Continue with Google
-          </button>
+          {GOOGLE_ON ? (
+            <>
+              <div className="flex items-center gap-3 text-xs text-stone-400">
+                <span className="h-px flex-1 bg-stone-200" /> or <span className="h-px flex-1 bg-stone-200" />
+              </div>
+              <button onClick={google} className="h-12 rounded-xl border border-line-strong bg-stone-50 text-[15px] font-medium hover:bg-stone-100">
+                Continue with Google
+              </button>
+            </>
+          ) : null}
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <p className="text-xs leading-relaxed text-stone-400">
             By signing in you agree to our terms and data use under India&apos;s DPDP Act. Your brand data is encrypted and used only with your consent.
