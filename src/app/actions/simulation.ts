@@ -1,4 +1,5 @@
 "use server";
+import { teamAlert } from "@/lib/mail";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -177,6 +178,16 @@ export async function saveApproval(formData: FormData) {
     }
   }
   revalidatePath(`/simulations/${simId}`);
+  // Tell the team (founder, 16 Nov 2026: every approval emails srishiv@digimuse.in)
+  {
+    const { data: s2 } = await supabase.from("simulations").select("name").eq("id", simId).single();
+    const { data: opts } = await supabase.from("simulation_options").select("id, label").in("id", optionIds.length ? optionIds : ["00000000-0000-0000-0000-000000000000"]);
+    await teamAlert(`Ads approved: ${ctx.brand.name} · ${s2?.name ?? "test"}`, [
+      `${ctx.brand.name} approved ${optionIds.length} ad${optionIds.length === 1 ? "" : "s"} in "${s2?.name ?? "a test"}".`,
+      ...(opts ?? []).map((o) => `• ${o.label}`),
+      note ? `Note: ${note}` : "",
+    ].filter(Boolean), { label: "Open the test", path: `/simulations/${simId}` }).catch(() => null);
+  }
   revalidatePath("/ledger");
 }
 

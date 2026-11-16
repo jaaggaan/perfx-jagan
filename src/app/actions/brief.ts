@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { newRequestEmail } from "@/lib/mail";
+import { TEAM_INBOX, newRequestEmail } from "@/lib/mail";
 
 /** The brand asks the PerfX team to make the ads in a brief. Logged as a request and emailed to the team. */
 export async function requestProduction(formData: FormData) {
@@ -27,10 +27,6 @@ export async function requestProduction(formData: FormData) {
   const ai = (s?.report_ai ?? {}) as Record<string, unknown>;
   const requests = { ...((ai.requests as Record<string, string>) ?? {}), [`${kind}:${option || "all"}`]: new Date().toISOString() };
   await db.from("simulations").update({ report_ai: { ...ai, requests } }).eq("id", simId);
-  const { data: admins } = await db.from("profiles").select("id").eq("is_admin", true);
-  const ids = new Set((admins ?? []).map((a) => a.id));
-  const { data: users } = await db.auth.admin.listUsers({ perPage: 1000 });
-  const to = (users?.users ?? []).filter((u) => ids.has(u.id) && u.email).map((u) => u.email!);
-  if (to.length) await newRequestEmail(to, { name: ctx.brand.name, email, company: ctx.brand.name, topic: "production", message });
+  await newRequestEmail(TEAM_INBOX, { name: ctx.brand.name, email, company: ctx.brand.name, topic: "production", message });
   redirect(`${link}&requested=1`);
 }

@@ -22,6 +22,9 @@ export async function sendMail(to: string | string[], subject: string, html: str
   }
 }
 
+/** Where every team alert goes (access requests, contact forms, production requests). Founder, 16 Nov 2026. */
+export const TEAM_INBOX = (process.env.ADMIN_ALERT_EMAILS ?? "srishiv@digimuse.in").split(",").map((x) => x.trim()).filter(Boolean);
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const shell = (body: string) =>
   `<div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#111">
@@ -52,4 +55,11 @@ export function newRequestEmail(to: string[], r: { name: string; email: string; 
       <p><a href="${APP_URL}/admin?tab=leads" style="display:inline-block;background:#6d5cf5;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600">Review and give access</a></p>`),
     `${r.name} <${r.email}>${r.company ? ` · ${r.company}` : ""}\n${r.message ?? ""}\nReview: ${APP_URL}/admin?tab=leads\n`,
   );
+}
+
+/** Short alert to the team inbox, e.g. a brand approved ads. */
+export function teamAlert(subject: string, lines: string[], link?: { label: string; path: string }) {
+  const body = lines.map((l) => `<p style="margin:0 0 8px">${esc(l)}</p>`).join("");
+  const btn = link ? `<p><a href="${APP_URL}${link.path}" style="display:inline-block;background:#6d5cf5;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600">${esc(link.label)}</a></p>` : "";
+  return sendMail(TEAM_INBOX, subject, shell(body + btn), `${lines.join("\n")}${link ? `\n${APP_URL}${link.path}` : ""}`);
 }
