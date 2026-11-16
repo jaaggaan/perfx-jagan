@@ -21,7 +21,7 @@ function friendly(message: string, mode: Mode) {
   return "Something went wrong. Check the email address and try again.";
 }
 
-const CODE_LOGIN = process.env.NEXT_PUBLIC_LOGIN_CODE === "on";
+const CODE_LOGIN = process.env.NEXT_PUBLIC_LOGIN_CODE !== "off"; // emails carry the code since 16 Nov 2026 (Resend on perfx.digimuse.in)
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const [step, setStep] = useState<"details" | "code">("details");
