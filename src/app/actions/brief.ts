@@ -22,6 +22,11 @@ export async function requestProduction(formData: FormData) {
   const link = `/simulations/${simId}/brief?kind=${kind}${option ? `&option=${option}` : ""}`;
   const message = `Make the ads in this brief for ${ctx.brand.name}.\nTest: ${sim.name}\nBrief: https://perfx.digimuse.in${link}${note ? `\nNote: ${note}` : ""}`;
   await db.from("contact_requests").insert({ name: ctx.brand.name, email, company: ctx.brand.name, topic: "production", message });
+  // Mark the brief as "quote requested" so Studio shows it
+  const { data: s } = await db.from("simulations").select("report_ai").eq("id", simId).single();
+  const ai = (s?.report_ai ?? {}) as Record<string, unknown>;
+  const requests = { ...((ai.requests as Record<string, string>) ?? {}), [`${kind}:${option || "all"}`]: new Date().toISOString() };
+  await db.from("simulations").update({ report_ai: { ...ai, requests } }).eq("id", simId);
   const { data: admins } = await db.from("profiles").select("id").eq("is_admin", true);
   const ids = new Set((admins ?? []).map((a) => a.id));
   const { data: users } = await db.auth.admin.listUsers({ perPage: 1000 });

@@ -12,6 +12,7 @@ import type { AiThemes } from "@/lib/report-ai";
 
 export type BriefKind = "variations" | "fix" | "new_angle";
 export type Brief = {
+  at?: string;
   title: string;
   objective: string;
   audience: string;
@@ -77,6 +78,7 @@ export async function getBrief(simulationId: string, kind: BriefKind, optionId: 
     const brief = res.data;
     if (!brief || !Array.isArray(brief.concepts) || !brief.concepts.length) return null; // don't cache an incomplete brief
     for (const k of ["keep", "change", "dont", "evidence"] as const) if (!Array.isArray(brief[k])) brief[k] = [];
+    brief.at = new Date().toISOString();
     await db.from("simulations").update({ report_ai: { ...ai, briefs: { ...(ai.briefs ?? {}), [key]: brief } } }).eq("id", simulationId);
     if (res.costInr) await db.rpc("add_sim_progress", { sim: simulationId, calls: 0, cost: res.costInr });
     return brief;

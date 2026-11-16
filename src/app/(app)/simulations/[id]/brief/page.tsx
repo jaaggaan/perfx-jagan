@@ -62,11 +62,14 @@ export default async function BriefPage({ params, searchParams }: { params: Prom
         subtitle={optionId ? `Based on "${opt.get(optionId)?.label}" and what the audience said` : "Based on what the audience said about every ad"}
         actions={<PrintButton />}
       />
+      {!sp.requested && ((sim.report_ai ?? {}) as { requests?: Record<string, string> }).requests?.[`${kind}:${optionId ?? "all"}`] ? (
+        <p className="rounded-2xl border border-amber-400/40 bg-amber-400/5 px-4 py-3 text-sm">You asked our team to make these ads. We&apos;ll reply by email with timelines and a quote.</p>
+      ) : null}
       {sp.requested ? (
         <p className="rounded-2xl border border-emerald-400/40 bg-emerald-400/5 px-4 py-3 text-sm">Request sent. Our team will reply by email with timelines and a quote.</p>
       ) : null}
       <Suspense fallback={<Card><p className="animate-pulse text-sm text-muted">Writing the brief from your results…</p></Card>}>
-        <BriefBody simId={id} kind={kind} optionId={optionId} facts={facts} />
+        <BriefBody simId={id} kind={kind} optionId={optionId} facts={facts} audience={describeTarget((sim.target ?? {}) as Target) || "The brand's customer"} />
       </Suspense>
       <Card title="Who makes it?" className="print:hidden">
         <div className="grid gap-4 md:grid-cols-2">
@@ -90,7 +93,7 @@ export default async function BriefPage({ params, searchParams }: { params: Prom
   );
 }
 
-async function BriefBody({ simId, kind, optionId, facts }: { simId: string; kind: BriefKind; optionId: string | null; facts: string }) {
+async function BriefBody({ simId, kind, optionId, facts, audience }: { simId: string; kind: BriefKind; optionId: string | null; facts: string; audience: string }) {
   const b = await getBrief(simId, kind, optionId, facts).catch(() => null);
   if (b && (!Array.isArray(b.concepts) || !Array.isArray(b.keep))) return <Card><p className="text-sm text-muted">The brief came back incomplete. Refresh the page to try again.</p></Card>;
   if (!b) return <Card><p className="text-sm text-muted">The brief couldn&apos;t be written just now. Refresh the page to try again.</p></Card>;
@@ -106,7 +109,7 @@ async function BriefBody({ simId, kind, optionId, facts }: { simId: string; kind
       <Card title={b.title}>
         <div className="grid gap-5 md:grid-cols-2">
           <div><div className="eyebrow mb-1">Objective</div><p className="text-[15px]">{b.objective}</p></div>
-          <div><div className="eyebrow mb-1">Who it&apos;s for</div><p className="text-[15px]">{b.audience}</p></div>
+          <div><div className="eyebrow mb-1">Who it&apos;s for</div><p className="text-[15px]">{b.audience?.trim() || audience}</p></div>
           <List title="Keep" items={b.keep} tone="bg-emerald-400" />
           <List title="Change" items={b.change} tone="bg-sky-400" />
         </div>

@@ -11,6 +11,16 @@ export default async function StudioPage({ searchParams }: { searchParams: SP })
   const ctx = await requireBrand();
   const supabase = await createClient();
   const { data: briefs } = await supabase.from("briefs").select("*").eq("brand_id", ctx.brand.id).order("created_at", { ascending: false });
+  // Briefs written from test reports (stored on each simulation)
+  const { data: tested } = await supabase.from("simulations").select("id, name, report_ai").eq("brand_id", ctx.brand.id).not("report_ai", "is", null).order("created_at", { ascending: false });
+  const KIND: Record<string, string> = { variations: "3 variations of the winner", fix: "Fixed version", new_angle: "New angles" };
+  const fromTests = (tested ?? []).flatMap((s) => {
+    const ai = (s.report_ai ?? {}) as { briefs?: Record<string, { title?: string; at?: string }>; requests?: Record<string, string> };
+    return Object.entries(ai.briefs ?? {}).map(([key, b]) => {
+      const [kind, option] = key.split(":");
+      return { key: `${s.id}:${key}`, simName: s.name, title: b.title ?? KIND[kind] ?? "Brief", kind: KIND[kind] ?? kind, at: b.at ?? null, requested: ai.requests?.[key] ?? null, href: `/simulations/${s.id}/brief?kind=${kind}${option && option !== "all" ? `&option=${option}` : ""}` };
+    });
+  }).sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
 
   let prefill: { title: string; angle: string; offer: string; language: string; notes: string } | null = null;
   if (sp.from) {
@@ -48,6 +58,25 @@ export default async function StudioPage({ searchParams }: { searchParams: SP })
         title="Studio"
         subtitle="Turn a winner's “why” into the next round of ads: a brief, AI hooks and copy, and a production request."
       />
+
+      <Card title="Briefs from your tests">
+        {fromTests.length ? (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {fromTests.map((b) => (
+              <Link key={b.key} href={b.href} className="flex flex-col gap-2 rounded-2xl border border-line p-4 transition hover:border-indigo-300">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-sm font-semibold leading-snug">{b.title}</span>
+                  {b.requested ? <Badge tone="amber">Quote requested</Badge> : <Badge tone="green">Ready to share</Badge>}
+                </div>
+                <span className="text-xs text-muted">{b.kind} · from &ldquo;{b.simName}&rdquo;</span>
+                <span className="mt-auto text-xs text-faint">{b.requested ? `Asked our team ${date(b.requested)}` : b.at ? `Written ${date(b.at)}` : ""} · Open to share with your designer or get a quote →</span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted">Open a test&apos;s Detailed report and use the brief buttons under &ldquo;What to do next&rdquo;. Every brief lands here, ready to share with your designer or to get made by our team.</p>
+        )}
+      </Card>
 
       <section className="grid gap-4 md:grid-cols-3">
         {cols.map((c) => (
