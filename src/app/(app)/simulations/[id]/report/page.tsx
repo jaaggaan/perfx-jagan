@@ -28,7 +28,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
   if (!["done", "capped"].includes(sim.status) || !sim.blind_pick_at) redirect(`/simulations/${id}`);
 
   const [{ data: options }, { data: resultsRaw }, { data: questionsRaw }] = await Promise.all([
-    supabase.from("simulation_options").select("id, label, description, headline, primary_text, offer, language, creatives(kind, name, file_path)").eq("simulation_id", id).order("position"),
+    supabase.from("simulation_options").select("id, label, description, headline, primary_text, offer, language, tags, creatives(kind, name, file_path)").eq("simulation_id", id).order("position"),
     supabase.from("sim_results").select("*").eq("simulation_id", id).order("rank"),
     supabase.from("sim_questions").select("*").eq("simulation_id", id).order("created_at", { ascending: false }),
   ]);
@@ -36,6 +36,10 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
   if (!results.length) redirect(`/simulations/${id}`);
   const optionById = new Map((options ?? []).map((o) => [o.id, o]));
   const labelOf = (oid: string) => optionById.get(oid)?.label ?? "Ad";
+  const isComp = (oid: string) => ((optionById.get(oid)?.tags ?? {}) as Record<string, unknown>).competitor === true;
+  const compBrand = (oid: string) => String(((optionById.get(oid)?.tags ?? {}) as Record<string, unknown>).competitor_brand || "Competitor");
+  const own = results.filter((r) => !isComp(r.option_id));
+  const comps = results.filter((r) => isComp(r.option_id));
   const ctxt = (sim.context ?? {}) as { placement?: string; season?: string; competitors?: string };
   const competitors = (ctxt.competitors ?? "").split(/[,;\n]/).map((s) => s.trim()).filter((s) => s.length >= 2).slice(0, 8);
   const [d, urls] = await Promise.all([
@@ -57,9 +61,11 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
   };
 
   // Recommendation
-  const run = close && results[1] ? [top, results[1]] : [top];
-  const rework = d.ads.filter((a) => !run.some((r) => r.option_id === a.optionId) && a.quadrant.tone === "info");
-  const drop = d.ads.filter((a) => !run.some((r) => r.option_id === a.optionId) && a.quadrant.tone === "bad");
+  // Only your own ads can be run, reworked or dropped; competitor ads are the yardstick
+  const ownClose = own[0] && (own[0].win_chance === null || Number(own[0].win_chance) < 0.8);
+  const run = own.length ? (ownClose && own[1] ? [own[0], own[1]] : [own[0]]) : [];
+  const rework = d.ads.filter((a) => !isComp(a.optionId) && !run.some((r) => r.option_id === a.optionId) && a.quadrant.tone === "info");
+  const drop = d.ads.filter((a) => !isComp(a.optionId) && !run.some((r) => r.option_id === a.optionId) && a.quadrant.tone === "bad");
 
   const dims = [...new Set(d.segments.map((s) => s.dim))];
   const tooFewCart = results.every((r) => counts(r).carted < 3);
@@ -87,6 +93,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
               <div key={r.option_id} className={`relative rounded-2xl border p-3 ${win ? "border-emerald-400/70 ring-2 ring-emerald-400/30" : "border-line"}`}>
                 <div className="absolute left-5 top-5 z-10 flex gap-1.5">
                   <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${win ? "bg-emerald-400 text-black" : "bg-black/70 text-[#fff]"}`}>{win ? "#1 Winner" : `#${r.rank}`}</span>
+                  {isComp(r.option_id) ? <span className="inline-flex h-6 items-center rounded-full bg-amber-500 px-2.5 text-xs font-semibold text-[#fff]">{compBrand(r.option_id)}</span> : null}
                   {mine ? <span className="inline-flex h-6 items-center rounded-full bg-sky-500 px-2.5 text-xs font-semibold text-[#fff]">your pick</span> : null}
                 </div>
                 <Thumb url={t.url} kind={t.kind} name={t.name} size="tall" />
@@ -126,6 +133,53 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
           <Action tone="bad" title="Drop" items={drop.map((a) => labelOf(a.optionId))} empty="Nothing to drop." />
         </div>
       </Card>
+
+      {comps.length && own.length ? (
+        <Card title="You vs competitor">
+          <div className="overflow-x-auto">
+            <table className="table min-w-[720px]">
+              <thead><tr><th>Ad</th><th className="text-right">Rank</th><th className="text-right">Stopped</th><th className="text-right">Would click</th><th className="text-right">Overall score</th><th>Result</th></tr></thead>
+              <tbody>
+                {[own[0], ...comps].map((r) => {
+                  const c = counts(r);
+                  const isYou = r.option_id === own[0].option_id;
+                  const beat = isYou ? comps.every((x) => Number(r.score) > Number(x.score)) : Number(r.score) > Number(own[0].score);
+                  return (
+                    <tr key={r.option_id}>
+                      <td className="max-w-[18rem]"><span className={`mr-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${isYou ? "bg-indigo-500/20 text-indigo-300" : "bg-amber-500/20 text-amber-300"}`}>{isYou ? "Your best" : compBrand(r.option_id)}</span>{labelOf(r.option_id)}</td>
+                      <td className="text-right tabular-nums">#{r.rank}</td>
+                      <td className="text-right tabular-nums">{pct(c.n ? c.stopped / c.n : 0)} <span className="text-xs text-faint">{c.stopped}/{c.n}</span></td>
+                      <td className="text-right tabular-nums">{pct1(c.n ? c.clicked / c.n : 0)} <span className="text-xs text-faint">{c.clicked}/{c.n}</span></td>
+                      <td className="text-right tabular-nums">{Math.round(Number(r.score))}</td>
+                      <td>{beat ? <Badge tone={isYou ? "green" : "red"}>{isYou ? "you win" : "they win"}</Badge> : <span className="text-xs text-faint">–</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <ul className="mt-4 space-y-2 text-[15px] leading-relaxed">
+            {comps.map((cr) => {
+              const ad = d.ads.find((a) => a.optionId === cr.option_id);
+              const youWin = Number(own[0].score) > Number(cr.score);
+              const top = ad?.themes.filter((t) => t.positive > 0).sort((x, y) => y.positive - x.positive)[0];
+              return (
+                <li key={cr.option_id} className="flex gap-3">
+                  <span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${youWin ? "bg-emerald-400" : "bg-rose-400"}`} />
+                  <span>
+                    {youWin
+                      ? `Your best ad beats ${compBrand(cr.option_id)}'s: ${counts(own[0]).clicked} vs ${counts(cr).clicked} would click.`
+                      : `${compBrand(cr.option_id)}'s ad beats yours: ${counts(cr).clicked} vs ${counts(own[0]).clicked} would click.`}
+                    {top ? ` People who liked theirs talked most about ${top.label.toLowerCase()}.` : ""}
+                    {ad?.likes[0] ? <QuoteLine q={ad.likes[0]} /> : null}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 text-xs text-faint">The competitor&apos;s ad was shown as their brand&apos;s ad to the same people, all new to that brand. It is a yardstick: it is never approved, run or added to your ledger.</p>
+        </Card>
+      ) : null}
 
       {/* 3. Test setup */}
       <Card title="Who saw the ads">

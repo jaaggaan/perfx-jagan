@@ -106,6 +106,7 @@ export function personaLine(p: PersonaForPrompt) {
 
 export function optionBlock(o: OptionForPrompt) {
   const tags = Object.entries(o.tags ?? {})
+    .filter(([k]) => k !== "competitor" && k !== "competitor_brand")
     .filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && v.length === 0))
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
     .join("; ");

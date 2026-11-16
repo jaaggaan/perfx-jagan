@@ -388,12 +388,16 @@ export async function stepSimulation(simulationId: string) {
   const results = await Promise.all(
     jobs.map(async (job) => {
       const option = optionById.get(job.option_id) as OptionForPrompt & { id: string };
+      // Competitor's ad (tagged in the wizard): shown as that brand's ad; nobody has a relationship with it
+      const compTags = (option.tags ?? {}) as Record<string, unknown>;
+      const isCompetitor = compTags.competitor === true;
+      const optCtx = isCompetitor ? { ...ctx, brand_name: String(compTags.competitor_brand || "another brand in the same category"), brand_familiarity: "unknown" } : ctx;
       const batch = (job.persona_ids as string[]).map((id) => personaById.get(id)).filter(Boolean) as (PersonaForPrompt & { id: string })[];
       // Per persona: brand relationship, how many times they've seen this ad, and how likely Meta would show it to them.
       const situ = new Map(
         batch.map((p) => {
           const a = stateById.get(p.id);
-          const state: BrandState = a?.brand_state ?? "cold";
+          const state: BrandState = isCompetitor ? "cold" : (a?.brand_state ?? "cold");
           const exposure = exposureFor(campaign, simulationId, p.id, job.option_id);
           const weight = deliveryWeight({
             personaInterests: p.meta_interests ?? null,
@@ -406,7 +410,7 @@ export async function stepSimulation(simulationId: string) {
         }),
       );
       try {
-        const prompt = reactionUserPrompt(ctx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line])));
+        const prompt = reactionUserPrompt(optCtx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line])));
         // ~6% of replies used to fail as cut-off or non-JSON text (16 Nov 2026): more room, and a stricter nudge on retries
         const strict = "Reply with ONLY the JSON array described above. No other text before or after it.";
         const content = job.attempts > 1 ? (typeof prompt === "string" ? `${prompt}\n\n${strict}` : [...prompt, { type: "text" as const, text: strict }]) : prompt;

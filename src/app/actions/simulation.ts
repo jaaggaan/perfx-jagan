@@ -25,6 +25,8 @@ export async function startSimulation(formData: FormData) {
 
   const setIds = formData.getAll("set_id").map(String);
   const creativeIds = formData.getAll("creative_id").map(String);
+  const competitorIds = new Set(formData.getAll("competitor_id").map(String));
+  const competitorBrand = String(formData.get("competitor_brand") ?? "").trim().slice(0, 80);
 
   const options: NewOption[] = [];
   if (setIds.length) {
@@ -60,7 +62,7 @@ export async function startSimulation(formData: FormData) {
         offer: c.offer,
         language: c.language,
         format: c.kind,
-        tags: c.tags ?? {},
+        tags: competitorIds.has(c.id) ? { ...(c.tags ?? {}), competitor: true, competitor_brand: competitorBrand || null } : (c.tags ?? {}),
       });
     }
   }
@@ -129,7 +131,10 @@ export async function saveApproval(formData: FormData) {
   assertCan(ctx, "approve");
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
-  const optionIds = formData.getAll("option_id").map(String);
+  // Competitor ads are a yardstick only: never approved or locked in the ledger
+  const { data: optTags } = await supabase.from("simulation_options").select("id, tags").eq("simulation_id", String(formData.get("simulation_id")));
+  const compIds = new Set((optTags ?? []).filter((o) => (o.tags as Record<string, unknown> | null)?.competitor === true).map((o) => o.id as string));
+  const optionIds = formData.getAll("option_id").map(String).filter((id) => !compIds.has(id));
   const note = String(formData.get("note") ?? "").trim() || null;
 
   const { data: sim } = await supabase.from("simulations").select("*").eq("id", simId).eq("brand_id", ctx.brand.id).single();

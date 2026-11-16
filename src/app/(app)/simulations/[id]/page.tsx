@@ -40,7 +40,11 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
   };
 
   const isRunning = ["preparing", "running", "aggregating", "diagnosing"].includes(sim.status);
-  const labelOf = (optionId: string) => optionById.get(optionId)?.label ?? "Option";
+  const labelOf = (optionId: string) => {
+    const o = optionById.get(optionId);
+    const t = (o?.tags ?? {}) as Record<string, unknown>;
+    return t.competitor === true ? `${o?.label ?? "Option"} · ${String(t.competitor_brand || "competitor")}'s ad` : o?.label ?? "Option";
+  };
   const finished = ["done", "capped"].includes(sim.status);
   const showResults = finished && Boolean(sim.blind_pick_at);
   const latestApproval = approvals?.[0];
@@ -174,7 +178,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
             <form action={saveApproval} className="space-y-3">
               <input type="hidden" name="simulation_id" value={sim.id} />
               <div className="grid gap-1 text-sm md:grid-cols-2">
-                {results.map((r) => (
+                {results.filter((r) => ((optionById.get(r.option_id)?.tags ?? {}) as Record<string, unknown>).competitor !== true).map((r) => (
                   <label key={r.id} className="flex items-center gap-2">
                     <input type="checkbox" name="option_id" value={r.option_id} defaultChecked={approvedIds.has(r.option_id)} />
                     #{r.rank} {optionById.get(r.option_id)?.label}

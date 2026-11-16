@@ -61,6 +61,8 @@ export function SimWizard({
   const [name, setName] = useState(defaults.name);
   const [setIds, setSetIds] = useState<string[]>(defaults.setId ? [defaults.setId] : []);
   const [creativeIds, setCreativeIds] = useState<string[]>([]);
+  const [competitorIds, setCompetitorIds] = useState<string[]>([]);
+  const [competitorBrand, setCompetitorBrand] = useState("");
   const [preset, setPreset] = useState(presets[0]?.key ?? "quick");
 
   const count = setIds.reduce((n, id) => n + (sets.find((s) => s.id === id)?.count ?? 0), 0) + creativeIds.length;
@@ -76,6 +78,8 @@ export function SimWizard({
       <input type="hidden" name="preset" value={preset} />
       {setIds.map((id) => <input key={id} type="hidden" name="set_id" value={id} />)}
       {creativeIds.map((id) => <input key={id} type="hidden" name="creative_id" value={id} />)}
+      {competitorIds.filter((id) => creativeIds.includes(id)).map((id) => <input key={`c-${id}`} type="hidden" name="competitor_id" value={id} />)}
+      <input type="hidden" name="competitor_brand" value={competitorBrand} />
 
       <nav aria-label="Steps" className="glass flex w-full flex-col gap-1 rounded-2xl p-2 lg:w-[220px]">
         {STEPS.map((s, i) => (
@@ -148,9 +152,10 @@ export function SimWizard({
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
                 {creatives.map((c) => {
                   const on = creativeIds.includes(c.id);
+                  const comp = competitorIds.includes(c.id);
                   return (
+                    <div key={c.id} className="flex flex-col gap-1.5">
                     <button
-                      key={c.id}
                       type="button"
                       aria-pressed={on}
                       onClick={() => toggle(creativeIds, c.id, setCreativeIds)}
@@ -160,9 +165,24 @@ export function SimWizard({
                       <span className="line-clamp-2 text-xs font-medium">{c.name}</span>
                       {c.untagged ? <span className="text-[11px] text-amber-700">Not tagged yet</span> : null}
                       {on ? <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-indigo-600 text-[11px] text-ink">✓</span> : null}
+                      {on && comp ? <span className="absolute left-3 top-3 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-[#fff]">Competitor</span> : null}
                     </button>
+                    {on ? (
+                      <label className="flex cursor-pointer items-center gap-1.5 px-1 text-[11px] text-muted">
+                        <input type="checkbox" checked={comp} onChange={() => toggle(competitorIds, c.id, setCompetitorIds)} />
+                        Competitor&apos;s ad
+                      </label>
+                    ) : null}
+                    </div>
                   );
                 })}
+                {competitorIds.some((id) => creativeIds.includes(id)) ? (
+                  <label className="col-span-full flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/5 px-3 py-2 text-xs">
+                    <span className="font-medium">Competitor brand</span>
+                    <input value={competitorBrand} onChange={(e) => setCompetitorBrand(e.target.value)} placeholder="e.g. Mamaearth" className="input h-8 w-56 text-xs" />
+                    <span className="text-faint">Shown to the audience as that brand&apos;s ad. Report shows you vs them.</span>
+                  </label>
+                ) : null}
               </div>
             ) : (
               <p className="text-sm text-faint">No ads yet. Upload them in Ad Creative first.</p>
