@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Section } from "@/components/site/site-chrome";
 import { AccuracyChart, BudgetCalculator, EnginePipeline, HeroConsole, SegmentHeatmap, SpecStrip } from "@/components/site/engine-visuals";
+import { PeopleGlobe } from "@/components/site/people-globe";
 
 export const metadata: Metadata = {
   title: "PerfX · Predict ad performance before you spend",
@@ -43,8 +44,8 @@ export default function SiteHome() {
               </Link>
             </div>
           </div>
-          <div data-hero>
-            <HeroConsole />
+          <div data-hero className="relative">
+            <PeopleGlobe className="mx-auto aspect-square w-full max-w-[580px]" label="Simulated shoppers · sample" />
           </div>
         </div>
       </section>
@@ -52,6 +53,12 @@ export default function SiteHome() {
       <div className="mx-auto max-w-6xl px-5" data-reveal>
         <SpecStrip />
       </div>
+
+      <Section id="output" eyebrow="The output" title="A ranked answer, not a hunch." lede="Every ad scored on your exact buyer, with how sure we are.">
+        <div data-reveal>
+          <HeroConsole />
+        </div>
+      </Section>
 
       <Section id="how" eyebrow="The engine" title="Five stages from raw data to a funding decision." lede="Built on India's own data. Anchored to real outcomes.">
         <div data-reveal>
@@ -106,6 +113,7 @@ export default function SiteHome() {
       <section className="relative mx-auto max-w-6xl px-5 pb-24 pt-8">
         <div data-reveal className="relative overflow-hidden rounded-3xl border border-line-strong bg-[#090a10] px-8 py-16 text-center">
           <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
+          <PeopleGlobe className="pointer-events-none absolute -right-24 top-1/2 h-[460px] w-[460px] -translate-y-1/2 opacity-40" cards={false} people={14} dots={600} />
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_280px_at_50%_0%,rgba(123,104,245,0.35),transparent_70%)]" aria-hidden="true" />
           <h2 className="relative text-4xl font-semibold tracking-[-0.028em] md:text-[52px]">Fund the winners. Skip the rest.</h2>
           <p className="relative mt-3 font-mono text-[13px] text-faint">Invite-only · onboarding Indian brands and agencies</p>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Section } from "@/components/site/site-chrome";
+import { PeopleGlobe } from "@/components/site/people-globe";
 
 export const metadata: Metadata = { title: "About · PerfX", description: "We're building the most accurate model of the Indian consumer, starting with ads." };
 
@@ -40,6 +41,7 @@ export default function AboutPage() {
             <span className="text-[13px] uppercase tracking-[0.1em] text-faint">Today</span>
             <p className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[34px]">Pick by gut. Pay Meta to find out.</p>
           </div>
+          <PeopleGlobe className="pointer-events-none absolute -bottom-40 left-1/2 h-[360px] w-[360px] -translate-x-1/2 opacity-30" cards={false} people={10} dots={500} />
           <div className="relative mt-8 md:mt-0 md:border-l md:border-line md:pl-10">
             <span className="text-[13px] uppercase tracking-[0.1em] text-[#b6f36a]">With PerfX</span>
             <p className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[34px]">Test on India first. Spend on winners.</p>

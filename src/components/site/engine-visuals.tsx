@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
-import { PersonaSwarm } from "@/components/persona-swarm";
+import { PeopleGlobe } from "@/components/site/people-globe";
 
 /* Website visuals. Every number shown is SAMPLE output for illustration and is labelled so. */
 
@@ -114,7 +114,7 @@ export function HeroConsole() {
         <div className="hidden border-l border-line p-3 md:block">
           <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-faint">Population</div>
           <div className="relative mt-2 aspect-square w-full">
-            <PersonaSwarm ambient size={180} className="absolute inset-0" />
+            <PeopleGlobe className="absolute inset-0" cards={false} people={10} dots={420} speed={1.4} />
           </div>
           <div className="mt-2 space-y-1 font-mono text-[10.5px] text-faint">
             <div className="flex justify-between">
