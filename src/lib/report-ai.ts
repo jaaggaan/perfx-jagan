@@ -57,17 +57,17 @@ export async function getAiThemes(simulationId: string, labelOf: (id: string) =>
 
   // Sample: every clicker (up to 30 per ad) and an even spread of people who passed, about 320 answers in all
   const ads = [...new Set(usable.map((r) => r.option_id))];
-  const perAdPass = Math.max(20, Math.floor(260 / ads.length));
+  const perAdPass = Math.max(15, Math.floor(160 / ads.length));
   const sample: R[] = [];
   for (const a of ads) {
     const rs = usable.filter((r) => r.option_id === a);
-    sample.push(...rs.filter((r) => r.clicked).slice(0, 30));
+    sample.push(...rs.filter((r) => r.clicked).slice(0, 20));
     const pass = rs.filter((r) => !r.clicked);
     const step = Math.max(1, Math.floor(pass.length / perAdPass));
     for (let i = 0; i < pass.length && sample.filter((x) => x.option_id === a && !x.clicked).length < perAdPass; i += step) sample.push(pass[i]);
   }
   const letter = new Map(ads.map((a, i) => [a, String.fromCharCode(65 + i)]));
-  const lines = sample.map((r, i) => `[${i}] ad ${letter.get(r.option_id)} · ${r.clicked ? "clicked" : "passed"} · ${text(r).slice(0, 220)}`);
+  const lines = sample.map((r, i) => `[${i}] ad ${letter.get(r.option_id)} · ${r.clicked ? "clicked" : "passed"} · ${text(r).slice(0, 180)}`);
   const content = `Ads: ${ads.map((a) => `${letter.get(a)} = ${labelOf(a)}`).join("; ")}\n\n${lines.join("\n")}`;
 
   const str = { type: "string" as const };
@@ -78,7 +78,7 @@ export async function getAiThemes(simulationId: string, labelOf: (id: string) =>
       model: MODELS.diagnosis,
       system: SYSTEM,
       content,
-      maxTokens: 6000,
+      maxTokens: 8000,
       schema: {
         type: "object",
         properties: {
@@ -88,8 +88,9 @@ export async function getAiThemes(simulationId: string, labelOf: (id: string) =>
         required: ["themes", "assign"],
       },
     });
-    out = res.data;
+    out = { themes: Array.isArray(res.data?.themes) ? res.data.themes : [], assign: Array.isArray(res.data?.assign) ? res.data.assign : [] };
     cost = res.costInr;
+    if (!out.themes.length || !out.assign.length) return null; // incomplete reply: show the keyword view instead
   } catch (e) {
     console.error("getAiThemes failed", e instanceof Error ? e.message : e);
     return null;
@@ -100,7 +101,7 @@ export async function getAiThemes(simulationId: string, labelOf: (id: string) =>
   const clickedBase = sample.filter((r) => r.clicked).length;
   const passedBase = sample.length - clickedBase;
   const themes: ThemeOut[] = out.themes.map((t) => {
-    const members = out.assign.filter((a) => a.keys.includes(t.key) && sample[a.i]).map((a) => sample[a.i]).filter((r) => (t.kind === "for" ? r.clicked : !r.clicked));
+    const members = out.assign.filter((a) => Array.isArray(a.keys) && a.keys.includes(t.key) && sample[a.i]).map((a) => sample[a.i]).filter((r) => (t.kind === "for" ? r.clicked : !r.clicked));
     const byAd: ThemeOut["byAd"] = {};
     for (const a of ads) {
       const base = sample.filter((r) => r.option_id === a && (t.kind === "for" ? r.clicked : !r.clicked)).length;

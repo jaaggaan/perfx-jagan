@@ -91,7 +91,8 @@ export default async function BriefPage({ params, searchParams }: { params: Prom
 }
 
 async function BriefBody({ simId, kind, optionId, facts }: { simId: string; kind: BriefKind; optionId: string | null; facts: string }) {
-  const b = await getBrief(simId, kind, optionId, facts);
+  const b = await getBrief(simId, kind, optionId, facts).catch(() => null);
+  if (b && (!Array.isArray(b.concepts) || !Array.isArray(b.keep))) return <Card><p className="text-sm text-muted">The brief came back incomplete. Refresh the page to try again.</p></Card>;
   if (!b) return <Card><p className="text-sm text-muted">The brief couldn&apos;t be written just now. Refresh the page to try again.</p></Card>;
   const List = ({ title, items, tone }: { title: string; items: string[]; tone: string }) =>
     items.length ? (

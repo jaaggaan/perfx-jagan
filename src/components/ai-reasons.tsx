@@ -2,9 +2,13 @@ import { cache } from "react";
 import { getAiThemes, type AiThemes } from "@/lib/report-ai";
 
 // One AI read per request even when two sections show it
-const load = cache((simId: string, labels: string) => {
+const load = cache(async (simId: string, labels: string) => {
   const map = new Map<string, string>(JSON.parse(labels));
-  return getAiThemes(simId, (id) => map.get(id) ?? "Ad");
+  // Never break the report: if the AI read fails, the section just doesn't show
+  return getAiThemes(simId, (id) => map.get(id) ?? "Ad").catch((e) => {
+    console.error("AI reasons failed", e instanceof Error ? e.message : e);
+    return null;
+  });
 });
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
