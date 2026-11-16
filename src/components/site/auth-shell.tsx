@@ -13,7 +13,7 @@ export function AuthShell({ theme, children }: { theme: Theme; children: ReactNo
         <PersonaSwarm ambient size={360} className="absolute inset-x-[6%] bottom-[24%] top-[6%]" />
         <div className="absolute inset-x-10 bottom-10 flex flex-col gap-3 md:inset-x-12 md:bottom-12">
           <span className="text-[13px] uppercase tracking-[0.1em] text-cyan-ink">Know before you spend</span>
-          <p className="max-w-[540px] text-3xl font-semibold leading-[1.08] tracking-[-0.035em] md:text-[40px]">Test your ads on a simulated Indian audience before a rupee goes live.</p>
+          <p className="max-w-[540px] text-3xl font-semibold leading-[1.08] tracking-[-0.025em] md:text-[40px]">Test your ads on a simulated Indian audience before a rupee goes live.</p>
         </div>
       </section>
       <section className="flex flex-[1_1_480px] flex-col border-l border-line bg-sidebar px-6 py-8 backdrop-blur-2xl">

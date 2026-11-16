@@ -11,8 +11,8 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
         <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
           Contact
         </span>
-        <h1 data-hero className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:text-[50px]">
-          Let&apos;s test your next ads.
+        <h1 data-hero className="text-[40px] font-semibold leading-[1.05] tracking-[-0.028em] md:text-[50px]">
+          Test your <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">next ads.</span>
         </h1>
         <p data-hero className="text-[17px] leading-relaxed text-muted">
           Demo, pilot or a question. A real person replies.

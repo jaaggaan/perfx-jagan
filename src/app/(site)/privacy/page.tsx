@@ -6,7 +6,7 @@ const ROWS: [string, string][] = [
   ["Your account", "Your name, work email and company, so you can sign in and we can set up your workspace. Sign-in uses a one-time code sent to your email; we never store a password."],
   ["Your brand and ads", "The brand details, ideal customer and ad creatives you add. They are used only to run simulations and reports for your brand, and only people in your workspace can see them."],
   ["Meta connection (optional)", "If you connect your Meta ad account, we read your past ads and their results to learn what works for you. The access token is encrypted before it is stored, and you can disconnect at any time."],
-  ["Simulated shoppers", "The shoppers in a simulation are synthetic. They are built from public, aggregated Indian data (such as the Census and labour surveys), not from real individuals."],
+  ["Simulated shoppers", "The shoppers in a simulation are synthetic. They are built from public, aggregated Indian statistics, not from real individuals."],
   ["AI processing", "Simulations call a large language model provider to generate shoppers' reactions. Your ads are sent only for that purpose; we do not let your data be used to train public models."],
   ["Consent", "Before we use a brand's data, someone from the brand agrees to how it will be used. The agreement is recorded with its date and can be withdrawn."],
   ["Contact form", "If you write to us, we keep what you send so we can reply. We don't add you to marketing lists without asking."],
@@ -18,8 +18,8 @@ export default function PrivacyPage() {
       <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
         Privacy and data
       </span>
-      <h1 data-hero className="mt-4 text-[38px] font-semibold leading-[1.08] tracking-[-0.035em] md:text-[46px]">
-        What we collect, and why.
+      <h1 data-hero className="mt-4 text-[38px] font-semibold leading-[1.08] tracking-[-0.025em] md:text-[46px]">
+        Your data, <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">your rules.</span>
       </h1>
       <p data-hero className="mt-5 text-[16px] leading-relaxed text-muted">
         A plain summary of how PerfX handles data today. We follow India&apos;s Digital Personal Data Protection Act: we collect only what the product needs, use it only for the reason we gave, and never sell it.

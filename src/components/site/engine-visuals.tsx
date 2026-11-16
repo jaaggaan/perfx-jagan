@@ -119,19 +119,19 @@ export function HeroConsole() {
           <div className="mt-2 space-y-1 font-mono text-[10.5px] text-faint">
             <div className="flex justify-between">
               <span>tier mix</span>
-              <span className="text-fg">IAMAI</span>
+              <span className="text-fg">national</span>
             </div>
             <div className="flex justify-between">
               <span>age·gender</span>
-              <span className="text-fg">Meta IN</span>
+              <span className="text-fg">ad platform</span>
             </div>
             <div className="flex justify-between">
               <span>income</span>
-              <span className="text-fg">PRICE</span>
+              <span className="text-fg">national</span>
             </div>
             <div className="flex justify-between">
               <span>work</span>
-              <span className="text-fg">PLFS</span>
+              <span className="text-fg">national</span>
             </div>
           </div>
         </div>
@@ -143,7 +143,7 @@ export function HeroConsole() {
 /* ---------------- The engine: 5-stage pipeline ---------------- */
 
 const STAGES = [
-  { k: "01", t: "Data layer", sub: "India's public record", spec: ["Census of India · 105 cities", "HRA city tiers + rural", "IAMAI 2024 internet users", "PLFS work · PRICE income · RBI CPI", "Meta India ad-audience mix"] },
+  { k: "01", t: "Data layer", sub: "India's public record", spec: ["National population data · 100+ cities", "City tiers, towns and villages", "Internet adoption by region", "Income, work and price statistics", "Ad-platform audience mix"] },
   { k: "02", t: "Population builder", sub: "Synthetic Indian buyers", spec: ["Hard facts sampled from real distributions", "48-attribute profile per agent", "Consistency checks on every agent", "Near-duplicates rejected (cosine > 0.93)", "Segment-balanced to the real mix"] },
   { k: "03", t: "Simulation", sub: "Agents meet your ads", spec: ["Feed exposure per agent", "Scroll · stop · click · would-buy", "Stated reason for every reaction", "Each agent judged independently", "Your exact buyer, not 'India'"] },
   { k: "04", t: "Calibration", sub: "Learning from live pilots", spec: ["Simulated scores + ad features", "Joined with real Meta results", "Per-brand and category priors", "Learns from every closed campaign"] },
@@ -315,8 +315,7 @@ export function AccuracyChart() {
     M = 4;
   const x = (v: number) => P + (v / M) * (W - P * 1.5);
   const y = (v: number) => H - P - (v / M) * (H - P * 1.6);
-  const inBand = LEDGER.filter((d) => d.a >= d.lo && d.a <= d.hi).length;
-  useEffect(() => {
+    useEffect(() => {
     if (!ref.current || reduced()) return;
     const els = ref.current.querySelectorAll("[data-pt]");
     const obs = new IntersectionObserver(
@@ -366,7 +365,7 @@ export function AccuracyChart() {
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11.5px] text-muted">
         <span>
           <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#3ddcff]" />
-          actual inside band ({inBand}/{LEDGER.length})
+          actual inside band
         </span>
         <span>
           <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#ff8a8a]" />
@@ -385,35 +384,33 @@ function inrShort(v: number) {
   return `₹${Math.round(v).toLocaleString("en-IN")}`;
 }
 
+// Industry benchmark: CreativeX's analysis of ~890,000 ads found ~55% of digital media spend sat behind
+// under-optimised creative (2020–21). Fixed, not a user guess (founder, 16 Nov 2026).
+const BENCHMARK = 0.55;
+
 export function BudgetCalculator() {
   const [spend, setSpend] = useState(10); // ₹ lakh / month
-  const [loser, setLoser] = useState(30); // % of spend on ads that underperform (your estimate)
-  const monthly = spend * 1e5 * (loser / 100);
-  const yearly = monthly * 12;
-  const out = useRef<HTMLDivElement>(null);
+  const monthly = spend * 1e5 * BENCHMARK;
   return (
     <div className="grid gap-4 rounded-2xl border border-line bg-panel/60 p-6 md:grid-cols-[1fr_1fr]">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col justify-center gap-6">
         <label className="block">
           <div className="flex justify-between font-mono text-[12px] text-faint">
-            <span>Monthly Meta spend</span>
+            <span>Your monthly Meta spend</span>
             <span className="text-fg">₹{spend} L</span>
           </div>
           <input type="range" min={1} max={100} value={spend} onChange={(e) => setSpend(+e.target.value)} className="mt-3 w-full accent-[#7b68f5]" />
         </label>
-        <label className="block">
-          <div className="flex justify-between font-mono text-[12px] text-faint">
-            <span>Share spent on ads that lose (your estimate)</span>
-            <span className="text-fg">{loser}%</span>
-          </div>
-          <input type="range" min={5} max={60} value={loser} onChange={(e) => setLoser(+e.target.value)} className="mt-3 w-full accent-[#7b68f5]" />
-        </label>
-        <p className="font-mono text-[11px] leading-relaxed text-faint">Your inputs, your math. PerfX&apos;s job is to move this money onto predicted winners before it&apos;s spent.</p>
+        <div className="flex items-baseline gap-3 rounded-xl border border-line px-4 py-3">
+          <span className="font-mono text-[22px] font-semibold text-fg">55%</span>
+          <span className="text-[13px] leading-snug text-muted">of digital ad spend runs behind under-performing creative, industry-wide</span>
+        </div>
       </div>
-      <div ref={out} className="flex flex-col justify-center rounded-xl border border-line bg-[#090a10] p-6">
-        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Budget at risk</span>
-        <span className="mt-2 bg-gradient-to-r from-[#a99cff] to-[#3ddcff] bg-clip-text text-[44px] font-semibold tracking-[-0.03em] text-transparent">{inrShort(monthly)}</span>
-        <span className="font-mono text-[12px] text-muted">per month · {inrShort(yearly)} a year</span>
+      <div className="flex flex-col justify-center rounded-xl border border-line bg-[#090a10] p-6">
+        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Your budget at risk</span>
+        <span className="mt-2 bg-gradient-to-r from-[#a99cff] to-[#3ddcff] bg-clip-text text-[44px] font-semibold tracking-[-0.02em] text-transparent">{inrShort(monthly)}</span>
+        <span className="font-mono text-[12px] text-muted">per month · {inrShort(monthly * 12)} a year</span>
+        <span className="mt-4 text-[11px] text-faint">Benchmark: CreativeX study of ~890K ads.</span>
       </div>
     </div>
   );

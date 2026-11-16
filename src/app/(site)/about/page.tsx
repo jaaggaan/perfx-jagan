@@ -24,9 +24,9 @@ export default function AboutPage() {
         <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
           About PerfX
         </span>
-        <h1 data-hero className="mx-auto mt-4 max-w-4xl text-[42px] font-semibold leading-[1.0] tracking-[-0.045em] md:text-[64px]">
+        <h1 data-hero className="mx-auto mt-4 max-w-4xl text-[42px] font-semibold leading-[1.0] tracking-[-0.025em] md:text-[64px]">
           The most accurate model of the{" "}
-          <span className="bg-gradient-to-r from-[#7b68f5] via-[#0ea5c6] to-[#65a30d] bg-clip-text text-transparent">Indian consumer.</span>
+          <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">Indian consumer.</span>
         </h1>
         <p data-hero className="mx-auto mt-5 max-w-xl text-[18px] text-muted">
           Starting with one question: which ad will win?

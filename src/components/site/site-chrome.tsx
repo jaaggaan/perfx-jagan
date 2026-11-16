@@ -111,7 +111,7 @@ export function Section({ id, eyebrow, title, lede, children, className = "" }: 
     <section id={id} className={`mx-auto max-w-6xl scroll-mt-20 px-5 py-20 ${className}`}>
       <div data-reveal className="flex max-w-2xl flex-col gap-3">
         {eyebrow ? <span className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">{eyebrow}</span> : null}
-        <h2 className="text-3xl font-semibold leading-[1.1] tracking-[-0.03em] md:text-[40px]">{title}</h2>
+        <h2 className="text-3xl font-semibold leading-[1.1] tracking-[-0.025em] md:text-[40px]">{title}</h2>
         {lede ? <p className="text-[16px] leading-relaxed text-muted">{lede}</p> : null}
       </div>
       {children ? <div className="mt-10">{children}</div> : null}

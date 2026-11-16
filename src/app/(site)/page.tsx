@@ -27,7 +27,7 @@ export default function SiteHome() {
             <span data-hero className="flex w-fit items-center gap-2 rounded-full border border-line bg-white/[0.03] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-[#b6f36a]" /> Audience simulation engine · India
             </span>
-            <h1 data-hero className="text-[44px] font-semibold leading-[1.0] tracking-[-0.045em] md:text-[64px]">
+            <h1 data-hero className="text-[44px] font-semibold leading-[1.0] tracking-[-0.025em] md:text-[64px]">
               Predict ad performance{" "}
               <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">before you spend.</span>
             </h1>
@@ -68,7 +68,7 @@ export default function SiteHome() {
       <section id="proof" className="mx-auto grid max-w-6xl scroll-mt-20 items-center gap-12 px-5 py-20 lg:grid-cols-[0.8fr_1.2fr]">
         <div data-reveal className="flex flex-col gap-4">
           <span className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">Accuracy</span>
-          <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] md:text-[42px]">Every prediction carries a band. Every band gets checked.</h2>
+          <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.025em] md:text-[42px]">Every prediction carries a band. Every band gets checked.</h2>
           <ul className="mt-2 flex flex-col gap-3 font-mono text-[13px] text-muted">
             <li className="flex gap-3">
               <span className="text-[#3ddcff]">01</span> Logged before launch, with confidence
@@ -107,7 +107,7 @@ export default function SiteHome() {
         <div data-reveal className="relative overflow-hidden rounded-3xl border border-line-strong bg-[#090a10] px-8 py-16 text-center">
           <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_280px_at_50%_0%,rgba(123,104,245,0.35),transparent_70%)]" aria-hidden="true" />
-          <h2 className="relative text-4xl font-semibold tracking-[-0.04em] md:text-[52px]">Fund the winners. Skip the rest.</h2>
+          <h2 className="relative text-4xl font-semibold tracking-[-0.028em] md:text-[52px]">Fund the winners. Skip the rest.</h2>
           <p className="relative mt-3 font-mono text-[13px] text-faint">Invite-only · onboarding Indian brands and agencies</p>
           <div className="relative mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/signup" className="btn-primary rounded-lg px-7 py-3 text-[14.5px] font-semibold">

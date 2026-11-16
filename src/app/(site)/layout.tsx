@@ -8,7 +8,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
     data: { user },
   } = await supabase.auth.getUser();
   return (
-    <div data-theme="dark" className="relative min-h-screen bg-[#05060a] text-fg">
+    <div data-theme="dark" className="relative min-h-screen bg-[#05060a] text-fg [&_h1]:text-balance [&_h2]:text-balance [&_h3]:text-balance [&_p]:text-pretty">
       <div className="aurora" aria-hidden="true" />
       <div className="relative z-10">
         <SiteHeader signedIn={!!user} />
