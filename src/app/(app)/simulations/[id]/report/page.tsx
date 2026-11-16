@@ -75,7 +75,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
 
       {/* 0. The ads, ranked */}
       <Card title={`The ${results.length} ads tested, ranked`}>
-        <div className={`grid gap-4 ${results.length <= 2 ? "sm:grid-cols-2" : results.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"}`}>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
           {results.map((r) => {
             const c = counts(r);
             const t = thumbOf(r.option_id);
@@ -84,8 +84,8 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
             return (
               <div key={r.option_id} className={`relative rounded-2xl border p-3 ${win ? "border-emerald-400/70 ring-2 ring-emerald-400/30" : "border-line"}`}>
                 <div className="absolute left-5 top-5 z-10 flex gap-1.5">
-                  <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${win ? "bg-emerald-400 text-black" : "bg-black/60 text-white"}`}>{win ? "#1 Winner" : `#${r.rank}`}</span>
-                  {mine ? <span className="inline-flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs text-white">your pick</span> : null}
+                  <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${win ? "bg-emerald-400 text-black" : "bg-black/70 text-[#fff]"}`}>{win ? "#1 Winner" : `#${r.rank}`}</span>
+                  {mine ? <span className="inline-flex h-6 items-center rounded-full bg-sky-500 px-2.5 text-xs font-semibold text-[#fff]">your pick</span> : null}
                 </div>
                 <Thumb url={t.url} kind={t.kind} name={t.name} size="tall" />
                 <div className="mt-3 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug">{labelOf(r.option_id)}</div>
