@@ -215,7 +215,7 @@ export function SimWizard({
         </Section>
 
         <Section show={step === 4} title="How sure do you need to be?" sub="More people means tighter ranges and higher confidence.">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             {presets.map((x) => (
               <button
                 key={x.key}

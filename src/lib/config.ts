@@ -42,10 +42,15 @@ export const VERSIONS = {
 /** Quick / Deep presets. Each persona × option × run is one AI call. */
 /** Sizes follow ad-testing norms (100–200+ per ad; 30–50 per group in B2B). 🔴 Raised 16 Nov 2026, tune on the ledger. */
 export const PRESETS = {
+  // Auto (founder, 16 Nov 2026): start small, add people until the winner is clear. Listed first = the default.
+  auto: { label: "Auto", agents: 200, agentsB2b: 100, runs: 1, description: "Starts with 200 people and adds more until the winner is clear (up to 1,000). Recommended." },
   quick: { label: "Quick", agents: 200, agentsB2b: 100, runs: 1, description: "A fast first look at how your customers react." },
   deep: { label: "Deep", agents: 400, agentsB2b: 200, runs: 1, description: "Steadier ranking and finer splits by segment. Takes longer." },
 } as const;
 export type PresetKey = keyof typeof PRESETS;
+
+/** Auto sample size: add `step` people at a time until the top ad wins in `winTarget` of re-draws, up to `max`. 🔴 starting values */
+export const AUTO = { step: 200, stepB2b: 100, max: 1000, maxB2b: 500, winTarget: 0.95, costShare: 0.9 } as const;
 
 /** Personas per AI call. 1 = each persona judged alone (more independent, ~2× cost vs 10 per call). Decided 15 Nov 2026. */
 export const PERSONA_BATCH_SIZE = 1;

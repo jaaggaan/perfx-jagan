@@ -7,6 +7,7 @@ import {
   PERSONA_BATCH_SIZE,
   GENERATE_BATCH,
   GENERATE_CALLS_PER_STEP,
+  AUTO,
   MAX_GENERATED_PER_RUN,
   PRESETS,
   STEP_CONCURRENCY,
@@ -352,7 +353,9 @@ export async function stepSimulation(simulationId: string) {
       .lt("attempts", 3);
     if (!count) {
       await db.from("sim_jobs").update({ status: "failed" }).eq("simulation_id", simulationId).in("status", ["pending", "working"]);
-      await aggregateSimulation(simulationId);
+      // Auto: if the winner isn't clear yet, add more people and keep going instead of finishing
+      const grew = await growAutoSample(sim).catch(() => false);
+      if (!grew) await aggregateSimulation(simulationId);
     }
     const { data: fresh } = await db.from("simulations").select("*").eq("id", simulationId).single();
     return progress(fresh);
@@ -489,12 +492,8 @@ type ReactionRow = ScoredReaction & {
  * 90% range, chance of being #1, confidence label and segment splits.
  * Then hands over to the why + fix phase (or finishes, for API / back-test / capped runs).
  */
-export async function aggregateSimulation(simulationId: string) {
+async function loadReactions(simulationId: string) {
   const db = createAdminClient();
-  await db.from("simulations").update({ status: "aggregating" }).eq("id", simulationId).eq("status", "running");
-  const { data: sim } = await db.from("simulations").select("goal, source, was_capped").eq("id", simulationId).single();
-  const weights = weightsFor(sim?.goal ?? "pick_winner");
-
   const reactions: ReactionRow[] = [];
   for (let from = 0; ; from += 1000) {
     const { data } = await db
@@ -511,6 +510,76 @@ export async function aggregateSimulation(simulationId: string) {
     );
     if (!data || data.length < 1000) break;
   }
+  return reactions;
+}
+
+/**
+ * Auto sample size. When a round finishes: if the top ad wins in fewer than AUTO.winTarget of 400 re-draws,
+ * add AUTO.step more matching people (not already in this run), build them if the pool is short, and queue their
+ * reactions. Stops at AUTO.max people, near the cost cap, or when no more people can be found.
+ * Returns true if it added people (the run keeps going), false if the run should finish now.
+ */
+async function growAutoSample(sim: any): Promise<boolean> {
+  if (sim.preset !== "auto" || sim.was_capped) return false;
+  const db = createAdminClient();
+  const target = (sim.target ?? {}) as Target;
+  const b2b = target.customer_type === "b2b";
+  const current = Number(sim.agents_per_run);
+  const max = b2b ? AUTO.maxB2b : AUTO.max;
+  if (current >= max) return false;
+  if (Number(sim.cost_inr) >= Number(sim.cost_cap_inr) * AUTO.costShare) return false;
+
+  const reactions = await loadReactions(sim.id);
+  const { data: options } = await db.from("simulation_options").select("id").eq("simulation_id", sim.id);
+  const groups = (options ?? []).map((o) => reactions.filter((r) => r.option_id === o.id));
+  if (groups.length < 2) return false;
+  const boots = bootstrapOverall(groups, weightsFor(sim.goal ?? "pick_winner"), 400, false);
+  const topWin = Math.max(...boots.map((b) => b.winChance ?? 0));
+  if (topWin >= AUTO.winTarget) return false;
+
+  // More people who match, not already in this run
+  const { data: usedRows } = await db.from("sim_audience").select("persona_id").eq("simulation_id", sim.id);
+  const used = new Set((usedRows ?? []).map((r) => r.persona_id as string));
+  const step = Math.min(b2b ? AUTO.stepB2b : AUTO.step, max - current);
+  let fresh = (await matchedPersonas(target)).filter((p) => !used.has(p.id));
+  const canGenerate = Number(sim.generated_count) < MAX_GENERATED_PER_RUN && Number(sim.cost_inr) < Number(sim.cost_cap_inr);
+  if (fresh.length < step && canGenerate) {
+    const count = Math.min(step - fresh.length, GENERATE_BATCH * GENERATE_CALLS_PER_STEP, MAX_GENERATED_PER_RUN - Number(sim.generated_count));
+    const { made, costInr } = await buildPersonas(target, count, sim.id);
+    await db.from("simulations").update({ generated_count: Number(sim.generated_count) + made }).eq("id", sim.id);
+    if (costInr) await db.rpc("add_sim_progress", { sim: sim.id, calls: 0, cost: costInr });
+    fresh = (await matchedPersonas(target)).filter((p) => !used.has(p.id));
+  }
+  if (!fresh.length) return false;
+
+  const add = balancedPick(fresh, target, step, `${sim.id}:auto:${current}`);
+  const states = assignBrandStates(add, sim.audience_mix as Mix, `${sim.id}:auto:${current}`);
+  await db.from("sim_audience").insert(states.map((st) => ({ simulation_id: sim.id, ...st })));
+  const jobs = [];
+  for (let run = 1; run <= sim.repeat_runs; run++)
+    for (const o of options ?? []) for (let i = 0; i < add.length; i += PERSONA_BATCH_SIZE) jobs.push({ simulation_id: sim.id, option_id: o.id, run_no: run, persona_ids: add.slice(i, i + PERSONA_BATCH_SIZE) });
+  for (let i = 0; i < jobs.length; i += 500) {
+    const { error } = await db.from("sim_jobs").insert(jobs.slice(i, i + 500));
+    if (error) throw error;
+  }
+  await db
+    .from("simulations")
+    .update({
+      total_calls: Number(sim.total_calls) + jobs.length,
+      agents_per_run: current + add.length,
+      error: `Auto: the top ad won ${Math.round(topWin * 100)}% of re-draws with ${current} people, so ${add.length} more were added.`,
+    })
+    .eq("id", sim.id);
+  return true;
+}
+
+export async function aggregateSimulation(simulationId: string) {
+  const db = createAdminClient();
+  await db.from("simulations").update({ status: "aggregating" }).eq("id", simulationId).eq("status", "running");
+  const { data: sim } = await db.from("simulations").select("goal, source, was_capped").eq("id", simulationId).single();
+  const weights = weightsFor(sim?.goal ?? "pick_winner");
+
+  const reactions = await loadReactions(simulationId);
 
   const [{ data: options }, { data: personas }] = await Promise.all([
     db.from("simulation_options").select("id").eq("simulation_id", simulationId),
