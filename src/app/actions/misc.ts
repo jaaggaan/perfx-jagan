@@ -20,7 +20,8 @@ export async function updateLedgerEntry(formData: FormData) {
     .from("ledger_entries")
     .update({
       status: String(formData.get("status")),
-      actual_ctr: actualRaw === "" ? null : Number(actualRaw),
+      // Typed as a percent (e.g. "1.8" or "1.8%"); stored as a fraction (0.018) like the predictions
+      actual_ctr: actualRaw === "" || !Number.isFinite(Number(actualRaw.replace("%", ""))) ? null : Number(actualRaw.replace("%", "")) / 100,
       miss_cause: missCause,
       updated_at: new Date().toISOString(),
     })
