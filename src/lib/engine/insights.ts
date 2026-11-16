@@ -6,18 +6,18 @@ import type { PerfItem } from "@/lib/performance";
 export const INSIGHT_SYSTEM = `You are a senior Indian performance marketer reviewing a brand's past Meta ads.
 You get campaigns, ad sets and ads with spend (₹), impressions, link clicks, CTR, results, result type, cost per result and ROAS,
 plus creative tags for ads where we have them. Work out what worked, what didn't, and why. Rules:
-- Use only the numbers given. Quote them (₹, %, ×). Never invent data. Say when a sample is too small to trust (e.g. < ₹2,000 spend or < 1,000 impressions).
+- Use only the numbers given. Never invent data. Skip lines too small to trust (< ₹2,000 spend or < 1,000 impressions).
 - Compare like with like: don't compare cost per result across different result types (purchases vs reach vs leads).
-- Look for patterns across names and tags: format, language, offer, angle, audience words in campaign names, season/dates.
-- Be specific and useful for the next round of ads. Plain English, short sentences.
+- Look for patterns across names and tags: format, language, offer, angle, audience words in names, season/dates.
+- WRITE LIKE A DASHBOARD, NOT AN ESSAY. Very short phrases, no filler, no repeating numbers the card already shows.
 Call the report tool with:
-{"headline": "one line, max 20 words",
- "findings": [{"title": "max 8 words", "detail": "max 40 words with numbers", "confidence": "high|medium|low"}],
- "winners": [{"name": "exact name from the data", "why": "max 25 words"}],
- "losers": [{"name": "exact name from the data", "why": "max 25 words"}],
- "recommendations": ["max 25 words each"],
- "tests": ["an idea to simulate next, max 20 words"]}
-3–6 findings, up to 3 winners, up to 3 losers, 3–5 recommendations, 3 tests.`;
+{"headline": "max 12 words, the single biggest lesson",
+ "findings": [{"title": "max 6 words", "stat": "the one number that proves it, e.g. 'ROAS 3.7 vs 1.2' (max 18 chars)", "detail": "max 14 words", "confidence": "high|medium|low"}],
+ "winners": [{"name": "exact name from the data, without the '(in …)' part", "why": "max 8 words"}],
+ "losers": [{"name": "exact name from the data, without the '(in …)' part", "why": "max 8 words"}],
+ "recommendations": ["an action, max 10 words, starting with a verb"],
+ "tests": ["an A vs B idea to simulate next, max 12 words"]}
+3–6 findings, up to 3 winners, up to 3 losers, 3–4 recommendations, 3 tests.`;
 
 const fmt = (x: number | null, d = 0) => (x === null ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: d }));
 
@@ -42,7 +42,7 @@ export async function analysePerformance(input: { brand: string; category: strin
       type: "object",
       properties: {
         headline: str,
-        findings: { type: "array", items: { type: "object", properties: { title: str, detail: str, confidence: { type: "string", enum: ["high", "medium", "low"] } }, required: ["title", "detail", "confidence"] } },
+        findings: { type: "array", items: { type: "object", properties: { title: str, stat: str, detail: str, confidence: { type: "string", enum: ["high", "medium", "low"] } }, required: ["title", "stat", "detail", "confidence"] } },
         winners: named,
         losers: named,
         recommendations: { type: "array", items: str },

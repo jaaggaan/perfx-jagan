@@ -18,7 +18,7 @@ const num = (x: number | null) => (x === null ? "–" : Math.round(x).toLocaleSt
 
 type Insight = {
   headline?: string;
-  findings?: { title: string; detail: string; confidence?: string }[];
+  findings?: { title: string; stat?: string; detail: string; confidence?: string }[];
   winners?: { name: string; why: string }[];
   losers?: { name: string; why: string }[];
   recommendations?: string[];
@@ -79,6 +79,15 @@ export async function PastPerformance({ brandId, level, sort, error }: { brandId
   }
 
   const ins = (insight?.content ?? null) as Insight | null;
+  // Numbers for a named line come from the data, not the AI text
+  const all = [...levels.ad, ...levels.adset, ...levels.campaign];
+  const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
+  const findItem = (raw: string) => {
+    const m = raw.match(/^(.*?)\s*\(in (.*)\)\s*$/);
+    const name = norm(m ? m[1] : raw);
+    const parent = m ? norm(m[2]) : null;
+    return all.find((x) => norm(x.name) === name && (!parent || norm(x.parent ?? "") === parent)) ?? all.find((x) => norm(x.name) === name) ?? null;
+  };
   const href = (p: Partial<{ level: Level; sort: Sort }>) => `/discovery?tab=performance&level=${p.level ?? shown}&sort=${p.sort ?? sort}`;
 
   return (
@@ -107,52 +116,53 @@ export async function PastPerformance({ brandId, level, sort, error }: { brandId
         </div>
 
         {ins ? (
-          <div className="mt-6 space-y-6">
+          <div className="mt-6 space-y-7">
             {ins.findings?.length ? (
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {ins.findings.map((f, i) => (
-                  <div key={i} className="rounded-xl border border-line p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-[14px] font-semibold">{f.title}</h3>
+                  <div key={i} className="flex flex-col rounded-2xl border border-line p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[14px] font-semibold leading-snug">{f.title}</h3>
                       {f.confidence ? <Badge tone={f.confidence === "high" ? "green" : f.confidence === "low" ? "gray" : "indigo"}>{f.confidence}</Badge> : null}
                     </div>
-                    <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{f.detail}</p>
+                    {f.stat ? <div className="mt-2 text-2xl font-semibold tabular-nums tracking-[-0.02em]">{f.stat}</div> : null}
+                    <p className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-muted" title={f.detail}>{f.detail}</p>
                   </div>
                 ))}
               </div>
             ) : null}
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <div className="eyebrow">Worked</div>
-                <ul className="mt-2 space-y-2 text-[13px]">
-                  {(ins.winners ?? []).map((w, i) => <li key={i}><span className="font-medium text-emerald-700">{w.name}</span> <span className="text-muted">— {w.why}</span></li>)}
-                </ul>
-              </div>
-              <div>
-                <div className="eyebrow">Didn&apos;t work</div>
-                <ul className="mt-2 space-y-2 text-[13px]">
-                  {(ins.losers ?? []).map((w, i) => <li key={i}><span className="font-medium text-red-600">{w.name}</span> <span className="text-muted">— {w.why}</span></li>)}
-                </ul>
-              </div>
+
+            <div className="grid gap-5 lg:grid-cols-2">
+              <AdList title="Worked" tone="good" list={ins.winners ?? []} find={findItem} />
+              <AdList title="Didn't work" tone="bad" list={ins.losers ?? []} find={findItem} />
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+
+            <div className="grid gap-5 lg:grid-cols-2">
               <div>
-                <div className="eyebrow">Do next</div>
-                <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-[13px]">{(ins.recommendations ?? []).map((r, i) => <li key={i}>{r}</li>)}</ol>
+                <div className="eyebrow mb-2">Do next</div>
+                <div className="grid gap-2">
+                  {(ins.recommendations ?? []).map((r, i) => (
+                    <div key={i} className="flex items-start gap-3 rounded-xl border border-line p-3">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-500/15 text-xs font-semibold text-indigo-300">{i + 1}</span>
+                      <span className="line-clamp-2 text-[13px] leading-relaxed" title={r}>{r}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
               <div>
-                <div className="eyebrow">Worth testing</div>
-                <ul className="mt-2 space-y-2">
+                <div className="eyebrow mb-2">Worth testing</div>
+                <div className="grid gap-2">
                   {(ins.tests ?? []).map((x, i) => (
-                    <li key={i} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2 text-[13px]">
-                      <span className="min-w-0 flex-1">{x}</span>
+                    <div key={i} className="flex items-center gap-3 rounded-xl border border-line p-3">
+                      <span className="text-sky-400" aria-hidden="true">⚗</span>
+                      <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-relaxed" title={x}>{x}</span>
                       <form action={addHypothesis}>
                         <input type="hidden" name="text" value={x} />
-                        <Button variant="ghost">Add to ideas</Button>
+                        <button className="h-8 whitespace-nowrap rounded-lg border border-line-strong px-3 text-xs font-medium hover:bg-stone-100">+ Idea</button>
                       </form>
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </div>
             </div>
           </div>
@@ -231,4 +241,49 @@ export async function PastPerformance({ brandId, level, sort, error }: { brandId
       <p className="text-xs text-faint">Faded rows spent under ₹{MIN_SPEND.toLocaleString("en-IN")}: too little to judge.</p>
     </div>
   );
+}
+
+function AdList({ title, tone, list, find }: { title: string; tone: "good" | "bad"; list: { name: string; why: string }[]; find: (n: string) => PerfItem | null }) {
+  if (!list.length) return null;
+  const color = tone === "good" ? "text-emerald-400" : "text-rose-400";
+  const ring = tone === "good" ? "border-emerald-400/30" : "border-rose-400/30";
+  return (
+    <div>
+      <div className="eyebrow mb-2 flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${tone === "good" ? "bg-emerald-400" : "bg-rose-400"}`} />{title}</div>
+      <div className="grid gap-2">
+        {list.map((w, i) => {
+          const it = find(w.name);
+          const label = w.name.replace(/\s*\(in .*\)\s*$/, "");
+          return (
+            <div key={i} className={`rounded-xl border p-3 ${ring}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className={`truncate text-[14px] font-semibold ${color}`} title={w.name}>{label}</div>
+                  {it?.parent ? <div className="truncate text-[11px] text-faint">in {it.parent}</div> : null}
+                </div>
+                {it?.roas !== null && it?.roas !== undefined ? (
+                  <div className="shrink-0 text-right">
+                    <div className={`text-xl font-semibold tabular-nums ${color}`}>{it.roas.toFixed(2)}×</div>
+                    <div className="text-[11px] text-faint">ROAS</div>
+                  </div>
+                ) : null}
+              </div>
+              {it ? (
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                  {it.cpr !== null ? <Chip>₹{Math.round(it.cpr).toLocaleString("en-IN")} / {resultLabel(it.resultType).replace(/s$/, "")}</Chip> : null}
+                  <Chip>₹{Math.round(it.spend).toLocaleString("en-IN")} spent</Chip>
+                  {it.ctr !== null ? <Chip>CTR {it.ctr.toFixed(2)}%</Chip> : null}
+                </div>
+              ) : null}
+              <p className="mt-2 line-clamp-2 text-[12.5px] text-muted" title={w.why}>{w.why}</p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return <span className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 tabular-nums text-muted">{children}</span>;
 }
