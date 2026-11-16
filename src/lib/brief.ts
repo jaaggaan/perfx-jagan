@@ -47,7 +47,8 @@ export async function getBrief(simulationId: string, kind: BriefKind, optionId: 
   const list = { type: "array" as const, items: str };
   try {
     const res = await callClaudeStructured<Brief>({
-      model: MODELS.copy,
+      // The copy model rejects forced tool replies (400 tool_choice), so briefs use the structured-output model
+      model: MODELS.diagnosis,
       system: SYSTEM,
       content: `${ask}\n\nTEST RESULTS\n${facts}${reasons ? `\n\nWHAT PEOPLE SAID\n${reasons}` : ""}`,
       maxTokens: 3000,
