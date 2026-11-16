@@ -2,7 +2,7 @@ import Link from "next/link";
 import { hasSignal } from "@/lib/signal";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
-import { Badge, EmptyState, LinkButton, PageHeader, Tabs, date, inr } from "@/components/ui";
+import { Badge, EmptyState, LinkButton, PageHeader, ReportButton, Tabs, date, inr } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
 import { can } from "@/lib/permissions";
 
@@ -77,7 +77,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
                     <td className="whitespace-nowrap font-mono">{!hidden && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
                     {ctx.isAdmin ? <><td className="font-mono">{s.agents_per_run ?? "–"}</td><td className="font-mono text-xs text-faint">{inr(s.cost_inr, 2)}</td></> : null}
                     <td className="whitespace-nowrap text-faint">{date(s.created_at)}</td>
-                    <td className="text-right">{["done", "capped"].includes(s.status) && !hidden ? <Link href={`/simulations/${s.id}/report`} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-3 text-xs font-medium hover:bg-stone-100">Detailed report →</Link> : <span className="text-faint">–</span>}</td>
+                    <td className="text-right">{["done", "capped"].includes(s.status) && !hidden ? <ReportButton simulationId={s.id} size="sm" /> : <span className="text-faint">–</span>}</td>
                   </tr>
                 );
               })}

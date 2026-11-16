@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
-import { Badge, Card, EmptyState, LinkButton, PageHeader, date } from "@/components/ui";
+import { Badge, Card, EmptyState, LinkButton, PageHeader, ReportButton, date } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
 import { headline, counts } from "@/lib/report";
 import type { ResultRow } from "@/components/results-view";
@@ -112,7 +112,7 @@ export default async function ReportsPage() {
                       <td colSpan={5}><Link href={`/simulations/${s.id}`} className="text-amber-500 hover:underline">Make your pick to see the result</Link></td>
                     )}
                     <td className="whitespace-nowrap text-muted">{date(s.created_at)}</td>
-                    <td className="text-right">{visible ? <Link href={`/simulations/${s.id}/report`} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-3 text-xs font-medium hover:bg-stone-100">Detailed report →</Link> : null}</td>
+                    <td className="text-right">{visible ? <ReportButton simulationId={s.id} size="sm" /> : null}</td>
                   </tr>
                 );
               })}

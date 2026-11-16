@@ -11,7 +11,7 @@ import { CopyLink, PrintButton } from "@/components/share-tools";
 import { SimReport } from "@/components/sim-report";
 import { MAX_QUESTIONS_PER_SIM } from "@/lib/config";
 import { hasSignal, MIN_STOPS, stopsOf } from "@/lib/signal";
-import { Badge, Button, Card, DemoBanner, LinkButton, PageHeader, date, inr } from "@/components/ui";
+import { Badge, Button, Card, DemoBanner, LinkButton, PageHeader, ReportButton, date, inr } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
 import { can } from "@/lib/permissions";
 
@@ -62,7 +62,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
             <>
               <LinkButton href={`/creative/studio?from=${sim.id}`} variant="secondary">Brief from winner</LinkButton>
               <LinkButton href={`/deploy?sim=${sim.id}`} variant="secondary">Plan micro-test</LinkButton>
-              {showResults ? <LinkButton href={`/simulations/${sim.id}/report`}>Detailed report</LinkButton> : null}
+              {showResults ? <ReportButton simulationId={sim.id} /> : null}
               {showResults ? <PrintButton /> : null}
             </>
           ) : isRunning && can(ctx, "run_simulations") ? (
@@ -119,7 +119,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
               check the target on the Audience step, or test ads closer to what this audience cares about.
             </div>
           ) : null}
-          <Card title="Report" actions={<LinkButton href={`/simulations/${sim.id}/report`} variant="secondary">Open detailed report →</LinkButton>}>
+          <Card title="Report" actions={<ReportButton simulationId={sim.id} size="sm" label="Open detailed report" />}>
             <SimReport results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} people={sim.agents_per_run} optionsCount={options?.length ?? results.length} />
           </Card>
           <Card>

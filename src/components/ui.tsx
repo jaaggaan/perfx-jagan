@@ -32,6 +32,19 @@ export function Card({ title, children, actions, className = "" }: { title?: Rea
 export { Button } from "@/components/button";
 import { buttonStyles } from "@/components/button-styles";
 
+/** The green "Detailed report" button, used everywhere a finished simulation is listed. */
+export function ReportButton({ simulationId, size = "md", label = "Detailed report" }: { simulationId: string; size?: "sm" | "md"; label?: string }) {
+  return (
+    <Link
+      href={`/simulations/${simulationId}/report`}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl transition ${buttonStyles.report} ${size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm"}`}
+    >
+      <svg viewBox="0 0 24 24" width={size === "sm" ? 13 : 15} height={size === "sm" ? 13 : 15} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+      {label}
+    </Link>
+  );
+}
+
 export function LinkButton({ href, children, variant = "primary" }: { href: string; children: ReactNode; variant?: keyof typeof buttonStyles }) {
   return (
     <Link href={href} className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm transition ${buttonStyles[variant]}`}>

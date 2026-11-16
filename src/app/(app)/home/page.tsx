@@ -2,7 +2,7 @@ import Link from "next/link";
 import { hasSignal } from "@/lib/signal";
 import { getContext } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
-import { Badge, LinkButton, PageHeader, date } from "@/components/ui";
+import { Badge, LinkButton, PageHeader, date, ReportButton } from "@/components/ui";
 import { can } from "@/lib/permissions";
 import { HomeHero } from "@/components/home-hero";
 
@@ -163,7 +163,7 @@ export default async function HomePage() {
                   <th>Status</th>
                   <th>Audience&apos;s pick</th>
                   <th>Win chance</th>
-                  <th>Date</th>
+                  <th>Date</th><th></th>
                 </tr>
               </thead>
               <tbody>
@@ -185,6 +185,7 @@ export default async function HomePage() {
                       <td className="max-w-56 truncate">{isAwaiting && !s.blind_pick_at ? <span className="text-stone-400">Hidden until you pick</span> : !clear && top ? <span className="text-faint">No clear winner</span> : top?.simulation_options?.label ?? "–"}</td>
                       <td className="font-mono">{(!isAwaiting || s.blind_pick_at) && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
                       <td className="whitespace-nowrap text-stone-400">{date(s.created_at)}</td>
+                      <td className="text-right">{["done", "capped"].includes(s.status) && s.blind_pick_at ? <ReportButton simulationId={s.id} size="sm" label="Report" /> : null}</td>
                     </tr>
                   );
                 })}
