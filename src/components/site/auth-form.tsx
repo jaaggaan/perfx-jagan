@@ -42,7 +42,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
   useEffect(() => {
     const e = new URLSearchParams(window.location.search).get("email");
     if (e) setEmail(e);
-    if (new URLSearchParams(window.location.search).get("error")) setError("Sign-in didn't finish. Please try again.");
+    if (new URLSearchParams(window.location.search).get("error")) {
+      // Google sign-in for an email we haven't approved: Supabase refuses with signup_disabled (in the URL hash)
+      const hash = new URLSearchParams(window.location.hash.slice(1));
+      setError(hash.get("error_code") === "signup_disabled" ? "GOOGLE_NO_ACCOUNT" : "Sign-in didn't finish. Please try again.");
+    }
   }, []);
 
   useEffect(() => {
@@ -108,6 +112,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
         This email doesn&apos;t have access to PerfX yet.{" "}
         <Link href={`/signup?email=${encodeURIComponent(email)}`} className="font-semibold underline">
           Request access
+        </Link>
+        .
+      </p>
+    ) : error === "GOOGLE_NO_ACCOUNT" ? (
+      <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        That Google account doesn&apos;t have access to PerfX yet. Use the Google account with the email you were approved with, or{" "}
+        <Link href="/signup" className="font-semibold underline">
+          request access
         </Link>
         .
       </p>
