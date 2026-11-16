@@ -9,15 +9,22 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://perfx.digimuse.in";
 
 export async function sendMail(to: string | string[], subject: string, html: string, text: string) {
   const key = process.env.RESEND_API_KEY;
-  if (!key) return { sent: false as const, reason: "not_configured" };
+  if (!key) {
+    console.error("mail not sent: RESEND_API_KEY missing", subject);
+    return { sent: false as const, reason: "not_configured" };
+  }
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: FROM, to, subject, html, text }),
     });
-    return res.ok ? { sent: true as const } : { sent: false as const, reason: `resend_${res.status}` };
-  } catch {
+    if (res.ok) return { sent: true as const };
+    const detail = (await res.text().catch(() => "")).slice(0, 200);
+    console.error("mail not sent: resend", res.status, detail, subject);
+    return { sent: false as const, reason: `resend_${res.status}`, detail };
+  } catch (e) {
+    console.error("mail not sent: network", e instanceof Error ? e.message : e, subject);
     return { sent: false as const, reason: "network" };
   }
 }
