@@ -1,6 +1,7 @@
 "use server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { newRequestEmail } from "@/lib/mail";
 
 const Schema = z.object({
   name: z.string().trim().min(1, "Add your name").max(120),
@@ -37,5 +38,11 @@ export async function submitContact(_prev: ContactState, form: FormData): Promis
 
   const { error } = await db.from("contact_requests").insert(parsed.data);
   if (error) return { ok: false, error: "We couldn't send that. Please try again in a minute." };
+  // Tell the PerfX team (everyone marked admin, plus ADMIN_ALERT_EMAILS) so access can be approved.
+  const { data: admins } = await db.from("profiles").select("id").eq("is_admin", true);
+  const ids = new Set((admins ?? []).map((a) => a.id));
+  const { data: users } = await db.auth.admin.listUsers({ perPage: 1000 });
+  const to = [...new Set([...(users?.users ?? []).filter((u) => ids.has(u.id) && u.email).map((u) => u.email!), ...(process.env.ADMIN_ALERT_EMAILS ?? "").split(",").map((x) => x.trim()).filter(Boolean)])];
+  if (to.length) await newRequestEmail(to, parsed.data);
   return { ok: true };
 }

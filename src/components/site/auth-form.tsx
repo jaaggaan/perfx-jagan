@@ -21,9 +21,16 @@ function friendly(message: string, mode: Mode) {
   return "Something went wrong. Check the email address and try again.";
 }
 
+const CODE_LOGIN = process.env.NEXT_PUBLIC_LOGIN_CODE === "on";
+
 export function AuthForm({ mode }: { mode: Mode }) {
   const [step, setStep] = useState<"details" | "code">("details");
   const [email, setEmail] = useState("");
+  // ?email= from the welcome email prefills the box
+  useEffect(() => {
+    const e = new URLSearchParams(window.location.search).get("email");
+    if (e) setEmail(e);
+  }, []);
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
   const [code, setCode] = useState("");
@@ -70,7 +77,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   async function onResend() {
-    if (await sendCode()) setNotice("New link sent. Use the newest email.");
+    if (await sendCode()) setNotice(CODE_LOGIN ? "New code sent. Use the code in the newest email." : "New link sent. Use the newest email.");
   }
 
   async function onVerify(e: React.FormEvent) {
@@ -114,14 +121,18 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <div>
           <h2 className="text-[28px] font-semibold tracking-[-0.02em]">Check your email</h2>
           <p className="mt-2 text-[15px] text-stone-500">
-            We sent a sign-in link to <b className="text-fg">{email}</b>. Open the email and click the link: you&apos;ll land back here, signed in. It expires in an hour.
+            {CODE_LOGIN ? (
+              <>We sent a one-time code to <b className="text-fg">{email}</b>. Enter it below. It expires in a few minutes.</>
+            ) : (
+              <>We sent a sign-in link to <b className="text-fg">{email}</b>. Open the email and click the link: you&apos;ll land back here, signed in. It expires in an hour.</>
+            )}
           </p>
-          <p className="mt-2 text-[13px] text-faint">Open it in this browser, on this device.</p>
+          {CODE_LOGIN ? null : <p className="mt-2 text-[13px] text-faint">Open it in this browser, on this device.</p>}
         </div>
-        {/* Our emails carry a link today; the code box stays for when emails also show a 6-digit code. */}
-        <details className="group rounded-xl border border-line px-4 py-3">
-        <summary className="cursor-pointer select-none text-[13px] text-stone-500 hover:text-fg">Got a code instead? Enter it here</summary>
-        <form onSubmit={onVerify} className="mt-3 flex flex-col gap-3">
+        {/* Code login (like Beta) once emails carry the code: set NEXT_PUBLIC_LOGIN_CODE=on. Until then the email has a link. */}
+        <details open={CODE_LOGIN} className={CODE_LOGIN ? "" : "group rounded-xl border border-line px-4 py-3"}>
+        <summary className={CODE_LOGIN ? "hidden" : "cursor-pointer select-none text-[13px] text-stone-500 hover:text-fg"}>Got a code instead? Enter it here</summary>
+        <form onSubmit={onVerify} className={CODE_LOGIN ? "flex flex-col gap-3" : "mt-3 flex flex-col gap-3"}>
           <label htmlFor="code" className="text-[13px] text-stone-600">
             Code
           </label>
@@ -130,6 +141,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             inputMode="numeric"
             autoComplete="one-time-code"
             required
+            autoFocus={CODE_LOGIN}
             maxLength={10}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/[^0-9 ]/g, ""))}
@@ -146,7 +158,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-stone-500">
           <span>Didn&apos;t get it? Check spam.</span>
           <button type="button" onClick={onResend} disabled={busy || cooldown > 0} className="font-medium text-violet-ink disabled:text-faint">
-            {cooldown > 0 ? `Send a new link in ${cooldown}s` : "Send a new link"}
+            {cooldown > 0 ? `Send a new ${CODE_LOGIN ? "code" : "link"} in ${cooldown}s` : `Send a new ${CODE_LOGIN ? "code" : "link"}`}
           </button>
         </div>
         <button

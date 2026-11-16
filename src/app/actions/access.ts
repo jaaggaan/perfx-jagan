@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { welcomeEmail } from "@/lib/mail";
 
 // PerfX is invite-only (founder, 15 Nov 2026). Public sign-up is switched off in Supabase,
 // so the only ways in are: a PerfX admin gives access here, or a workspace owner invites a teammate.
@@ -34,7 +35,13 @@ export async function grantAccess(_prev: AccessState, form: FormData): Promise<A
   const contactId = String(form.get("contact_id") ?? "");
   if (contactId) await admin.from("contact_requests").update({ status: "contacted" }).eq("id", contactId);
   revalidatePath("/admin");
-  return { ok: true, message: `Access given to ${email}. They log in at /login with this email and the code we send.` };
+  const mail = await welcomeEmail(email, name);
+  return {
+    ok: true,
+    message: mail.sent
+      ? `Access given to ${email}. We emailed them a welcome with the login link; they sign in with a one-time code.`
+      : `Access given to ${email}. Email isn't set up yet, so send them the login link yourself: perfx-app.vercel.app/login`,
+  };
 }
 
 async function setBanned(form: FormData, banned: boolean) {
