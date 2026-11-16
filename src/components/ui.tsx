@@ -77,9 +77,9 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 
 export function DemoBanner({ children }: { children?: ReactNode }) {
   return (
-    <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      <strong>Test audience.</strong>{" "}
-      {children ?? "These results come from a test audience that is not yet calibrated to real ad results. Use them to explore, not to decide spend."}
+    <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-sky-400/30 bg-sky-400/5 px-4 py-3 text-sm text-muted">
+      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sky-400" aria-hidden="true" />
+      <span>{children ?? "Simulated predictions, still being checked against live results. Use them to shortlist ads, then confirm the winner with a small live test."}</span>
     </div>
   );
 }

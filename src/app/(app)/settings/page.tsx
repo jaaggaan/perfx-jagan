@@ -26,7 +26,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   ]);
   const newKey = (await cookies()).get("perfx_new_key")?.value;
   const canTeam = can(ctx, "manage_team");
-  const canKeys = can(ctx, "api_keys");
+  const canKeys = false; // Score API is internal for now (founder, 16 Nov 2026: no API or cost details in brand screens)
   const monthStart = new Date();
   monthStart.setDate(1);
   const monthSims = (sims ?? []).filter((s) => new Date(s.created_at) >= monthStart);
@@ -101,7 +101,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Stat label="Simulations this month" value={monthSims.length} />
           <Stat label="Simulations all time" value={(sims ?? []).length} />
-          {ctx.isAdmin ? <Stat label="Team only · AI cost this month" value={inr(monthSims.reduce((s, x) => s + Number(x.cost_inr), 0), 2)} /> : null}
+          {false ? <Stat label="Team only · AI cost this month" value={inr(monthSims.reduce((s, x) => s + Number(x.cost_inr), 0), 2)} /> : null}
         </div>
       </Card>
       ) : null}

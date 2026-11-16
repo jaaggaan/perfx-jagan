@@ -10,6 +10,7 @@ import { buildDemoAction, deleteDemoAction, finishDemoAction, openDemoAction } f
 import { findDemo } from "@/lib/demo-workspace";
 import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
 import { Badge, Button, Card, Field, PageHeader, Tabs, date, inr } from "@/components/ui";
+import { AdminOverview } from "@/components/admin-overview";
 import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR } from "@/lib/config";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -18,12 +19,14 @@ export const maxDuration = 60; // generating personas runs several AI calls
 
 export default async function AdminPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const tab = sp.tab ?? "runs";
+  const tab = sp.tab ?? "overview";
   const msg = sp.msg ?? null;
   const ctx = await requireAdmin();
   const db = createAdminClient();
 
   let body: React.ReactNode = null;
+
+  if (tab === "overview") body = <AdminOverview />;
 
   if (tab === "runs") {
     const { data: sims } = await db
@@ -334,11 +337,12 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="PerfX team only" title="Admin" subtitle="The population, the engine and its health. Nothing here is visible to brands." />
+      <PageHeader eyebrow="PerfX team only" title="Admin console" subtitle="Everything across every workspace: users, brands, tests, the audience pool, AI spend and accuracy. Nothing here is visible to brands." />
       <Tabs
         active={tab}
         tabs={[
-          { key: "runs", label: "Run monitor", href: "/admin" },
+          { key: "overview", label: "Overview", href: "/admin" },
+          { key: "runs", label: "Run monitor", href: "/admin?tab=runs" },
           { key: "backtest", label: "Back-test", href: "/admin?tab=backtest" },
           { key: "personas", label: "Population", href: "/admin?tab=personas" },
           { key: "versions", label: "Versions", href: "/admin?tab=versions" },

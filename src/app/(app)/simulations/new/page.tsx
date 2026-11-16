@@ -65,7 +65,7 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
         canRun={canRun}
         blockedReason={blockedReason}
         teamOnly={
-          ctx.isAdmin ? (
+          false ? (
             <div className="max-w-xs">
               <Field label="Team only · AI cost cap for this run (₹)" hint="The run stops and reports what it has if this is reached.">
                 <input name="cost_cap_inr" type="number" min={10} defaultValue={DEFAULT_COST_CAP_INR} className="input" />

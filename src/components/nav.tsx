@@ -109,7 +109,7 @@ export function SideNav({ isAdmin }: { isAdmin: boolean }) {
       ))}
       <div className="mt-auto flex flex-col gap-1 pt-4">
         <NavLink href="/settings" label="Settings" icon="settings" path={path} />
-        {isAdmin ? <NavLink href="/admin" label="Admin" icon="admin" path={path} tag="team" /> : null}
+        {isAdmin ? <NavLink href="/admin" label="Admin console" icon="admin" path={path} tag="team" /> : null}
       </div>
     </div>
   );
@@ -126,7 +126,7 @@ const TITLES: [string, string][] = [
   ["/ledger", "Ledger"],
   ["/brand", "Brand"],
   ["/settings", "Settings"],
-  ["/admin", "Admin"],
+  ["/admin", "Admin console"],
   ["/home", "Home"],
 ];
 

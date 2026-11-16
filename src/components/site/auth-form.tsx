@@ -70,7 +70,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   async function onResend() {
-    if (await sendCode()) setNotice("New code sent. Use the code in the newest email.");
+    if (await sendCode()) setNotice("New link sent. Use the newest email.");
   }
 
   async function onVerify(e: React.FormEvent) {
@@ -114,10 +114,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <div>
           <h2 className="text-[28px] font-semibold tracking-[-0.02em]">Check your email</h2>
           <p className="mt-2 text-[15px] text-stone-500">
-            We sent an email to <b className="text-fg">{email}</b>. Type the code from it here, or just click the link inside. It expires in a few minutes.
+            We sent a sign-in link to <b className="text-fg">{email}</b>. Open the email and click the link: you&apos;ll land back here, signed in. It expires in an hour.
           </p>
+          <p className="mt-2 text-[13px] text-faint">Open it in this browser, on this device.</p>
         </div>
-        <form onSubmit={onVerify} className="flex flex-col gap-3">
+        {/* Our emails carry a link today; the code box stays for when emails also show a 6-digit code. */}
+        <details className="group rounded-xl border border-line px-4 py-3">
+        <summary className="cursor-pointer select-none text-[13px] text-stone-500 hover:text-fg">Got a code instead? Enter it here</summary>
+        <form onSubmit={onVerify} className="mt-3 flex flex-col gap-3">
           <label htmlFor="code" className="text-[13px] text-stone-600">
             Code
           </label>
@@ -126,7 +130,6 @@ export function AuthForm({ mode }: { mode: Mode }) {
             inputMode="numeric"
             autoComplete="one-time-code"
             required
-            autoFocus
             maxLength={10}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/[^0-9 ]/g, ""))}
@@ -137,12 +140,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
             {busy ? "Checking…" : mode === "signup" ? "Create account" : "Log in"}
           </button>
         </form>
+        </details>
         {notice ? <p className="text-sm text-emerald-700">{notice}</p> : null}
         {errorView}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-stone-500">
           <span>Didn&apos;t get it? Check spam.</span>
           <button type="button" onClick={onResend} disabled={busy || cooldown > 0} className="font-medium text-violet-ink disabled:text-faint">
-            {cooldown > 0 ? `Send a new code in ${cooldown}s` : "Send a new code"}
+            {cooldown > 0 ? `Send a new link in ${cooldown}s` : "Send a new link"}
           </button>
         </div>
         <button
