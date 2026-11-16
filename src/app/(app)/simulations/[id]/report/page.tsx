@@ -7,6 +7,8 @@ import { counts, takeaways } from "@/lib/report";
 import { describeTarget, type Target } from "@/lib/engine/audience";
 import { QuestionList, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { PrintButton } from "@/components/share-tools";
+import { Thumb } from "@/components/thumb";
+import { signedUrls } from "@/lib/thumbs";
 import { Badge, Card, DemoBanner, LinkButton, PageHeader, date } from "@/components/ui";
 import { CAMPAIGN_TYPES, GOALS, type GoalKey } from "@/lib/config";
 
@@ -26,7 +28,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
   if (!["done", "capped"].includes(sim.status) || !sim.blind_pick_at) redirect(`/simulations/${id}`);
 
   const [{ data: options }, { data: resultsRaw }, { data: questionsRaw }] = await Promise.all([
-    supabase.from("simulation_options").select("id, label, description, headline, primary_text, offer, language, creatives(kind, name)").eq("simulation_id", id).order("position"),
+    supabase.from("simulation_options").select("id, label, description, headline, primary_text, offer, language, creatives(kind, name, file_path)").eq("simulation_id", id).order("position"),
     supabase.from("sim_results").select("*").eq("simulation_id", id).order("rank"),
     supabase.from("sim_questions").select("*").eq("simulation_id", id).order("created_at", { ascending: false }),
   ]);
@@ -36,7 +38,14 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
   const labelOf = (oid: string) => optionById.get(oid)?.label ?? "Ad";
   const ctxt = (sim.context ?? {}) as { placement?: string; season?: string; competitors?: string };
   const competitors = (ctxt.competitors ?? "").split(/[,;\n]/).map((s) => s.trim()).filter((s) => s.length >= 2).slice(0, 8);
-  const d = await buildDetailedReport(id, results, competitors);
+  const [d, urls] = await Promise.all([
+    buildDetailedReport(id, results, competitors),
+    signedUrls((options ?? []).map((o) => (o.creatives as { file_path?: string | null } | null)?.file_path)),
+  ]);
+  const thumbOf = (oid: string) => {
+    const c = optionById.get(oid)?.creatives as { file_path?: string | null; kind?: string; name?: string } | null;
+    return { url: c?.file_path ? urls.get(c.file_path) : undefined, kind: c?.kind ?? "image", name: c?.name ?? labelOf(oid) };
+  };
   const notes = takeaways(results, labelOf, sim.blind_pick_option_id);
   const top = results[0];
   const close = top.win_chance === null || Number(top.win_chance) < 0.8;
@@ -63,6 +72,33 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
         actions={<><LinkButton href="/reports" variant="secondary">All reports</LinkButton><PrintButton /></>}
       />
       {sim.is_demo ? <DemoBanner /> : null}
+
+      {/* 0. The ads, ranked */}
+      <Card title={`The ${results.length} ads tested, ranked`}>
+        <div className={`grid gap-4 ${results.length <= 2 ? "sm:grid-cols-2" : results.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"}`}>
+          {results.map((r) => {
+            const c = counts(r);
+            const t = thumbOf(r.option_id);
+            const win = r.rank === 1;
+            const mine = sim.blind_pick_option_id === r.option_id;
+            return (
+              <div key={r.option_id} className={`relative rounded-2xl border p-3 ${win ? "border-emerald-400/70 ring-2 ring-emerald-400/30" : "border-line"}`}>
+                <div className="absolute left-5 top-5 z-10 flex gap-1.5">
+                  <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${win ? "bg-emerald-400 text-black" : "bg-black/60 text-white"}`}>{win ? "#1 Winner" : `#${r.rank}`}</span>
+                  {mine ? <span className="inline-flex h-6 items-center rounded-full bg-black/60 px-2.5 text-xs text-white">your pick</span> : null}
+                </div>
+                <Thumb url={t.url} kind={t.kind} name={t.name} size="tall" />
+                <div className="mt-3 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug">{labelOf(r.option_id)}</div>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <MiniStat label="Stopped" value={`${pct(c.n ? c.stopped / c.n : 0)}`} sub={`${c.stopped}/${c.n}`} />
+                  <MiniStat label="Clicked" value={pct1(c.n ? c.clicked / c.n : 0)} sub={`${c.clicked}/${c.n}`} strong={win} />
+                  <MiniStat label="Score" value={String(Math.round(Number(r.score)))} sub={r.win_chance === null || r.win_chance === undefined ? "–" : `${pct(Number(r.win_chance))} win`} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
 
       {/* 1. Summary */}
       <Card title="Summary">
@@ -335,6 +371,15 @@ function Tile({ label, value, hint, small }: { label: string; value: string; hin
       <div className="text-xs text-muted">{label}</div>
       <div className={small ? "mt-1.5 line-clamp-2 text-[15px] font-semibold leading-snug" : "mt-1 text-2xl font-semibold tabular-nums"} title={value}>{value}</div>
       {hint ? <div className="mt-1 truncate text-xs text-faint" title={hint}>{hint}</div> : null}
+    </div>
+  );
+}
+function MiniStat({ label, value, sub, strong }: { label: string; value: string; sub: string; strong?: boolean }) {
+  return (
+    <div className="rounded-xl border border-line px-2 py-2">
+      <div className="text-[11px] text-muted">{label}</div>
+      <div className={`text-lg font-semibold tabular-nums ${strong ? "text-emerald-400" : ""}`}>{value}</div>
+      <div className="text-[11px] tabular-nums text-faint">{sub}</div>
     </div>
   );
 }
