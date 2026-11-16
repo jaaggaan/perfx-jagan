@@ -81,7 +81,7 @@ export async function recordResult(formData: FormData) {
   if (entry && ctr !== null) {
     const { data: after } = await supabase
       .from("ledger_entries")
-      .update({ actual_ctr: ctr, updated_at: new Date().toISOString() })
+      .update({ actual_ctr: ctr / 100, updated_at: new Date().toISOString() }) // ledger stores a fraction; test results store a percent
       .eq("id", entry.id)
       .select("*")
       .single();
