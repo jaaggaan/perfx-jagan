@@ -7,6 +7,8 @@ import type { RoleKey } from "@/lib/config";
 
 export const WS_COOKIE = "perfx_ws";
 export const BRAND_COOKIE = "perfx_brand";
+/** brand = one brand, one view; agency = many client brands; master = founder's own space (real + demo brands). */
+export type WorkspaceKind = "brand" | "agency" | "master";
 
 export type Brand = {
   id: string;
@@ -32,8 +34,8 @@ export type AppContext = {
   userId: string;
   email: string;
   isAdmin: boolean;
-  workspaces: { id: string; name: string; role: RoleKey }[];
-  workspace: { id: string; name: string; role: RoleKey } | null;
+  workspaces: { id: string; name: string; kind: WorkspaceKind; role: RoleKey }[];
+  workspace: { id: string; name: string; kind: WorkspaceKind; role: RoleKey } | null;
   brands: Brand[];
   brand: Brand | null;
   hasConsent: boolean;
@@ -54,15 +56,15 @@ async function loadContext(): Promise<AppContext> {
 
   const [{ data: profile }, { data: memberships }] = await Promise.all([
     supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle(),
-    supabase.from("workspace_members").select("role, workspaces(id, name)").eq("user_id", user.id),
+    supabase.from("workspace_members").select("role, workspaces(id, name, kind)").eq("user_id", user.id),
   ]);
 
   const workspaces = (memberships ?? [])
     .map((m) => {
-      const ws = m.workspaces as unknown as { id: string; name: string } | null;
-      return ws ? { id: ws.id, name: ws.name, role: m.role as RoleKey } : null;
+      const ws = m.workspaces as unknown as { id: string; name: string; kind: WorkspaceKind | null } | null;
+      return ws ? { id: ws.id, name: ws.name, kind: (ws.kind ?? "agency") as WorkspaceKind, role: m.role as RoleKey } : null;
     })
-    .filter((w): w is { id: string; name: string; role: RoleKey } => w !== null);
+    .filter((w): w is { id: string; name: string; kind: WorkspaceKind; role: RoleKey } => w !== null);
 
   const jar = await cookies();
   const wsId = jar.get(WS_COOKIE)?.value;

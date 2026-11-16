@@ -12,14 +12,28 @@ const cookieOpts = { path: "/", httpOnly: true, sameSite: "lax" as const, maxAge
 
 export async function createWorkspace(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
-  const role = String(formData.get("role") ?? "performance_marketer") as RoleKey;
-  if (!name) throw new Error("Workspace name is required");
+  const role = String(formData.get("role") ?? "founder_cmo") as RoleKey;
+  let kind = String(formData.get("kind") ?? "brand");
+  if (!name) throw new Error("Name is required");
   if (!(role in ROLES)) throw new Error("Invalid role");
+  if (!["brand", "agency", "master"].includes(kind)) kind = "brand";
+  const ctx = await getContext().catch(() => null);
+  if (kind === "master" && !ctx?.isAdmin) kind = "agency"; // only the PerfX team gets a master space
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_workspace", { ws_name: name, creator_role: role });
   if (error) throw error;
-  (await cookies()).set(WS_COOKIE, data as string, cookieOpts);
-  (await cookies()).delete(BRAND_COOKIE);
+  const wsId = data as string;
+  const admin = createAdminClient();
+  await admin.from("workspaces").update({ kind }).eq("id", wsId);
+  const jar = await cookies();
+  jar.set(WS_COOKIE, wsId, cookieOpts);
+  jar.delete(BRAND_COOKIE);
+  if (kind === "brand") {
+    // A brand gets one view: the brand is created with the space, no separate "add a brand" step.
+    const { data: brand } = await admin.from("brands").insert({ workspace_id: wsId, name, created_by: (await supabase.auth.getUser()).data.user?.id ?? null }).select("id").single();
+    if (brand) jar.set(BRAND_COOKIE, brand.id, cookieOpts);
+    redirect("/brand");
+  }
   redirect("/brand?new=1");
 }
 

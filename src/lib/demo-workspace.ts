@@ -6,14 +6,15 @@ import { rollUp, type PastRow } from "@/lib/performance";
 import { VERSIONS } from "@/lib/config";
 
 /**
- * Demo workspace for showing PerfX to people (founder, 16 Nov 2026).
+ * Demo brand for showing PerfX to people (founder, 16 Nov 2026). Lives inside the founder's master workspace,
+ * next to the real brands.
  * A FICTIONAL brand with sample past ads, ideal customer, ideas and creatives. The simulations are REAL runs
  * on the real audience pool (so every results screen is genuine engine output); ledger actuals and
  * micro-test numbers are SAMPLE values, marked as such. Admin-only to build, finish or delete.
  */
 
-export const DEMO_NAME = "Demo · Kesar & Clay (sample data)";
-const BRAND = "Kesar & Clay (sample)";
+export const DEMO_BRAND = "Kesar & Clay (sample)";
+const BRAND = DEMO_BRAND;
 
 const CREATIVES = [
   {
@@ -129,23 +130,22 @@ function pastAds() {
 
 export async function findDemo(userId: string) {
   const db = createAdminClient();
-  const { data } = await db.from("workspaces").select("id, name, created_at, brands(id, name)").eq("name", DEMO_NAME).eq("created_by", userId).order("created_at", { ascending: false }).limit(1);
-  const ws = data?.[0];
-  if (!ws) return null;
-  const brand = (ws.brands as unknown as { id: string; name: string }[])?.[0] ?? null;
-  const { data: sims } = brand ? await db.from("simulations").select("id, name, status, done_calls, total_calls, cost_inr").eq("brand_id", brand.id).order("created_at") : { data: [] };
-  const { count: ledger } = brand ? await db.from("ledger_entries").select("id", { count: "exact", head: true }).eq("brand_id", brand.id) : { count: 0 };
-  return { workspaceId: ws.id as string, brandId: brand?.id ?? null, sims: sims ?? [], finished: (ledger ?? 0) > 0 };
+  const { data: mem } = await db.from("workspace_members").select("workspace_id").eq("user_id", userId);
+  const wsIds = (mem ?? []).map((m) => m.workspace_id as string);
+  if (!wsIds.length) return null;
+  const { data } = await db.from("brands").select("id, workspace_id").eq("name", BRAND).in("workspace_id", wsIds).order("created_at", { ascending: false }).limit(1);
+  const brand = data?.[0];
+  if (!brand) return null;
+  const { data: sims } = await db.from("simulations").select("id, name, status, done_calls, total_calls, cost_inr").eq("brand_id", brand.id).order("created_at");
+  const { count: ledger } = await db.from("ledger_entries").select("id", { count: "exact", head: true }).eq("brand_id", brand.id);
+  return { workspaceId: brand.workspace_id as string, brandId: brand.id as string, sims: sims ?? [], finished: (ledger ?? 0) > 0 };
 }
 
-export async function buildDemo(userId: string) {
+export async function buildDemo(userId: string, workspaceId: string) {
   const db = createAdminClient();
   const existing = await findDemo(userId);
-  if (existing) throw new Error("A demo workspace already exists. Delete it first to rebuild.");
-
-  const { data: ws, error: wsErr } = await db.from("workspaces").insert({ name: DEMO_NAME, created_by: userId }).select("id").single();
-  if (wsErr || !ws) throw new Error("Couldn't create the workspace.");
-  await db.from("workspace_members").insert({ workspace_id: ws.id, user_id: userId, role: "founder_cmo" });
+  if (existing) throw new Error("The demo brand already exists. Delete it first to rebuild.");
+  const ws = { id: workspaceId };
 
   const target = {
     customer_type: "b2c" as const,
@@ -217,7 +217,7 @@ export async function buildDemo(userId: string) {
   await createSimulation({ ...common, name: "Offer test · 25% off vs free gift", goal: "test_offer", context: { placement: "Feed" }, options: [opt(CREATIVES[1].name), opt(CREATIVES[4].name)] });
   await createSimulation({ ...common, name: "Angle test · expert vs UGC vs demo", goal: "test_angle", context: { placement: "Reels" }, options: [opt(CREATIVES[3].name), opt(CREATIVES[5].name), opt(CREATIVES[0].name)] });
   await db.from("creatives").update({ status: "simulated" }).eq("brand_id", brand.id);
-  return { workspaceId: ws.id as string, brandId: brand.id as string };
+  return { workspaceId, brandId: brand.id as string };
 }
 
 /** After the runs finish: approvals + ledger (sample actuals), a micro-test, two audience questions, and the AI analysis of past ads. */
@@ -303,5 +303,5 @@ export async function finishDemo(userId: string) {
 export async function deleteDemo(userId: string) {
   const demo = await findDemo(userId);
   if (!demo) return;
-  await createAdminClient().from("workspaces").delete().eq("id", demo.workspaceId).eq("name", DEMO_NAME);
+  await createAdminClient().from("brands").delete().eq("id", demo.brandId).eq("name", BRAND); // cascades its sims, ads, ledger
 }

@@ -15,9 +15,10 @@ async function openWorkspace(workspaceId: string, brandId: string | null) {
 
 export async function buildDemoAction() {
   const ctx = await requireAdmin();
-  let msg = "Demo workspace created. 3 simulations are running in the background (about 10–20 minutes).";
+  let msg = "Demo brand added to this workspace. 3 simulations are running in the background (about 10–20 minutes).";
   try {
-    await buildDemo(ctx.userId);
+    if (!ctx.workspace || ctx.workspace.kind === "brand") throw new Error("Open your master workspace first: the demo brand is added next to your real brands.");
+    await buildDemo(ctx.userId, ctx.workspace.id);
   } catch (e) {
     msg = e instanceof Error ? e.message : "Couldn't build the demo.";
   }
@@ -40,7 +41,7 @@ export async function finishDemoAction() {
 export async function openDemoAction() {
   const ctx = await requireAdmin();
   const demo = await findDemo(ctx.userId);
-  if (!demo) back("No demo workspace yet.");
+  if (!demo) back("No demo brand yet.");
   await openWorkspace(demo!.workspaceId, demo!.brandId);
   redirect("/home");
 }
@@ -48,9 +49,7 @@ export async function openDemoAction() {
 export async function deleteDemoAction() {
   const ctx = await requireAdmin();
   await deleteDemo(ctx.userId);
-  const jar = await cookies();
-  jar.delete(WS_COOKIE);
-  jar.delete(BRAND_COOKIE);
+  (await cookies()).delete(BRAND_COOKIE);
   revalidatePath("/admin");
-  back("Demo workspace deleted.");
+  back("Demo brand deleted.");
 }

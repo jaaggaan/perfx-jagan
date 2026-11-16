@@ -12,9 +12,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await getContext();
   if (!ctx.workspace) redirect("/welcome");
 
+  const isBrandSpace = ctx.workspace.kind === "brand";
   const options = [
     ...ctx.brands.map((b) => ({ value: `${ctx.workspace!.id}:${b.id}`, label: b.name })),
-    { value: `${ctx.workspace.id}:new`, label: "+ Add a brand" },
+    ...(isBrandSpace ? [] : [{ value: `${ctx.workspace.id}:new`, label: "+ Add a brand" }]),
   ];
   const current = ctx.brand ? `${ctx.workspace.id}:${ctx.brand.id}` : `${ctx.workspace.id}:new`;
   const initial = (ctx.email[0] ?? "?").toUpperCase();
@@ -28,10 +29,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Logo />
           <span className="text-lg font-semibold tracking-[-0.02em]">PerfX</span>
         </Link>
-        <div className="flex flex-col gap-1.5">
-          <span className="eyebrow px-1">{ctx.workspace.name}</span>
-          <BrandSelect options={options} current={current} action={switchBrand} />
-        </div>
+        {isBrandSpace ? (
+          <div className="flex flex-col gap-1 px-2">
+            <span className="eyebrow">Brand</span>
+            <span className="truncate text-[15px] font-semibold">{ctx.brand?.name ?? ctx.workspace.name}</span>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <span className="eyebrow px-1">{ctx.workspace.kind === "master" ? "Master · " : "Agency · "}{ctx.workspace.name}</span>
+            <BrandSelect options={options} current={current} action={switchBrand} />
+          </div>
+        )}
         <nav aria-label="Main" className="flex flex-1 flex-col">
           <SideNav isAdmin={ctx.isAdmin} />
         </nav>

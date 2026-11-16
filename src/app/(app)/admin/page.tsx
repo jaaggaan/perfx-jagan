@@ -221,14 +221,14 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
     const demo = await findDemo(ctx.userId);
     const allDone = !!demo && demo.sims.length > 0 && demo.sims.every((x) => ["done", "capped"].includes(String(x.status)));
     body = (
-      <Card title="Demo workspace (for showing PerfX to people)">
+      <Card title="Demo brand (for showing PerfX to people)">
         <p className="mb-4 text-sm text-stone-500">
-          A fictional skincare brand, <b>Kesar &amp; Clay (sample)</b>, with an ideal customer, 6 creatives, 16 past ads, 3 ideas and 3 simulations. The simulations are real runs on the real audience pool (about ₹300–400 of AI in total 🔴). Ledger results and the micro-test are sample numbers, marked as such.
+          A fictional skincare brand, <b>Kesar &amp; Clay (sample)</b>, added to your current workspace next to your real brands, with an ideal customer, 6 creatives, 16 past ads, 3 ideas and 3 simulations. The simulations are real runs on the real audience pool (about ₹300–400 of AI in total 🔴). Ledger results and the micro-test are sample numbers, marked as such.
         </p>
         {msg ? <p className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-900">{msg}</p> : null}
         {!demo ? (
           <form action={buildDemoAction}>
-            <button className="btn-primary rounded-xl px-4 py-2 text-sm font-semibold">Build demo workspace</button>
+            <button className="btn-primary rounded-xl px-4 py-2 text-sm font-semibold">Build demo brand</button>
           </form>
         ) : (
           <div className="space-y-4">
@@ -246,7 +246,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
               </tbody>
             </table>
             <div className="flex flex-wrap gap-2">
-              <form action={openDemoAction}><button className="btn-primary rounded-xl px-4 py-2 text-sm font-semibold">Open demo workspace</button></form>
+              <form action={openDemoAction}><button className="btn-primary rounded-xl px-4 py-2 text-sm font-semibold">Open demo brand</button></form>
               {!demo.finished ? (
                 <form action={finishDemoAction}>
                   <button disabled={!allDone} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-medium disabled:opacity-50" title={allDone ? "" : "Waits for all 3 simulations to finish"}>Finish demo (ledger, micro-test, questions, analysis)</button>
@@ -254,7 +254,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
               ) : <Badge tone="green">finished</Badge>}
               <form action={deleteDemoAction}><button className="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Delete demo</button></form>
             </div>
-            <p className="text-xs text-stone-500">To switch back to your real workspace, use the workspace switcher in the top bar.</p>
+            <p className="text-xs text-stone-500">Switch between the demo and your real brands from the brand picker in the sidebar.</p>
           </div>
         )}
       </Card>
@@ -343,7 +343,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
           { key: "personas", label: "Population", href: "/admin?tab=personas" },
           { key: "versions", label: "Versions", href: "/admin?tab=versions" },
           { key: "access", label: "Access", href: "/admin?tab=access" },
-          { key: "demo", label: "Demo workspace", href: "/admin?tab=demo" },
+          { key: "demo", label: "Demo brand", href: "/admin?tab=demo" },
           { key: "leads", label: "Website requests", href: "/admin?tab=leads" },
         ]}
       />
