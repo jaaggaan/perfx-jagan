@@ -100,7 +100,7 @@ export async function suggestFromWebsite() {
   try {
     const url = new URL(/^https?:\/\//.test(site!) ? site! : `https://${site}`);
     if (!/^https?:$/.test(url.protocol) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(url.hostname)) throw new Error("bad host");
-    const res = await fetch(url, { headers: { "user-agent": "PerfX/1.0 (+https://perfx-app.vercel.app)" }, signal: AbortSignal.timeout(12000) });
+    const res = await fetch(url, { headers: { "user-agent": "PerfX/1.0 (+https://perfx.digimuse.in)" }, signal: AbortSignal.timeout(12000) });
     const html = await res.text();
     text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 9000);
   } catch {

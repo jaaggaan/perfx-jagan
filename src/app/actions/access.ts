@@ -40,7 +40,7 @@ export async function grantAccess(_prev: AccessState, form: FormData): Promise<A
     ok: true,
     message: mail.sent
       ? `Access given to ${email}. We emailed them a welcome with the login link; they sign in with a one-time code.`
-      : `Access given to ${email}. Email isn't set up yet, so send them the login link yourself: perfx-app.vercel.app/login`,
+      : `Access given to ${email}. Email isn't set up yet, so send them the login link yourself: perfx.digimuse.in/login`,
   };
 }
 

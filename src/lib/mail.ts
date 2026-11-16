@@ -5,7 +5,7 @@ import "server-only";
  * so the app keeps working before email is configured. Never throws: email is best effort.
  */
 const FROM = process.env.MAIL_FROM ?? "PerfX <login@perfx.digimuse.in>";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://perfx-app.vercel.app";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://perfx.digimuse.in";
 
 export async function sendMail(to: string | string[], subject: string, html: string, text: string) {
   const key = process.env.RESEND_API_KEY;
