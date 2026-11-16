@@ -46,7 +46,7 @@ export function welcomeEmail(email: string, name?: string | null) {
 export function newRequestEmail(to: string[], r: { name: string; email: string; company?: string | null; topic?: string | null; message?: string | null }) {
   return sendMail(
     to,
-    `New ${r.topic === "access" ? "access request" : "website message"}: ${r.name}${r.company ? ` (${r.company})` : ""}`,
+    `New ${r.topic === "access" ? "access request" : r.topic === "production" ? "production request" : "website message"}: ${r.name}${r.company ? ` (${r.company})` : ""}`,
     shell(`<p><b>${esc(r.name)}</b> · ${esc(r.email)}${r.company ? ` · ${esc(r.company)}` : ""}</p>
       ${r.message ? `<p style="white-space:pre-wrap;color:#444">${esc(r.message)}</p>` : ""}
       <p><a href="${APP_URL}/admin?tab=leads" style="display:inline-block;background:#6d5cf5;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600">Review and give access</a></p>`),

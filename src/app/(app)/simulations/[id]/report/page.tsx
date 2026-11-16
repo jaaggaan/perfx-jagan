@@ -134,10 +134,18 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
       {/* 2. What to do */}
       <Card title="What to do next">
         <div className="grid gap-3 md:grid-cols-3">
-          <Action tone="good" title={close ? "Run (close race: test both live)" : "Run"} items={run.map((r) => labelOf(r.option_id))} />
-          <Action tone="info" title="Rework" items={rework.map((a) => `${labelOf(a.optionId)}: ${a.quadrant.advice}`)} empty="Nothing to rework." />
-          <Action tone="bad" title="Drop" items={drop.map((a) => labelOf(a.optionId))} empty="Nothing to drop." />
+          <Action tone="good" title={ownClose ? "Run (close race: test both live)" : "Run"} items={run.map((r) => ({ text: labelOf(r.option_id), href: `/simulations/${id}/brief?kind=variations&option=${r.option_id}`, cta: "Brief: 3 variations" }))} empty="No ad of yours to run yet." />
+          <Action tone="info" title="Rework" items={rework.map((a) => ({ text: `${labelOf(a.optionId)}: ${a.quadrant.advice}`, href: `/simulations/${id}/brief?kind=fix&option=${a.optionId}`, cta: "Brief: fixed version" }))} empty="Nothing to rework." />
+          <Action tone="bad" title="Drop" items={drop.map((a) => ({ text: labelOf(a.optionId) }))} empty="Nothing to drop." />
         </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
+          <div className="text-sm">
+            <span className="font-semibold">Try a new angle</span>
+            <span className="text-muted"> · a brief built on what made people pass</span>
+          </div>
+          <Link href={`/simulations/${id}/brief?kind=new_angle`} className="inline-flex h-9 items-center rounded-xl border border-line-strong px-3 text-xs font-medium hover:bg-stone-100">Brief: new angles</Link>
+        </div>
+        <p className="mt-2 text-xs text-faint">Briefs are direction for your designer. You can also have our team make the ads from the brief page.</p>
       </Card>
 
       {comps.length && own.length ? (
@@ -460,12 +468,21 @@ function TooFew({ v }: { v: number }) {
 function Num({ v, of, strong }: { v: number; of?: number; strong?: boolean }) {
   return <td className={`whitespace-nowrap text-right tabular-nums ${strong ? "font-semibold" : ""}`}>{v}{of ? <span className="ml-1 text-xs font-normal text-faint">{Math.round((v / of) * 100)}%</span> : null}</td>;
 }
-function Action({ tone, title, items, empty }: { tone: "good" | "bad" | "info"; title: string; items: string[]; empty?: string }) {
+function Action({ tone, title, items, empty }: { tone: "good" | "bad" | "info"; title: string; items: { text: string; href?: string; cta?: string }[]; empty?: string }) {
   const border = tone === "good" ? "border-emerald-400/40" : tone === "bad" ? "border-rose-400/40" : "border-sky-400/40";
   return (
     <div className={`rounded-2xl border p-4 ${border}`}>
       <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><span className={`h-2 w-2 rounded-full ${DOT[tone]}`} />{title}</div>
-      {items.length ? <ul className="space-y-1.5 text-sm">{items.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="text-sm text-muted">{empty}</p>}
+      {items.length ? (
+        <ul className="space-y-2.5 text-sm">
+          {items.map((t, i) => (
+            <li key={i}>
+              <div>{t.text}</div>
+              {t.href ? <Link href={t.href} className="mt-1.5 inline-flex h-8 items-center rounded-lg border border-line-strong px-2.5 text-xs font-medium hover:bg-stone-100">{t.cta} →</Link> : null}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-muted">{empty}</p>}
     </div>
   );
 }
