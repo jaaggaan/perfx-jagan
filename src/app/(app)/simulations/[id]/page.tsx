@@ -8,6 +8,7 @@ import { RunProgress } from "@/components/run-progress";
 import { askAudienceAction, cancelSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
 import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { CopyLink, PrintButton } from "@/components/share-tools";
+import { SimReport } from "@/components/sim-report";
 import { MAX_QUESTIONS_PER_SIM } from "@/lib/config";
 import { hasSignal, MIN_STOPS, stopsOf } from "@/lib/signal";
 import { Badge, Button, Card, DemoBanner, LinkButton, PageHeader, date, inr } from "@/components/ui";
@@ -117,6 +118,9 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
               check the target on the Audience step, or test ads closer to what this audience cares about.
             </div>
           ) : null}
+          <Card title="Report">
+            <SimReport results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} people={sim.agents_per_run} optionsCount={options?.length ?? results.length} />
+          </Card>
           <Card>
             <PickComparison results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} blindPickSkipped={!sim.blind_pick_option_id} />
           </Card>

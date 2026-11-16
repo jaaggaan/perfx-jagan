@@ -32,6 +32,11 @@ const I = {
       <path d="M21 3 14.5 21l-4.5-7-7-4.5z" />
     </>
   ),
+  reports: (
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </>
+  ),
   ledger: (
     <>
       <path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z" />
@@ -63,6 +68,7 @@ const MAIN: { href: string; label: string; icon: IconKey }[] = [
   { href: "/simulations", label: "Simulations", icon: "simulations" },
   { href: "/creative", label: "Ad Creative", icon: "creative" },
   { href: "/deploy", label: "Deploy", icon: "deploy" },
+  { href: "/reports", label: "Reports", icon: "reports" },
   { href: "/ledger", label: "Ledger", icon: "ledger" },
   { href: "/brand", label: "Brand", icon: "brand" },
 ];
@@ -116,6 +122,7 @@ const TITLES: [string, string][] = [
   ["/creative", "Ad Creative"],
   ["/discovery", "Discovery"],
   ["/deploy", "Deploy"],
+  ["/reports", "Reports"],
   ["/ledger", "Ledger"],
   ["/brand", "Brand"],
   ["/settings", "Settings"],
