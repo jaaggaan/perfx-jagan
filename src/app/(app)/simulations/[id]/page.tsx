@@ -62,6 +62,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
             <>
               <LinkButton href={`/creative/studio?from=${sim.id}`} variant="secondary">Brief from winner</LinkButton>
               <LinkButton href={`/deploy?sim=${sim.id}`} variant="secondary">Plan micro-test</LinkButton>
+              {showResults ? <LinkButton href={`/simulations/${sim.id}/report`}>Detailed report</LinkButton> : null}
               {showResults ? <PrintButton /> : null}
             </>
           ) : isRunning && can(ctx, "run_simulations") ? (
@@ -118,7 +119,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
               check the target on the Audience step, or test ads closer to what this audience cares about.
             </div>
           ) : null}
-          <Card title="Report">
+          <Card title="Report" actions={<LinkButton href={`/simulations/${sim.id}/report`} variant="secondary">Open detailed report →</LinkButton>}>
             <SimReport results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} people={sim.agents_per_run} optionsCount={options?.length ?? results.length} />
           </Card>
           <Card>

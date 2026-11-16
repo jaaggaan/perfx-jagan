@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            <span className="eyebrow px-1">{ctx.workspace.kind === "master" ? "Master · " : "Agency · "}{ctx.workspace.name}</span>
+            <span className="eyebrow truncate px-1">{/master|agency/i.test(ctx.workspace.name) ? ctx.workspace.name : `${ctx.workspace.kind === "master" ? "Master" : "Agency"} · ${ctx.workspace.name}`}</span>
             <BrandSelect options={options} current={current} action={switchBrand} />
           </div>
         )}

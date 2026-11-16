@@ -90,7 +90,7 @@ export default async function ReportsPage() {
         <div className="overflow-x-auto">
           <table className="table min-w-[900px]">
             <thead>
-              <tr><th>Test</th><th>Goal</th><th className="text-right">People</th><th>Winner</th><th className="text-right">Would click</th><th className="text-right">Lead vs #2</th><th>How sure</th><th>Your pick</th><th>Date</th></tr>
+              <tr><th>Test</th><th>Goal</th><th className="text-right">People</th><th>Winner</th><th className="text-right">Would click</th><th className="text-right">Lead vs #2</th><th>How sure</th><th>Your pick</th><th>Date</th><th className="text-right">Report</th></tr>
             </thead>
             <tbody>
               {all.map(({ s, results, labelOf, h, visible }) => {
@@ -106,12 +106,13 @@ export default async function ReportsPage() {
                         <td className="text-right tabular-nums">{h.clicks} of {h.n} <span className="text-xs text-faint">{(h.clickRate * 100).toFixed(1)}%</span></td>
                         <td className="text-right tabular-nums">{h.lead === null ? "–" : h.lead < 1.05 ? "tie" : `${h.lead.toFixed(1)}×`}</td>
                         <td>{h.winChance === null ? <Badge tone="red">not enough</Badge> : h.winChance >= 0.95 ? <Badge tone="green">clear</Badge> : h.winChance >= 0.8 ? <Badge tone="indigo">likely</Badge> : <Badge tone="amber">close race</Badge>}</td>
-                        <td className="text-muted">{s.blind_pick_option_id ? (mine?.rank === 1 ? "matched" : `came #${mine?.rank ?? "–"}`) : "skipped"}</td>
+                        <td className="whitespace-nowrap text-muted">{s.blind_pick_option_id ? (mine?.rank === 1 ? "matched" : `came #${mine?.rank ?? "–"}`) : "skipped"}</td>
                       </>
                     ) : (
                       <td colSpan={5}><Link href={`/simulations/${s.id}`} className="text-amber-500 hover:underline">Make your pick to see the result</Link></td>
                     )}
-                    <td className="text-muted">{date(s.created_at)}</td>
+                    <td className="whitespace-nowrap text-muted">{date(s.created_at)}</td>
+                    <td className="text-right">{visible ? <Link href={`/simulations/${s.id}/report`} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-3 text-xs font-medium hover:bg-stone-100">Detailed report →</Link> : null}</td>
                   </tr>
                 );
               })}

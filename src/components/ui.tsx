@@ -49,7 +49,7 @@ const badgeStyles = {
 };
 
 export function Badge({ children, tone = "gray" }: { children: ReactNode; tone?: keyof typeof badgeStyles }) {
-  return <span className={`inline-flex h-[22px] items-center rounded-full px-2.5 text-xs font-medium ${badgeStyles[tone]}`}>{children}</span>;
+  return <span className={`inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${badgeStyles[tone]}`}>{children}</span>;
 }
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {

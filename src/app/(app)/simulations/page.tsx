@@ -57,7 +57,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
         <div className="glass overflow-x-auto rounded-2xl p-2">
           <table className="table min-w-[860px]">
             <thead>
-              <tr><th>Simulation</th><th>Goal</th><th>Status</th><th>Audience&apos;s pick</th><th>Win chance</th>{ctx.isAdmin ? <><th>People</th><th>AI cost</th></> : null}<th>Date</th></tr>
+              <tr><th>Simulation</th><th>Goal</th><th>Status</th><th>Audience&apos;s pick</th><th>Win chance</th>{ctx.isAdmin ? <><th>People</th><th>AI cost</th></> : null}<th>Date</th><th className="text-right">Report</th></tr>
             </thead>
             <tbody>
               {shown.map((s) => {
@@ -75,9 +75,10 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
                     <td className="text-muted">{GOALS[s.goal as GoalKey]}</td>
                     <td><Badge tone={st.tone}>{st.t}</Badge></td>
                     <td className="max-w-56 truncate">{hidden ? <span className="text-faint">Hidden until you pick</span> : !clear && top ? <span className="text-faint">No clear winner</span> : top?.simulation_options?.label ?? "–"}</td>
-                    <td className="font-mono">{!hidden && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
+                    <td className="whitespace-nowrap font-mono">{!hidden && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
                     {ctx.isAdmin ? <><td className="font-mono">{s.agents_per_run ?? "–"}</td><td className="font-mono text-xs text-faint">{inr(s.cost_inr, 2)}</td></> : null}
-                    <td className="text-faint">{date(s.created_at)}</td>
+                    <td className="whitespace-nowrap text-faint">{date(s.created_at)}</td>
+                    <td className="text-right">{["done", "capped"].includes(s.status) && !hidden ? <Link href={`/simulations/${s.id}/report`} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-3 text-xs font-medium hover:bg-stone-100">Detailed report →</Link> : <span className="text-faint">–</span>}</td>
                   </tr>
                 );
               })}
