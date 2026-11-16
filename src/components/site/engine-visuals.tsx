@@ -384,9 +384,9 @@ function inrShort(v: number) {
   return `₹${Math.round(v).toLocaleString("en-IN")}`;
 }
 
-// Industry benchmark: CreativeX's analysis of ~890,000 ads found ~55% of digital media spend sat behind
-// under-optimised creative (2020–21). Fixed, not a user guess (founder, 16 Nov 2026).
-const BENCHMARK = 0.55;
+// Industry benchmark: Rakuten Marketing survey of ~1,000 marketers worldwide: on average 26% of budget is
+// lost on what doesn't work. Neutral source (not a competitor), overall budget framing (founder, 16 Nov 2026).
+const BENCHMARK = 0.26;
 
 export function BudgetCalculator() {
   const [spend, setSpend] = useState(10); // ₹ lakh / month
@@ -402,15 +402,15 @@ export function BudgetCalculator() {
           <input type="range" min={1} max={100} value={spend} onChange={(e) => setSpend(+e.target.value)} className="mt-3 w-full accent-[#7b68f5]" />
         </label>
         <div className="flex items-baseline gap-3 rounded-xl border border-line px-4 py-3">
-          <span className="font-mono text-[22px] font-semibold text-fg">55%</span>
-          <span className="text-[13px] leading-snug text-muted">of digital ad spend runs behind under-performing creative, industry-wide</span>
+          <span className="font-mono text-[22px] font-semibold text-fg">26%</span>
+          <span className="text-[13px] leading-snug text-muted">of ad budgets is lost on ads that don&apos;t work, marketers admit</span>
         </div>
       </div>
       <div className="flex flex-col justify-center rounded-xl border border-line bg-[#090a10] p-6">
-        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Your budget at risk</span>
+        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Lost on bad ads</span>
         <span className="mt-2 bg-gradient-to-r from-[#a99cff] to-[#3ddcff] bg-clip-text text-[44px] font-semibold tracking-[-0.02em] text-transparent">{inrShort(monthly)}</span>
         <span className="font-mono text-[12px] text-muted">per month · {inrShort(monthly * 12)} a year</span>
-        <span className="mt-4 text-[11px] text-faint">Benchmark: CreativeX study of ~890K ads.</span>
+        <span className="mt-4 text-[11px] text-faint">Benchmark: global survey of 1,000 marketers.</span>
       </div>
     </div>
   );
