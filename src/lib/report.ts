@@ -26,7 +26,13 @@ const SEG_LABEL: Record<string, string> = {
   female: "women", male: "men", tier1: "Tier 1 cities", tier2: "Tier 2 cities", tier3: "Tier 3 towns", rural: "rural areas",
   metro: "metros", low: "price-sensitive buyers", medium: "mid price-sensitivity buyers", high: "very price-sensitive buyers",
 };
-const segName = (key: string, v: string) => (key === "price_sensitivity" ? SEG_LABEL[v] ?? `${v} price sensitivity` : SEG_LABEL[v.toLowerCase()] ?? v.replace(/_/g, " "));
+const segName = (key: string, v: string) => {
+  if (key === "price_sensitivity") return SEG_LABEL[v] ?? `${v} price sensitivity`;
+  const k = v.toLowerCase().replace(/[\s_-]/g, "");
+  if (/^tier[123]$/.test(k)) return SEG_LABEL[k];
+  return SEG_LABEL[k] ?? v.replace(/_/g, " ");
+};
+const clicks = (n: number) => `${n} click${n === 1 ? "" : "s"}`;
 const STATE_LABEL: Record<string, string> = { cold: "new to the brand", warm: "know the brand", past_buyer: "past buyers" };
 
 export type Takeaway = { tone: "good" | "bad" | "info"; text: string };
@@ -93,7 +99,7 @@ export function takeaways(results: ResultRow[], labelOf: (id: string) => string,
   // 7. Your pick
   if (blindPickId) {
     const mine = results.find((r) => r.option_id === blindPickId);
-    if (mine) out.push({ tone: mine.rank === 1 ? "good" : "info", text: mine.rank === 1 ? "Your pick matched the audience's winner." : `Your pick, ${labelOf(mine.option_id)}, came #${mine.rank} of ${results.length} (${counts(mine).clicked} clicks vs ${t.clicked} for the winner).` });
+    if (mine) out.push({ tone: mine.rank === 1 ? "good" : "info", text: mine.rank === 1 ? "Your pick matched the audience's winner." : `Your pick, ${labelOf(mine.option_id)}, came #${mine.rank} of ${results.length} (${clicks(counts(mine).clicked)} vs ${t.clicked} for the winner).` });
   }
   return out;
 }

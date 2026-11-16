@@ -104,7 +104,7 @@ export default async function ReportsPage() {
                       <>
                         <td className="max-w-[14rem] truncate" title={h.winner}>{h.winner}</td>
                         <td className="text-right tabular-nums">{h.clicks} of {h.n} <span className="text-xs text-faint">{(h.clickRate * 100).toFixed(1)}%</span></td>
-                        <td className="text-right tabular-nums">{h.lead ? `${h.lead.toFixed(1)}×` : "–"}</td>
+                        <td className="text-right tabular-nums">{h.lead === null ? "–" : h.lead < 1.05 ? "tie" : `${h.lead.toFixed(1)}×`}</td>
                         <td>{h.winChance === null ? <Badge tone="red">not enough</Badge> : h.winChance >= 0.95 ? <Badge tone="green">clear</Badge> : h.winChance >= 0.8 ? <Badge tone="indigo">likely</Badge> : <Badge tone="amber">close race</Badge>}</td>
                         <td className="text-muted">{s.blind_pick_option_id ? (mine?.rank === 1 ? "matched" : `came #${mine?.rank ?? "–"}`) : "skipped"}</td>
                       </>

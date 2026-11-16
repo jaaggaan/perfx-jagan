@@ -9,12 +9,13 @@ export function SimReport({ results, labelOf, blindPickId, people, optionsCount 
   const rows = results.map((r) => ({ r, c: counts(r) }));
   const top = rows[0];
   const reactions = rows.reduce((s, x) => s + x.c.n, 0);
+  const minN = Math.min(...rows.map((x) => x.c.n)), maxN = Math.max(...rows.map((x) => x.c.n));
   const notes = takeaways(results, labelOf, blindPickId);
   const keys = ["n", "stopped", "watched", "clicked", "carted", "bought"] as const;
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="People in the test" value={people.toLocaleString("en-IN")} hint={`each saw all ${optionsCount} ads`} />
+        <Tile label="People in the test" value={people.toLocaleString("en-IN")} hint={minN === maxN ? `${minN} reacted to each of ${optionsCount} ads` : `${minN}–${maxN} reacted per ad (some answers failed)`} />
         <Tile label="Reactions collected" value={reactions.toLocaleString("en-IN")} hint="one per person per ad" />
         <Tile label="Winner would click" value={`${top.c.clicked} of ${top.c.n}`} hint={labelOf(top.r.option_id)} />
         <Tile label="Sure of the winner" value={top.r.win_chance === null || top.r.win_chance === undefined ? "Not enough" : `${Math.round(Number(top.r.win_chance) * 100)}%`} hint="of 400 re-draws" />
