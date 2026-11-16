@@ -81,7 +81,11 @@ function StageBars({ s, goal, buySource }: { s: Record<StageKey, number> | null;
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-200">
               <div className={`h-full rounded-full ${used ? STAGE_COLOR[st.key] : "bg-stone-300"}`} style={{ width: `${v}%` }} />
             </div>
-            <span className={`w-7 text-right font-mono tabular-nums ${used ? "" : "text-faint"}`}>{n0(v)}</span>
+            {st.key === "buy" && v < 1 ? (
+              <span className="whitespace-nowrap text-right text-[10px] text-faint" title="Almost nobody said they would buy, so there is too little to compare">too few to call</span>
+            ) : (
+              <span className={`w-7 text-right font-mono tabular-nums ${used ? "" : "text-faint"}`}>{n0(v)}</span>
+            )}
           </div>
         );
       })}
@@ -162,7 +166,7 @@ export function PickComparison({ results, labelOf, blindPickId, blindPickSkipped
         <div className="eyebrow">The audience&apos;s pick</div>
         <div className="mt-1 text-[15px] font-semibold text-lime-ink">{hasSignal(results) ? labelOf(top.option_id) : "No clear winner"}</div>
         <div className="mt-0.5 text-xs text-faint">
-          Score {n0(top.score)} ({n0(top.score_low)}–{n0(top.score_high)}){top.win_chance !== null ? ` · #1 in ${pct(top.win_chance, 0)} of re-draws` : ""}
+          Overall score {n0(top.score)}/100 ({n0(top.score_low)}–{n0(top.score_high)}){top.win_chance !== null ? ` · wins ${pct(top.win_chance, 0)} of re-runs` : ""}
         </div>
       </div>
       <p className="ml-auto max-w-md text-[13px] leading-relaxed text-muted">
@@ -198,8 +202,8 @@ export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { r
             <div className="mt-3 line-clamp-2 text-sm font-medium">{labelOf(r.option_id)}</div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-3xl font-semibold tracking-[-0.03em]">{n0(r.score)}</span>
-              <span className="font-mono text-xs text-faint">range {n0(r.score_low)}–{n0(r.score_high)}</span>
-              {r.win_chance ? <span className="ml-auto font-mono text-xs text-indigo-700">{pct(r.win_chance, 0)} win</span> : null}
+              <span className="text-xs text-faint" title="Overall score from 0 to 100: stopping, watching, clicking and buying, weighted by the test's goal">/100 · range {n0(r.score_low)}–{n0(r.score_high)}</span>
+              {r.win_chance ? <span className="ml-auto whitespace-nowrap text-xs text-indigo-700" title="How often this ad came first when we re-ran the result 400 times">wins {pct(r.win_chance, 0)} of re-runs</span> : null}
             </div>
             <div className="relative mb-3 mt-2 h-1.5 rounded-full bg-stone-200" aria-hidden="true">
               <div className="absolute inset-y-0 rounded-full bg-indigo-200" style={{ left: `${Number(r.score_low ?? r.score)}%`, width: `${Math.max(1, Number(r.score_high ?? r.score) - Number(r.score_low ?? r.score))}%` }} />

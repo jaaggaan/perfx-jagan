@@ -4,34 +4,34 @@ import { Section } from "@/components/site/site-chrome";
 
 export const metadata: Metadata = { title: "Pricing · PerfX", description: "Early-access plans for Indian brands and agencies." };
 
-// Prices are not public yet (founder decision pending): every plan says "Talk to us".
+// Prices are not public (founder, 16 Nov 2026): every plan is "Custom", connect for a quote.
 const PLANS = [
   {
     name: "Pilot",
     for: "Try it on real campaigns",
-    price: "Talk to us",
+    price: "Custom",
     cta: { label: "Apply for a pilot", href: "/contact?topic=pilot" },
     features: ["Live ad tests", "Ranked reports + why", "Checked vs real results", "Set up with our team"],
   },
   {
     name: "Growth",
     for: "New ads every week",
-    price: "Talk to us",
+    price: "Custom",
     highlight: true,
-    cta: { label: "Book a demo", href: "/contact?topic=growth" },
+    cta: { label: "Get a quote", href: "/contact?topic=growth" },
     features: ["Everything in Pilot", "Monthly test runs", "Winning ads made for you", "Your accuracy record"],
   },
   {
     name: "Agency",
     for: "Run many brands",
-    price: "Talk to us",
-    cta: { label: "Contact us", href: "/contact?topic=agency" },
+    price: "Custom",
+    cta: { label: "Get a quote", href: "/contact?topic=agency" },
     features: ["Many brands, one place", "Team seats", "Client-ready reports", "Priority support"],
   },
 ];
 
 const FAQ = [
-  ["Why no prices?", "Early access. Tell us your ad spend and we'll quote."],
+  ["Why no prices?", "Every brand is different. Tell us your ad spend and goals, and we will send a quote."],
   ["Can I sign up myself?", "Invite-only for now. Request access."],
   ["Do I need to connect Meta?", "Optional. It lets us learn from your past ads."],
 ];
@@ -60,6 +60,7 @@ export default function PricingPage() {
             </div>
             <p className="mt-1.5 text-[14px] text-muted">{p.for}</p>
             <p className="mt-6 text-[28px] font-semibold tracking-[-0.02em]">{p.price}</p>
+            <p className="mt-1 text-[13px] text-faint">Connect with us for a quote</p>
             <ul className="mt-6 flex flex-1 flex-col gap-2.5 text-[14px]">
               {p.features.map((f) => (
                 <li key={f} className="flex gap-2">

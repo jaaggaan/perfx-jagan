@@ -62,6 +62,8 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
   const drop = d.ads.filter((a) => !run.some((r) => r.option_id === a.optionId) && a.quadrant.tone === "bad");
 
   const dims = [...new Set(d.segments.map((s) => s.dim))];
+  const tooFewCart = results.every((r) => counts(r).carted < 3);
+  const tooFewBuy = results.every((r) => counts(r).bought < 3);
 
   return (
     <div className="space-y-6">
@@ -91,8 +93,8 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
                 <div className="mt-3 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug">{labelOf(r.option_id)}</div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <MiniStat label="Stopped" value={`${pct(c.n ? c.stopped / c.n : 0)}`} sub={`${c.stopped}/${c.n}`} />
-                  <MiniStat label="Clicked" value={pct1(c.n ? c.clicked / c.n : 0)} sub={`${c.clicked}/${c.n}`} strong={win} />
-                  <MiniStat label="Score" value={String(Math.round(Number(r.score)))} sub={r.win_chance === null || r.win_chance === undefined ? "–" : `${pct(Number(r.win_chance))} win`} />
+                  <MiniStat label="Would click" value={pct1(c.n ? c.clicked / c.n : 0)} sub={`${c.clicked}/${c.n}`} strong={win} />
+                  <MiniStat label="Overall score" value={`${Math.round(Number(r.score))}`} sub={r.win_chance === null || r.win_chance === undefined ? "out of 100" : `wins ${pct(Number(r.win_chance))} of re-runs`} />
                 </div>
               </div>
             );
@@ -106,8 +108,8 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
           <Tile label="People" value={String(d.people)} hint={`${d.reactions.toLocaleString("en-IN")} reactions`} />
           <Tile label="Ads tested" value={String(results.length)} />
           <Tile label="Winner" value={labelOf(top.option_id)} small />
-          <Tile label="Winner clicks" value={`${counts(top).clicked} of ${counts(top).n}`} hint={pct1(Number(top.click_rate))} />
-          <Tile label="How sure" value={top.win_chance === null ? "Not enough" : pct(Number(top.win_chance))} hint="first in this share of 400 re-draws" />
+          <Tile label="Would click the winner" value={`${counts(top).clicked} of ${counts(top).n}`} hint={pct1(Number(top.click_rate))} />
+          <Tile label="How sure" value={top.win_chance === null ? "Not enough" : pct(Number(top.win_chance))} hint="winner wins this share of 400 re-runs" />
         </div>
         <ul className="mt-5 space-y-2">
           {notes.map((n, i) => (
@@ -140,7 +142,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
         <div className="overflow-x-auto">
           <table className="table min-w-[860px]">
             <thead>
-              <tr><th>#</th><th>Ad</th><th>Format</th><th>Language</th><th className="text-right">Saw</th><th className="text-right">Stopped</th><th className="text-right">Watched</th><th className="text-right">Clicked</th><th className="text-right">Cart</th><th className="text-right">Buy</th><th className="text-right">Score</th></tr>
+              <tr><th>#</th><th>Ad</th><th>Format</th><th>Language</th><th className="text-right">Saw</th><th className="text-right">Stopped</th><th className="text-right">Watched</th><th className="text-right">Clicked</th><th className="text-right">Cart</th><th className="text-right">Buy</th><th className="text-right" title="0–100, combining the steps by the test's goal">Overall score</th></tr>
             </thead>
             <tbody>
               {results.map((r) => {
@@ -155,8 +157,8 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
                     <Num v={c.stopped} of={c.n} />
                     <Num v={c.watched} of={c.n} />
                     <Num v={c.clicked} of={c.n} strong />
-                    <Num v={c.carted} of={c.n} />
-                    <Num v={c.bought} of={c.n} />
+                    {tooFewCart ? <TooFew v={c.carted} /> : <Num v={c.carted} of={c.n} />}
+                    {tooFewBuy ? <TooFew v={c.bought} /> : <Num v={c.bought} of={c.n} />}
                     <td className="whitespace-nowrap text-right tabular-nums">{Math.round(Number(r.score))}<span className="ml-1 text-xs text-faint">{r.score_low !== null && r.score_high !== null ? `${Math.round(Number(r.score_low))}–${Math.round(Number(r.score_high))}` : ""}</span></td>
                   </tr>
                 );
@@ -385,6 +387,9 @@ function MiniStat({ label, value, sub, strong }: { label: string; value: string;
 }
 function Fact({ label, value }: { label: string; value: string }) {
   return <div><div className="text-xs text-muted">{label}</div><div className="mt-0.5">{value}</div></div>;
+}
+function TooFew({ v }: { v: number }) {
+  return <td className="whitespace-nowrap text-right text-xs text-faint" title="Too few people reached this step to compare the ads">too few ({v})</td>;
 }
 function Num({ v, of, strong }: { v: number; of?: number; strong?: boolean }) {
   return <td className={`whitespace-nowrap text-right tabular-nums ${strong ? "font-semibold" : ""}`}>{v}{of ? <span className="ml-1 text-xs font-normal text-faint">{Math.round((v / of) * 100)}%</span> : null}</td>;

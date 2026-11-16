@@ -12,13 +12,15 @@ export function SimReport({ results, labelOf, blindPickId, people, optionsCount 
   const minN = Math.min(...rows.map((x) => x.c.n)), maxN = Math.max(...rows.map((x) => x.c.n));
   const notes = takeaways(results, labelOf, blindPickId);
   const keys = ["n", "stopped", "watched", "clicked", "carted", "bought"] as const;
+  // Under 3 people at a step across every ad, the step can't separate the ads: say so instead of a row of zeros
+  const tooFew = (k: (typeof keys)[number]) => (k === "carted" || k === "bought") && rows.every(({ c }) => c[k] < 3);
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label="People in the test" value={people.toLocaleString("en-IN")} hint={minN === maxN ? `${minN} reacted to each of ${optionsCount} ads` : `${minN}–${maxN} reacted per ad (some answers failed)`} />
         <Tile label="Reactions collected" value={reactions.toLocaleString("en-IN")} hint="one per person per ad" />
-        <Tile label="Winner would click" value={`${top.c.clicked} of ${top.c.n}`} hint={labelOf(top.r.option_id)} />
-        <Tile label="Sure of the winner" value={top.r.win_chance === null || top.r.win_chance === undefined ? "Not enough" : `${Math.round(Number(top.r.win_chance) * 100)}%`} hint="of 400 re-draws" />
+        <Tile label="Would click the winner" value={`${top.c.clicked} of ${top.c.n}`} hint={labelOf(top.r.option_id)} />
+        <Tile label="Sure of the winner" value={top.r.win_chance === null || top.r.win_chance === undefined ? "Not enough" : `${Math.round(Number(top.r.win_chance) * 100)}%`} hint="the winner wins this share of 400 re-runs" />
       </div>
 
       <div>
@@ -49,9 +51,11 @@ export function SimReport({ results, labelOf, blindPickId, people, optionsCount 
                   <td className="font-mono">{r.rank}</td>
                   <td className="max-w-[16rem] truncate font-medium" title={labelOf(r.option_id)}>{labelOf(r.option_id)}</td>
                   {keys.map((k) => (
-                    <td key={k} className="text-right tabular-nums">
+                    <td key={k} className="whitespace-nowrap text-right tabular-nums">
+                      {tooFew(k) ? <span className="text-xs text-faint" title="Too few people reached this step to compare the ads">too few ({c[k]})</span> : <>
                       {c[k]}
                       {k !== "n" && c.n ? <span className="ml-1 text-xs text-faint">{Math.round((c[k] / c.n) * 100)}%</span> : null}
+                      </>}
                     </td>
                   ))}
                 </tr>
