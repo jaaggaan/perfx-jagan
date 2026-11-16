@@ -5,6 +5,10 @@ const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/api/v1", "/api/cron", "/sh
 const PUBLIC_PAGES = new Set(["/", "/about", "/pricing", "/contact", "/privacy"]); // the public website (exact paths)
 
 export async function proxy(request: NextRequest) {
+  // Old address forwards to perfx.digimuse.in (pages only; /api stays so cron and webhooks keep working)
+  if (request.headers.get("host") === "perfx-app.vercel.app" && !request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.redirect(`https://perfx.digimuse.in${request.nextUrl.pathname}${request.nextUrl.search}`, 308);
+  }
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
