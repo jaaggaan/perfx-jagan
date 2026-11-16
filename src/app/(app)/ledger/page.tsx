@@ -106,7 +106,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
       {shown.length ? (
         <Card>
           <div className="overflow-x-auto">
-          <table className="table min-w-[860px]">
+          <table className="table min-w-[1100px]">
             <thead>
               <tr><th>Locked</th><th>Ad</th><th>Simulated click</th><th>Rank: ours → real</th><th title="Whether the real CTR fell in our range. Used once our numbers are calibrated to real click rates.">Range check</th><th>Real CTR (%) · result{ctx.isAdmin ? " · miss cause" : ""}</th></tr>
             </thead>
@@ -127,11 +127,11 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                   })()}</td>
                   <td><Badge tone={STATUS[e.status]?.tone ?? "gray"}>{STATUS[e.status]?.label ?? e.status}</Badge></td>
                   <td>
-                    <form action={updateLedgerEntry} className="flex items-center gap-2">
+                    <form action={updateLedgerEntry} className="flex min-w-[34rem] items-center gap-2">
                       <fieldset disabled={!can(ctx, "ledger_edit")} className="contents">
                       <input type="hidden" name="id" value={e.id} />
-                      <span className="relative">
-                        <input name="actual_ctr" inputMode="decimal" defaultValue={e.actual_ctr === null || e.actual_ctr === undefined ? "" : String(+(Number(e.actual_ctr) * 100).toFixed(2))} placeholder="e.g. 1.8" aria-label="Real CTR %" className="input w-24 pr-7" />
+                      <span className="relative inline-block shrink-0">
+                        <input name="actual_ctr" inputMode="decimal" defaultValue={e.actual_ctr === null || e.actual_ctr === undefined ? "" : String(+(Number(e.actual_ctr) * 100).toFixed(2))} placeholder="e.g. 1.8" aria-label="Real CTR %" className="input w-24 min-w-[6rem] pr-7" />
                         <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-faint">%</span>
                       </span>
                       <select name="status" defaultValue={e.status} className="input w-40" aria-label="Result">
