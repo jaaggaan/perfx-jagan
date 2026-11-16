@@ -243,8 +243,11 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   await noteDemand(target);
 
   // Pick people in the proportions the real data expects for this target (no group over-represented)
-  const sample = balancedPick(matched, target, need, simulationId);
-  const states = assignBrandStates(sample, sim.audience_mix as Mix, simulationId);
+  // Brand panel (founder, 16 Nov 2026): the same brand + same buyer always starts from the same people, so tests
+  // across days are comparable. Auto adds the next people in the same fixed order.
+  const panel = panelKey(sim.brand_id, target, sim.campaign_type);
+  const sample = balancedPick(matched, target, need, panel);
+  const states = assignBrandStates(sample, sim.audience_mix as Mix, panel);
   await db.from("sim_audience").insert(states.map((s) => ({ simulation_id: simulationId, ...s })));
 
   const { data: opts } = await db.from("simulation_options").select("id").eq("simulation_id", simulationId);
@@ -492,6 +495,13 @@ type ReactionRow = ScoredReaction & {
  * 90% range, chance of being #1, confidence label and segment splits.
  * Then hands over to the why + fix phase (or finishes, for API / back-test / capped runs).
  */
+/** Stable key for a brand's panel: brand + the buyer definition (+ campaign type, which sets the brand-relationship mix). */
+function panelKey(brandId: string, target: Target, campaignType: string | null) {
+  const norm = (v: unknown): unknown => (Array.isArray(v) ? [...v].map(String).sort() : v);
+  const t = Object.fromEntries(Object.entries(target ?? {}).filter(([k, v]) => k !== "description" && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, norm(v)]));
+  return `panel:${brandId}:${campaignType ?? "prospecting"}:${JSON.stringify(t)}`;
+}
+
 async function loadReactions(simulationId: string) {
   const db = createAdminClient();
   const reactions: ReactionRow[] = [];
@@ -552,8 +562,9 @@ async function growAutoSample(sim: any): Promise<boolean> {
   }
   if (!fresh.length) return false;
 
-  const add = balancedPick(fresh, target, step, `${sim.id}:auto:${current}`);
-  const states = assignBrandStates(add, sim.audience_mix as Mix, `${sim.id}:auto:${current}`);
+  const panel = panelKey(sim.brand_id, target, sim.campaign_type);
+  const add = balancedPick(fresh, target, step, panel);
+  const states = assignBrandStates(add, sim.audience_mix as Mix, `${panel}:auto:${current}`);
   await db.from("sim_audience").insert(states.map((st) => ({ simulation_id: sim.id, ...st })));
   const jobs = [];
   for (let run = 1; run <= sim.repeat_runs; run++)

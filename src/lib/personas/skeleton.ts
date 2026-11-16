@@ -343,12 +343,10 @@ export function buildCells(target: Target, existing: { tier: string | null; gend
 
 /** Picks `need` people from the matched pool in the proportions the data expects (no group over-represented). */
 export function balancedPick<T extends { id: string; tier: string | null; gender: string | null; age: number | null }>(matched: T[], target: Target, need: number, seed: string) {
-  const rnd = rngFrom(seed);
-  const shuffled = [...matched];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1)); // Fisher–Yates: every order equally likely
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
+  // Each person gets a fixed random rank for this seed (hash of seed + person id). Unlike a shuffle, the order of
+  // existing people doesn't change when new people join the pool, so a brand panel stays the same over time.
+  const rank = new Map(matched.map((p) => [p.id, rngFrom(`${seed}|${p.id}`)()]));
+  const shuffled = [...matched].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
   if (shuffled.length <= need) return shuffled.map((p) => p.id);
   const mix = expectedMix(target);
   const byCell = new Map<string, T[]>();
