@@ -406,15 +406,23 @@ export async function stepSimulation(simulationId: string) {
         }),
       );
       try {
+        const prompt = reactionUserPrompt(ctx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line])));
+        // ~6% of replies used to fail as cut-off or non-JSON text (16 Nov 2026): more room, and a stricter nudge on retries
+        const strict = "Reply with ONLY the JSON array described above. No other text before or after it.";
+        const content = job.attempts > 1 ? (typeof prompt === "string" ? `${prompt}\n\n${strict}` : [...prompt, { type: "text" as const, text: strict }]) : prompt;
         const res = await callClaude({
           model: sim.model,
           system: sim.goal === "get_leads" ? REACTION_SYSTEM_LEADS : REACTION_SYSTEM,
-          content: reactionUserPrompt(ctx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line]))),
-          maxTokens: 260 * batch.length + 300,
+          content,
+          maxTokens: 450 * batch.length + 700,
         });
-        const parsed = extractJson<Reaction[]>(res.text);
+        const raw = extractJson<Reaction[] | Reaction>(res.text);
+        const parsed = Array.isArray(raw) ? raw : [raw];
         const byCode = new Map(parsed.map((r) => [r.code, normalise(r)]));
+        // A lone reply without a code belongs to the only person in a batch of one
+        if (batch.length === 1 && !byCode.has(batch[0].code) && parsed.length === 1) byCode.set(batch[0].code, normalise(parsed[0]));
         const matched = batch.map((p) => ({ p, r: byCode.get(p.code) })).filter((x): x is { p: typeof x.p; r: Reaction } => Boolean(x.r));
+        if (!matched.length) throw new Error("Reply had no usable reactions");
         const intents = await scoreIntents(matched.map((x) => x.r.intent ?? ""), sim.goal === "get_leads" ? "lead" : "buy");
         const rows = matched.map(({ p, r }, i) => ({
           simulation_id: simulationId,
