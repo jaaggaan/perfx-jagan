@@ -23,14 +23,14 @@ export default function SiteHome() {
       <section className="relative">
         <div className="grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
         <div className="pointer-events-none absolute left-1/2 top-[-200px] h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(123,104,245,0.28),transparent)]" aria-hidden="true" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-16 lg:grid-cols-[0.95fr_1.05fr] lg:pt-24">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:pt-24">
           <div className="flex flex-col gap-7">
             <span data-hero className="flex w-fit items-center gap-2 rounded-full border border-line bg-white/[0.03] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-[#b6f36a]" /> Audience simulation engine · India
             </span>
             <h1 data-hero className="text-[44px] font-semibold leading-[1.0] tracking-[-0.025em] md:text-[64px]">
               Predict ad performance{" "}
-              <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">before you spend.</span>
+              <span className="whitespace-nowrap bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">before you spend.</span>
             </h1>
             <p data-hero className="max-w-lg text-[17px] leading-relaxed text-muted">
               Synthetic Indian consumers, built from India&apos;s own data and checked against real results. Test creatives, offers and language on your exact buyer, then fund only the winners.
