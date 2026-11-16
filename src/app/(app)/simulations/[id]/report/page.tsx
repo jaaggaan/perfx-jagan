@@ -8,6 +8,8 @@ import { describeTarget, type Target } from "@/lib/engine/audience";
 import { QuestionList, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { PrintButton } from "@/components/share-tools";
 import { Thumb } from "@/components/thumb";
+import { Suspense } from "react";
+import { AiTakeaways, AiThemeTable } from "@/components/ai-reasons";
 import { signedUrls } from "@/lib/thumbs";
 import { Badge, Card, DemoBanner, LinkButton, PageHeader, date } from "@/components/ui";
 import { CAMPAIGN_TYPES, GOALS, type GoalKey } from "@/lib/config";
@@ -68,6 +70,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
   const drop = d.ads.filter((a) => !isComp(a.optionId) && !run.some((r) => r.option_id === a.optionId) && a.quadrant.tone === "bad");
 
   const dims = [...new Set(d.segments.map((s) => s.dim))];
+  const labelPairs: [string, string][] = results.map((r) => [r.option_id, labelOf(r.option_id)]);
   const tooFewCart = results.every((r) => counts(r).carted < 3);
   const tooFewBuy = results.every((r) => counts(r).bought < 3);
 
@@ -123,6 +126,9 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
             <li key={i} className="flex gap-3 text-[15px] leading-relaxed"><span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${DOT[n.tone]}`} /><span>{n.text}</span></li>
           ))}
         </ul>
+        <Suspense fallback={<div className="mt-6 animate-pulse rounded-2xl border border-line p-4 text-sm text-muted">Reading every answer people gave…</div>}>
+          <AiTakeaways simId={id} labels={labelPairs} />
+        </Suspense>
       </Card>
 
       {/* 2. What to do */}
@@ -243,7 +249,12 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
 
       {/* 6. Why */}
       <Card title="Why people clicked or scrolled past">
-        <p className="mb-4 text-sm text-muted">What people talked about in their own words, grouped by topic. A reason can touch more than one topic.</p>
+        <Suspense fallback={<p className="mb-4 animate-pulse text-sm text-muted">Grouping every answer into reasons…</p>}>
+          <AiThemeTable simId={id} labels={labelPairs} />
+        </Suspense>
+        <details className="mt-4">
+        <summary className="cursor-pointer text-sm text-muted">Quick keyword view</summary>
+        <p className="my-3 text-sm text-muted">Topics found by keywords in people&apos;s own words. A reason can touch more than one topic.</p>
         <div className="overflow-x-auto">
           <table className="table min-w-[560px]">
             <thead><tr><th>Topic</th><th className="text-right">Among people who clicked ({d.posTotal})</th><th className="text-right">Among people who didn&apos;t ({d.negTotal})</th></tr></thead>
@@ -258,6 +269,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
             </tbody>
           </table>
         </div>
+        </details>
       </Card>
 
       {/* 7. Each ad in depth */}
