@@ -6,6 +6,8 @@ import { SOURCES as SKELETON_SOURCES, SKELETON_VERSION } from "@/lib/personas/sk
 import { EnrichButton } from "@/components/enrich-button";
 import { GrantAccessForm } from "@/components/grant-access-form";
 import { revokeAccess, restoreAccess } from "@/app/actions/access";
+import { buildDemoAction, deleteDemoAction, finishDemoAction, openDemoAction } from "@/app/actions/demo";
+import { findDemo } from "@/lib/demo-workspace";
 import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
 import { Badge, Button, Card, Field, PageHeader, Tabs, date, inr } from "@/components/ui";
 import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR } from "@/lib/config";
@@ -17,7 +19,8 @@ export const maxDuration = 60; // generating personas runs several AI calls
 export default async function AdminPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const tab = sp.tab ?? "runs";
-  await requireAdmin();
+  const msg = sp.msg ?? null;
+  const ctx = await requireAdmin();
   const db = createAdminClient();
 
   let body: React.ReactNode = null;
@@ -214,6 +217,50 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
     );
   }
 
+  if (tab === "demo") {
+    const demo = await findDemo(ctx.userId);
+    const allDone = !!demo && demo.sims.length > 0 && demo.sims.every((x) => ["done", "capped"].includes(String(x.status)));
+    body = (
+      <Card title="Demo workspace (for showing PerfX to people)">
+        <p className="mb-4 text-sm text-stone-500">
+          A fictional skincare brand, <b>Kesar &amp; Clay (sample)</b>, with an ideal customer, 6 creatives, 16 past ads, 3 ideas and 3 simulations. The simulations are real runs on the real audience pool (about ₹300–400 of AI in total 🔴). Ledger results and the micro-test are sample numbers, marked as such.
+        </p>
+        {msg ? <p className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-900">{msg}</p> : null}
+        {!demo ? (
+          <form action={buildDemoAction}>
+            <button className="btn-primary rounded-xl px-4 py-2 text-sm font-semibold">Build demo workspace</button>
+          </form>
+        ) : (
+          <div className="space-y-4">
+            <table className="table">
+              <thead><tr><th>Simulation</th><th>Status</th><th>Progress</th><th>AI cost</th></tr></thead>
+              <tbody>
+                {demo.sims.map((x) => (
+                  <tr key={x.id}>
+                    <td><a className="text-indigo-700" href={`/simulations/${x.id}`}>{x.name}</a></td>
+                    <td><Badge tone={["done", "capped"].includes(String(x.status)) ? "green" : "indigo"}>{String(x.status)}</Badge></td>
+                    <td>{x.done_calls}/{x.total_calls}</td>
+                    <td>₹{Number(x.cost_inr ?? 0).toFixed(0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex flex-wrap gap-2">
+              <form action={openDemoAction}><button className="btn-primary rounded-xl px-4 py-2 text-sm font-semibold">Open demo workspace</button></form>
+              {!demo.finished ? (
+                <form action={finishDemoAction}>
+                  <button disabled={!allDone} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-medium disabled:opacity-50" title={allDone ? "" : "Waits for all 3 simulations to finish"}>Finish demo (ledger, micro-test, questions, analysis)</button>
+                </form>
+              ) : <Badge tone="green">finished</Badge>}
+              <form action={deleteDemoAction}><button className="rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Delete demo</button></form>
+            </div>
+            <p className="text-xs text-stone-500">To switch back to your real workspace, use the workspace switcher in the top bar.</p>
+          </div>
+        )}
+      </Card>
+    );
+  }
+
   if (tab === "access") {
     const { data: list } = await db.auth.admin.listUsers({ page: 1, perPage: 500 });
     const { data: members } = await db.from("workspace_members").select("user_id, workspaces(name)");
@@ -296,6 +343,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
           { key: "personas", label: "Population", href: "/admin?tab=personas" },
           { key: "versions", label: "Versions", href: "/admin?tab=versions" },
           { key: "access", label: "Access", href: "/admin?tab=access" },
+          { key: "demo", label: "Demo workspace", href: "/admin?tab=demo" },
           { key: "leads", label: "Website requests", href: "/admin?tab=leads" },
         ]}
       />
