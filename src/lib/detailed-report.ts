@@ -40,12 +40,13 @@ export type AdDetail = {
 };
 
 const THEMES: { key: string; label: string; words: RegExp }[] = [
-  { key: "price", label: "Price, offer or discount", words: /\b(price|pric|expensive|costly|cost|afford|cheap|discount|offer|deal|% ?off|free|gift|rs\.?|₹|rupee|worth|value)\b/i },
-  { key: "trust", label: "Trust and proof", words: /\b(trust|doctor|dermat|expert|proof|review|genuine|fake|claim|certif|believ|credib|scam|science|clinical|tested)\w*/i },
-  { key: "product", label: "Product and ingredients", words: /\b(ingredient|natural|haldi|turmeric|chemical|skin|saffron|kesar|ayurved|organic|glow|acne|tan|cream|serum|formula)\w*/i },
-  { key: "relatable", label: "Relatable people and language", words: /\b(relat|someone like me|college|real (girl|person|people)|hindi|hinglish|english|language|desi|my age|students?)\w*/i },
-  { key: "execution", label: "Creative execution (hook, visuals, length)", words: /\b(boring|long|slow|hook|visual|video|music|catchy|attention|clutter|text|design|generic|eye|colou?r|scroll|quick|fast|short|aesthetic)\w*/i },
-  { key: "relevance", label: "Relevance (not for me / no need)", words: /\b(not for me|don'?t need|no need|not relevant|irrelevant|not interested|already (use|have)|not my|doesn'?t apply|don'?t use)\b/i },
+  { key: "unknown", label: "Don't know the brand", words: /(never heard|don'?t know (this|the) brand|unknown brand|new brand|not heard of)/i },
+  { key: "trust", label: "Trust and proof (reviews, experts, claims)", words: /\b(trust\w*|doctor\w*|dermat\w*|expert\w*|proof|reviews?|genuine|fake|claims?|certif\w*|believ\w*|credib\w*|scam|clinical\w*|tested|before.?after|too good)\b/i },
+  { key: "price", label: "Price, offer or discount", words: /(\bprice\w*|\bexpensive|\bcostly|\bafford\w*|\bcheap\b|\bdiscount\w*|\boffer\w*|\bdeal\b|% ?off|\bfree\b|₹|\brs\.? ?\d|\bworth\b|\bcod\b|cash on delivery)/i },
+  { key: "product", label: "Product and ingredients", words: /\b(ingredients?|natural|haldi|turmeric|chemicals?|saffron|kesar|ayurved\w*|organic|acne|formula|irritat\w*|sensitive skin|oil.?free)\b/i },
+  { key: "language", label: "Language and relatability", words: /\b(relat\w*|hindi|hinglish|english|odia|tamil|telugu|marathi|bengali|kannada|language|someone like me|like me)\b/i },
+  { key: "execution", label: "Creative execution (hook, visuals, length)", words: /(\bboring\b|too long|\bslow\b|\bhook\b|\bvisuals?\b|\bmusic\b|\bcatchy\b|clutter\w*|\bgeneric\b|\bdesign\b|cheap.?looking|looks cheap|\baesthetic\b|caught my eye|grabbed)/i },
+  { key: "relevance", label: "Relevance (not for me / no need)", words: /(not for me|don'?t need|no need|not relevant|irrelevant|not interested|already (use|have)|doesn'?t apply)/i },
 ];
 
 const ageBand = (a: number | null) => (a === null ? null : a < 25 ? "18–24" : a < 35 ? "25–34" : a < 45 ? "35–44" : "45+");

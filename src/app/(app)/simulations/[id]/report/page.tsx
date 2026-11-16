@@ -69,7 +69,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <Tile label="People" value={String(d.people)} hint={`${d.reactions.toLocaleString("en-IN")} reactions`} />
           <Tile label="Ads tested" value={String(results.length)} />
-          <Tile label="Winner" value={`#1`} hint={labelOf(top.option_id)} />
+          <Tile label="Winner" value={labelOf(top.option_id)} small />
           <Tile label="Winner clicks" value={`${counts(top).clicked} of ${counts(top).n}`} hint={pct1(Number(top.click_rate))} />
           <Tile label="How sure" value={top.win_chance === null ? "Not enough" : pct(Number(top.win_chance))} hint="first in this share of 400 re-draws" />
         </div>
@@ -201,8 +201,8 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
               <div className="space-y-4">
                 {diag?.verdict ? <p className="text-[15px] leading-relaxed">{diag.verdict}</p> : null}
                 <div className="grid gap-4 md:grid-cols-2">
-                  <List title="What worked" tone="good" items={[...(diag?.won_because ?? [])]} quotes={a.likes} empty="Few people clicked, so there's little to learn from." />
-                  <List title="What didn't" tone="bad" items={[...(diag?.lost_because ?? [])]} quotes={a.dislikes} empty="No clear objections." />
+                  <List title="Why people clicked" tone="good" items={[...(diag?.won_because ?? [])]} quotes={a.likes} empty="Few people clicked, so there's little to learn from." />
+                  <List title="Why people passed" tone="bad" items={[...(diag?.lost_because ?? [])]} quotes={a.dislikes} empty="No clear objections." />
                 </div>
                 <div>
                   <div className="eyebrow mb-2">Topics people raised</div>
@@ -275,7 +275,8 @@ function creativeLessons(results: ResultRow[], labelOf: (id: string) => string, 
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
   const tl = langOf(top.option_id), tf = formatOf(top.option_id);
   if (tl && others.some((r) => langOf(r.option_id) && langOf(r.option_id) !== tl)) out.push(`The ${tl} ad won against ${[...new Set(others.map((r) => langOf(r.option_id)).filter((l) => l && l !== tl))].join(" and ")}. Test the same idea in both languages to check it's the language and not the idea.`);
-  if (tf !== "–" && others.some((r) => formatOf(r.option_id) !== tf)) out.push(`Format: the ${tf.toLowerCase()} beat ${[...new Set(others.map((r) => formatOf(r.option_id)).filter((f) => f !== tf))].map((f) => f.toLowerCase()).join(" and ")}.`);
+  const fmt = (f: string) => (f === f.toUpperCase() ? f : f.toLowerCase());
+  if (tf !== "–" && others.some((r) => formatOf(r.option_id) !== tf)) out.push(`Format: the ${fmt(tf)} beat the ${[...new Set(others.map((r) => formatOf(r.option_id)).filter((f) => f !== tf))].map(fmt).join(" and ")}. One test isn't proof; repeat it with another idea.`);
   const stopTop = Number(top.stop_rate), stopOthers = avg(others.map((r) => Number(r.stop_rate)));
   const cTop = Number(top.stop_rate) ? Number(top.click_rate) / Number(top.stop_rate) : 0;
   const cOthers = avg(others.map((r) => (Number(r.stop_rate) ? Number(r.click_rate) / Number(r.stop_rate) : 0)));
@@ -298,7 +299,7 @@ function SegmentTable({ dim, rows, results, labelOf }: { dim: string; rows: Segm
       <div className="eyebrow mb-1.5">{dim}</div>
       <table className="table min-w-[640px]">
         <thead>
-          <tr><th className="w-48">Group</th><th className="text-right">People</th>{results.map((r) => <th key={r.option_id} className="max-w-[12rem] text-right"><span className="line-clamp-2 whitespace-normal">#{r.rank} {labelOf(r.option_id)}</span></th>)}</tr>
+          <tr><th className="w-48">Group</th><th className="text-right">People</th>{results.map((r) => <th key={r.option_id} className="max-w-[12rem] text-right"><span className="line-clamp-2 whitespace-normal text-right">#{r.rank} {labelOf(r.option_id)}</span></th>)}</tr>
         </thead>
         <tbody>
           {rows.map((s) => {
@@ -328,11 +329,11 @@ function SegmentTable({ dim, rows, results, labelOf }: { dim: string; rows: Segm
   );
 }
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Tile({ label, value, hint, small }: { label: string; value: string; hint?: string; small?: boolean }) {
   return (
     <div className="rounded-2xl border border-line p-4">
       <div className="text-xs text-muted">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
+      <div className={small ? "mt-1.5 line-clamp-2 text-[15px] font-semibold leading-snug" : "mt-1 text-2xl font-semibold tabular-nums"} title={value}>{value}</div>
       {hint ? <div className="mt-1 truncate text-xs text-faint" title={hint}>{hint}</div> : null}
     </div>
   );
