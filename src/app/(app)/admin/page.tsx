@@ -11,6 +11,7 @@ import { findDemo } from "@/lib/demo-workspace";
 import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
 import { Badge, Button, Card, Field, PageHeader, Tabs, date, inr } from "@/components/ui";
 import { AdminOverview } from "@/components/admin-overview";
+import { AdminAccuracy } from "@/components/admin-accuracy";
 import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR } from "@/lib/config";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -27,6 +28,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
   let body: React.ReactNode = null;
 
   if (tab === "overview") body = <AdminOverview />;
+  if (tab === "accuracy") body = <AdminAccuracy />;
 
   if (tab === "runs") {
     const { data: sims } = await db
@@ -342,6 +344,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
         active={tab}
         tabs={[
           { key: "overview", label: "Overview", href: "/admin" },
+          { key: "accuracy", label: "Accuracy", href: "/admin?tab=accuracy" },
           { key: "runs", label: "Run monitor", href: "/admin?tab=runs" },
           { key: "backtest", label: "Back-test", href: "/admin?tab=backtest" },
           { key: "personas", label: "Population", href: "/admin?tab=personas" },

@@ -104,8 +104,9 @@ export function SideNav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
   return (
     <div className="flex flex-1 flex-col gap-1">
-      {MAIN.map((t) => (
-        <NavLink key={t.href} {...t} path={path} />
+      {/* Ledger (accuracy) is PerfX team only during pilots (founder, 16 Nov 2026) */}
+      {MAIN.filter((t) => isAdmin || t.href !== "/ledger").map((t) => (
+        <NavLink key={t.href} {...t} path={path} tag={t.href === "/ledger" ? "team" : undefined} />
       ))}
       <div className="mt-auto flex flex-col gap-1 pt-4">
         <NavLink href="/settings" label="Settings" icon="settings" path={path} />
