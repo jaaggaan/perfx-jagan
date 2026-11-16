@@ -305,7 +305,7 @@ export function PeopleGlobe({ className = "", dots = 900, people = 22, speed = 1
   }, [dots, people, speed, cards]);
 
   return (
-    <div ref={wrap} className={`relative ${className}`} aria-hidden="true">
+    <div ref={wrap} className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}${className}`} aria-hidden="true">
       <canvas ref={cvs} className="absolute inset-0" />
       {label ? <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded border border-line px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-faint">{label}</span> : null}
     </div>
