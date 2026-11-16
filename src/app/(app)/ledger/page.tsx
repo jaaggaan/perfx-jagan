@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
@@ -10,7 +9,6 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const filter = sp.status ?? "all";
   const ctx = await requireBrand();
-  if (!ctx.isAdmin) redirect("/home"); // accuracy stays with the PerfX team during pilots
   const supabase = await createClient();
   const { data: entries } = await supabase
     .from("ledger_entries")

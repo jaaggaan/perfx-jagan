@@ -83,7 +83,7 @@ export default async function HomePage() {
           <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{plans.data?.length ?? 0}</div>
           <div className="mt-1.5 text-[13px] text-stone-500">Small real-money checks</div>
         </div>
-        {!ctx.isAdmin ? (
+        {false ? (
           <Link href="/reports" className="glass lift block rounded-2xl p-5">
             <div className="eyebrow">Reports ready</div>
             <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{list.filter((s) => ["done", "capped"].includes(s.status)).length}</div>
@@ -91,7 +91,7 @@ export default async function HomePage() {
           </Link>
         ) : (
         <div className="glass lift rounded-2xl p-5">
-          <div className="eyebrow">Prediction accuracy · team</div>
+          <div className="eyebrow">Prediction accuracy</div>
           {realScored.length >= 10 ? (
             <>
               <div className="mt-2 text-3xl font-semibold tracking-[-0.02em]">{Math.round((hits / realScored.length) * 100)}%</div>
