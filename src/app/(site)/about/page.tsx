@@ -35,16 +35,16 @@ export default function AboutPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-12">
-        <div data-reveal data-theme="dark" className="relative grid overflow-hidden rounded-[32px] border border-line bg-[#07080c] p-8 text-fg md:grid-cols-2 md:p-12">
+        <div data-reveal data-theme="dark" className="relative grid overflow-hidden rounded-[28px] border border-line bg-[#07080c] p-7 text-fg md:grid-cols-2 md:px-10 md:py-8">
           <div className="pointer-events-none absolute -left-20 top-0 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(139,123,255,0.35),transparent_65%)] blur-2xl" />
           <div className="relative">
             <span className="text-[13px] uppercase tracking-[0.1em] text-faint">Today</span>
-            <p className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[34px]">Pick by gut. Pay Meta to find out.</p>
+            <p className="mt-2 text-[20px] font-semibold leading-tight tracking-[-0.015em] md:whitespace-nowrap md:text-[24px]">Guess, then pay Meta to learn.</p>
           </div>
           <PeopleGlobe className="pointer-events-none absolute -bottom-40 left-1/2 h-[360px] w-[360px] -translate-x-1/2 opacity-30" cards={false} people={10} dots={500} />
           <div className="relative mt-8 md:mt-0 md:border-l md:border-line md:pl-10">
             <span className="text-[13px] uppercase tracking-[0.1em] text-[#b6f36a]">With PerfX</span>
-            <p className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[34px]">Test on India first. Spend on winners.</p>
+            <p className="mt-2 text-[20px] font-semibold leading-tight tracking-[-0.015em] md:whitespace-nowrap md:text-[24px]">Test first. Fund only winners.</p>
           </div>
         </div>
       </section>
