@@ -42,7 +42,6 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
         eyebrow={ctx.brand.name}
         title="Simulations"
         subtitle="Every test you've run and what the audience picked."
-        actions={can(ctx, "run_simulations") ? <LinkButton href="/simulations/new">New simulation</LinkButton> : null}
       />
       <Tabs
         active={f}

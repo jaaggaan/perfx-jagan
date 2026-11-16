@@ -25,7 +25,7 @@ export default async function HomePage() {
     supabase.from("past_ads").select("id", { count: "exact", head: true }).eq("brand_id", b.id),
     supabase
       .from("simulations")
-      .select("id, name, status, goal, created_at, done_calls, total_calls, agents_per_run, approvals(count), sim_results(rank, win_chance, n, stop_rate, simulation_options(label))")
+      .select("id, name, status, goal, created_at, done_calls, total_calls, agents_per_run, blind_pick_at, approvals(count), sim_results(rank, win_chance, n, stop_rate, simulation_options(label))")
       .eq("brand_id", b.id)
       .neq("goal", "backtest")
       .order("created_at", { ascending: false })
@@ -180,11 +180,11 @@ export default async function HomePage() {
                         </Link>
                       </td>
                       <td>
-                        {isRunning ? <Badge tone="indigo">Running</Badge> : isAwaiting ? <Badge tone="amber">Needs review</Badge> : s.status === "failed" ? <Badge tone="red">Stopped</Badge> : <Badge tone="green">Ready</Badge>}
+                        {isRunning ? <Badge tone="indigo">Running</Badge> : isAwaiting ? <Badge tone="amber">{s.blind_pick_at ? "Approve ads" : "Your pick needed"}</Badge> : s.status === "failed" ? <Badge tone="red">Stopped</Badge> : <Badge tone="green">Ready</Badge>}
                       </td>
-                      <td className="max-w-56 truncate">{isAwaiting ? <span className="text-stone-400">Open to review</span> : !clear && top ? <span className="text-faint">No clear winner</span> : top?.simulation_options?.label ?? "–"}</td>
-                      <td className="font-mono">{!isAwaiting && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
-                      <td className="text-stone-400">{date(s.created_at)}</td>
+                      <td className="max-w-56 truncate">{isAwaiting && !s.blind_pick_at ? <span className="text-stone-400">Hidden until you pick</span> : !clear && top ? <span className="text-faint">No clear winner</span> : top?.simulation_options?.label ?? "–"}</td>
+                      <td className="font-mono">{(!isAwaiting || s.blind_pick_at) && clear && top?.win_chance ? `${Math.round(Number(top.win_chance) * 100)}%` : "–"}</td>
+                      <td className="whitespace-nowrap text-stone-400">{date(s.created_at)}</td>
                     </tr>
                   );
                 })}
