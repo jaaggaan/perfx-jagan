@@ -26,3 +26,7 @@ alter table public.creatives add column if not exists source_url text;
 alter table public.creatives drop constraint if exists creatives_status_check;
 alter table public.creatives add constraint creatives_status_check
   check (status in ('draft', 'simulated', 'live', 'winner', 'competitor'));
+
+-- This project grants table access explicitly (see 0006)
+grant select, insert, update, delete on public.brand_competitors to authenticated;
+grant all on public.brand_competitors to service_role;

@@ -71,7 +71,7 @@ export function UploadCreative({ brandId, competitors = [], competitorId }: { br
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <form onSubmit={onSubmit} className="w-full max-w-lg space-y-3 rounded-2xl border border-line bg-panel p-6 shadow-2xl">
+      <form onSubmit={onSubmit} className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-line bg-panel p-6 shadow-2xl">
         <h2 className="text-base font-semibold">Upload creatives</h2>
         {competitors.length ? (
           <label className="block">
