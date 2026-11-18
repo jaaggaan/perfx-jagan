@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/thumbs";
 import { Thumb } from "@/components/thumb";
 import { RunProgress } from "@/components/run-progress";
-import { askAudienceAction, cancelSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
+import { askAudienceAction, cancelSimulation, rerunSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
 import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { CopyLink, PrintButton } from "@/components/share-tools";
 import { SimReport } from "@/components/sim-report";
@@ -66,6 +66,12 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
             <>
               <LinkButton href={`/creative/studio?from=${sim.id}`} variant="secondary">Brief from winner</LinkButton>
               <LinkButton href={`/deploy?sim=${sim.id}`} variant="secondary">Plan micro-test</LinkButton>
+              {can(ctx, "run_simulations") && sim.source === "app" ? (
+                <form action={rerunSimulation} title="Same ads, same audience, same settings. Compare the two to see how steady the result is.">
+                  <input type="hidden" name="simulation_id" value={sim.id} />
+                  <Button variant="secondary">Run again</Button>
+                </form>
+              ) : null}
               {showResults ? <ReportButton simulationId={sim.id} /> : null}
               {showResults ? <PrintButton /> : null}
             </>

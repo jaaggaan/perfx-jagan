@@ -105,6 +105,50 @@ export async function startSimulation(formData: FormData) {
   redirect(`/simulations/${simId}`);
 }
 
+/**
+ * Runs a finished test again with exactly the same ads, audience, campaign type, mix, size and context.
+ * The brand panel is fixed (same brand + buyer + campaign type → same people), so a re-run shows the same
+ * people the same ads: comparing the two runs shows how consistent the simulated audience is.
+ */
+export async function rerunSimulation(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "run_simulations");
+  if (!ctx.hasConsent) throw new Error("Give data consent on the Brand page before running simulations.");
+  const supabase = await createClient();
+  const id = String(formData.get("simulation_id"));
+  const { data: sim } = await supabase.from("simulations").select("*").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!sim) throw new Error("Simulation not found");
+  if (sim.goal === "backtest" || sim.source !== "app") throw new Error("Only tests started in the app can be re-run here.");
+  const { data: opts } = await supabase.from("simulation_options").select("*").eq("simulation_id", id).order("position");
+  const options: NewOption[] = (opts ?? []).map((o) => ({
+    label: o.label,
+    creative_id: o.creative_id,
+    description: o.description,
+    headline: o.headline,
+    primary_text: o.primary_text,
+    offer: o.offer,
+    language: o.language,
+    format: o.format,
+    tags: o.tags ?? {},
+  }));
+  const base = String(sim.name).replace(/ · re-run \d+$/, "");
+  const { count } = await supabase.from("simulations").select("id", { count: "exact", head: true }).eq("brand_id", ctx.brand.id).like("name", `${base} · re-run %`);
+  const simId = await createSimulation({
+    brandId: ctx.brand.id,
+    name: `${base} · re-run ${(count ?? 0) + 1}`,
+    goal: sim.goal as GoalKey,
+    preset: sim.preset as PresetKey,
+    costCapInr: Number(sim.cost_cap_inr) || DEFAULT_COST_CAP_INR,
+    createdBy: ctx.userId,
+    campaignType: (sim.campaign_type ?? "prospecting") as CampaignType,
+    target: (sim.target ?? {}) as Target,
+    mix: sim.audience_mix ?? undefined,
+    context: sim.context ?? {},
+    options,
+  });
+  redirect(`/simulations/${simId}`);
+}
+
 export async function setBlindPick(formData: FormData) {
   const ctx = await requireBrand();
   assertCan(ctx, "blind_pick");
