@@ -7,7 +7,8 @@ import { PendingButton } from "@/components/button";
 
 type Goal = { key: string; label: string; desc: string };
 type SetRow = { id: string; name: string; count: number };
-type CreativeRow = { id: string; name: string; kind: string; url?: string; untagged: boolean };
+type CreativeRow = { id: string; name: string; kind: string; url?: string; untagged: boolean; competitorId?: string | null; competitorName?: string | null };
+type CompetitorOpt = { id: string; name: string; familiarityLabel: string };
 type Preset = { key: string; label: string; agents: number; description: string };
 
 const STEPS = ["Goal", "Ads", "Audience", "Context", "Run size", "Review"];
@@ -42,6 +43,7 @@ export function SimWizard({
   blockedReason,
   teamOnly,
   audience,
+  competitors = [],
 }: {
   action: (formData: FormData) => void | Promise<void>;
   goals: Goal[];
@@ -55,14 +57,18 @@ export function SimWizard({
   blockedReason?: string;
   teamOnly?: ReactNode;
   audience?: Target;
+  competitors?: CompetitorOpt[];
 }) {
   const [step, setStep] = useState(0);
   const [goal, setGoal] = useState(defaults.goal);
   const [name, setName] = useState(defaults.name);
   const [setIds, setSetIds] = useState<string[]>(defaults.setId ? [defaults.setId] : []);
   const [creativeIds, setCreativeIds] = useState<string[]>([]);
-  const [competitorIds, setCompetitorIds] = useState<string[]>([]);
+  // Ads uploaded as a competitor's ad come in already marked
+  const [competitorIds, setCompetitorIds] = useState<string[]>(creatives.filter((c) => c.competitorId).map((c) => c.id));
+  const [compFor, setCompFor] = useState<Record<string, string>>(Object.fromEntries(creatives.filter((c) => c.competitorId).map((c) => [c.id, c.competitorId!])));
   const [competitorBrand, setCompetitorBrand] = useState("");
+  const [fair, setFair] = useState(true);
   const [preset, setPreset] = useState(presets[0]?.key ?? "quick");
 
   const count = setIds.reduce((n, id) => n + (sets.find((s) => s.id === id)?.count ?? 0), 0) + creativeIds.length;
@@ -79,7 +85,9 @@ export function SimWizard({
       {setIds.map((id) => <input key={id} type="hidden" name="set_id" value={id} />)}
       {creativeIds.map((id) => <input key={id} type="hidden" name="creative_id" value={id} />)}
       {competitorIds.filter((id) => creativeIds.includes(id)).map((id) => <input key={`c-${id}`} type="hidden" name="competitor_id" value={id} />)}
+      {competitorIds.filter((id) => creativeIds.includes(id) && compFor[id]).map((id) => <input key={`cf-${id}`} type="hidden" name={`competitor_for_${id}`} value={compFor[id]} />)}
       <input type="hidden" name="competitor_brand" value={competitorBrand} />
+      {competitorIds.some((id) => creativeIds.includes(id)) && fair ? <input type="hidden" name="benchmark_fair" value="1" /> : null}
 
       <nav aria-label="Steps" className="glass flex w-full flex-col gap-1 rounded-2xl p-2 lg:w-[220px]">
         {STEPS.map((s, i) => (
@@ -167,21 +175,42 @@ export function SimWizard({
                       {on ? <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-indigo-600 text-[11px] text-ink">✓</span> : null}
                       {on && comp ? <span className="absolute left-3 top-3 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-[#fff]">Competitor</span> : null}
                     </button>
-                    {on ? (
+                    {on && c.competitorId ? (
+                      <span className="px-1 text-[11px] text-amber-700">{c.competitorName}&apos;s ad</span>
+                    ) : on ? (
                       <label className="flex cursor-pointer items-center gap-1.5 px-1 text-[11px] text-muted">
                         <input type="checkbox" checked={comp} onChange={() => toggle(competitorIds, c.id, setCompetitorIds)} />
                         Competitor&apos;s ad
                       </label>
                     ) : null}
+                    {on && comp && !c.competitorId && competitors.length ? (
+                      <select value={compFor[c.id] ?? ""} onChange={(e) => setCompFor({ ...compFor, [c.id]: e.target.value })} className="input h-8 text-[11px]" aria-label={`Which competitor made ${c.name}`}>
+                        <option value="">Which competitor?</option>
+                        {competitors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                      </select>
+                    ) : null}
                     </div>
                   );
                 })}
                 {competitorIds.some((id) => creativeIds.includes(id)) ? (
-                  <label className="col-span-full flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/5 px-3 py-2 text-xs">
-                    <span className="font-medium">Competitor brand</span>
-                    <input value={competitorBrand} onChange={(e) => setCompetitorBrand(e.target.value)} placeholder="e.g. Mamaearth" className="input h-8 w-56 text-xs" />
-                    <span className="text-faint">Shown to the audience as that brand&apos;s ad. Report shows you vs them.</span>
-                  </label>
+                  <div className="col-span-full space-y-2 rounded-xl border border-amber-400/40 bg-amber-400/5 px-3 py-2.5 text-xs">
+                    <div className="font-medium">Competitor benchmark</div>
+                    {competitorIds.some((id) => creativeIds.includes(id) && !compFor[id]) ? (
+                      <label className="flex flex-wrap items-center gap-2">
+                        <span>Brand for unlisted competitor ads</span>
+                        <input value={competitorBrand} onChange={(e) => setCompetitorBrand(e.target.value)} placeholder="e.g. Mamaearth" className="input h-8 w-56 text-xs" />
+                        {!competitors.length ? <a href="/brand?tab=competitors" className="underline">Save competitors on the Brand page</a> : null}
+                      </label>
+                    ) : null}
+                    <label className="flex cursor-pointer items-start gap-2">
+                      <input type="checkbox" checked={fair} onChange={(e) => setFair(e.target.checked)} className="mt-0.5" />
+                      <span>
+                        <strong>Fair comparison</strong> (recommended): everyone is new to both brands, so your ads don&apos;t get a head start from people who
+                        already know you. Untick to keep your warm and past-buyer viewers.
+                      </span>
+                    </label>
+                    <p className="text-faint">Each competitor ad is shown as that brand&apos;s ad. The report adds &ldquo;You vs them&rdquo;.</p>
+                  </div>
                 ) : null}
               </div>
             ) : (

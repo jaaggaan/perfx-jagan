@@ -7,6 +7,7 @@ import { autoTagCreative } from "@/lib/engine/tagging";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assertCan } from "@/lib/permissions";
 import { TAG_KEYS } from "@/lib/tags";
+import { cleanSourceUrl } from "@/lib/competitors";
 
 type Frame = { path: string; sec: number };
 
@@ -32,11 +33,20 @@ export async function createCreative(input: {
   language?: string;
   frames?: Frame[];
   transcript?: string;
+  /** Competitor benchmarking: this is that competitor's ad (id from the brand's competitor list). */
+  competitor_id?: string;
+  source_url?: string;
 }) {
   const ctx = await requireBrand();
   assertCan(ctx, "creatives");
   if (input.file_path && !input.file_path.startsWith(ctx.brand.id + "/")) throw new Error("Bad file path");
   const supabase = await createClient();
+  let compTags: Record<string, unknown> = {};
+  if (input.competitor_id) {
+    const { data: comp } = await supabase.from("brand_competitors").select("id, name, familiarity").eq("id", input.competitor_id).eq("brand_id", ctx.brand.id).maybeSingle();
+    if (!comp) throw new Error("That competitor isn't on this brand's list.");
+    compTags = { competitor: true, competitor_id: comp.id, competitor_brand: comp.name, competitor_familiarity: comp.familiarity };
+  }
   const { data, error } = await supabase
     .from("creatives")
     .insert({
@@ -49,12 +59,29 @@ export async function createCreative(input: {
       primary_text: input.primary_text?.trim() || null,
       offer: input.offer?.trim() || null,
       language: input.language?.trim() || null,
+      tags: compTags,
+      // Competitor ads are reference material, never something this brand runs
+      status: input.competitor_id ? "competitor" : undefined,
       created_by: ctx.userId,
     })
     .select("id")
     .single();
   if (error) throw error;
   await saveFrames(ctx.brand.id, data.id, input.frames, input.transcript);
+  const source = cleanSourceUrl(input.source_url);
+  if (source) {
+    const { error: srcErr } = await createAdminClient().from("creatives").update({ source_url: source }).eq("id", data.id).eq("brand_id", ctx.brand.id);
+    if (srcErr) console.error("source_url not saved (run migration 0018?)", srcErr.message);
+  }
+
+  // Competitor ads never match this brand's past results
+  if (input.competitor_id) {
+    try {
+      await autoTagCreative(data.id);
+    } catch {}
+    revalidatePath("/creative");
+    return data.id as string;
+  }
 
   // Link any past ads with the same ad name (system step, allowed for every role)
   await createAdminClient()

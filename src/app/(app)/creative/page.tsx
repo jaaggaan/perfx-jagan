@@ -15,15 +15,16 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
   const ctx = await requireBrand();
   const supabase = await createClient();
 
-  const [{ data: creatives }, { data: sets }] = await Promise.all([
+  const [{ data: creatives }, { data: sets }, { data: competitors }] = await Promise.all([
     supabase.from("creatives").select("*").eq("brand_id", ctx.brand.id).order("created_at", { ascending: false }),
     supabase.from("option_sets").select("id, name, created_at, option_set_items(id, label)").eq("brand_id", ctx.brand.id).order("created_at", { ascending: false }),
+    supabase.from("brand_competitors").select("id, name").eq("brand_id", ctx.brand.id).order("created_at"),
   ]);
   const urls = await signedUrls((creatives ?? []).map((c) => c.file_path));
   const filter = sp.status;
   const shown = (creatives ?? []).filter((c) => !filter || c.status === filter);
 
-  const STATUS_TONE: Record<string, "gray" | "indigo" | "amber" | "green"> = { draft: "gray", simulated: "indigo", live: "amber", winner: "green" };
+  const STATUS_TONE: Record<string, "gray" | "indigo" | "amber" | "green"> = { draft: "gray", simulated: "indigo", live: "amber", winner: "green", competitor: "amber" };
 
   return (
     <div className="space-y-6">
@@ -34,7 +35,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
         actions={
           <>
             <LinkButton href="/creative/studio" variant="secondary">Studio</LinkButton>
-            <UploadCreative brandId={ctx.brand.id} />
+            <UploadCreative brandId={ctx.brand.id} competitors={competitors ?? []} competitorId={sp.competitor} />
           </>
         }
       />
@@ -49,7 +50,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
       {tab === "library" ? (
         <>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-            {["", "draft", "simulated", "live", "winner"].map((s) => {
+            {["", "draft", "simulated", "live", "winner", "competitor"].map((s) => {
               const on = filter === s || (!filter && !s);
               return (
                 <Link key={s} href={s ? `/creative?status=${s}` : "/creative"} aria-current={on ? "page" : undefined} className={`inline-flex h-8 items-center rounded-full border px-3.5 text-[13px] font-medium capitalize transition ${on ? "border-line-strong bg-stone-100 text-fg" : "border-line text-muted hover:text-fg"}`}>
@@ -66,7 +67,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
                   <Link key={c.id} href={`/creative/${c.id}`} className="glass group flex flex-col gap-2.5 rounded-2xl p-2.5 transition hover:-translate-y-0.5 hover:border-indigo-200">
                     <div className="relative">
                       <Thumb url={c.file_path ? urls.get(c.file_path) : undefined} kind={c.kind} name={c.name} size="tall" />
-                      <span className="absolute left-2 top-2"><Badge tone={STATUS_TONE[c.status] ?? "gray"}>{c.status}</Badge></span>
+                      <span className="absolute left-2 top-2"><Badge tone={STATUS_TONE[c.status] ?? "gray"}>{c.status === "competitor" ? `Competitor · ${tags.competitor_brand ?? ""}` : c.status}</Badge></span>
                     </div>
                     <div className="truncate px-1 text-sm font-medium">{c.name}</div>
                     <div className="truncate px-1 text-xs text-faint">

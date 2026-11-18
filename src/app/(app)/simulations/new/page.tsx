@@ -5,6 +5,7 @@ import { DemoBanner, Field, PageHeader } from "@/components/ui";
 import { can } from "@/lib/permissions";
 import { signedUrls } from "@/lib/thumbs";
 import { SimWizard } from "@/components/sim-wizard";
+import { FAMILIARITY, type Familiarity } from "@/lib/competitors";
 import { brandTarget } from "@/lib/icp";
 import { DEFAULT_COST_CAP_INR, GOALS, OPTIONS_MAX, OPTIONS_MIN, PRESETS } from "@/lib/config";
 
@@ -21,10 +22,11 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
   const sp = await searchParams;
   const ctx = await requireBrand();
   const supabase = await createClient();
-  const [{ data: sets }, { data: creatives }, { data: hypothesis }] = await Promise.all([
+  const [{ data: sets }, { data: creatives }, { data: hypothesis }, { data: competitors }] = await Promise.all([
     supabase.from("option_sets").select("id, name, option_set_items(count)").eq("brand_id", ctx.brand.id).order("created_at", { ascending: false }),
-    supabase.from("creatives").select("id, name, kind, file_path, tags_source, description").eq("brand_id", ctx.brand.id).order("created_at", { ascending: false }),
+    supabase.from("creatives").select("id, name, kind, file_path, tags_source, description, tags").eq("brand_id", ctx.brand.id).order("created_at", { ascending: false }),
     sp.hypothesis ? supabase.from("hypotheses").select("*").eq("id", sp.hypothesis).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("brand_competitors").select("id, name, familiarity").eq("brand_id", ctx.brand.id).order("created_at"),
   ]);
   const urls = await signedUrls((creatives ?? []).map((c) => c.file_path));
 
@@ -51,7 +53,10 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
           kind: c.kind,
           url: c.file_path ? urls.get(c.file_path) : undefined,
           untagged: c.tags_source === "none" && !c.description,
+          competitorId: ((c.tags ?? {}) as Record<string, unknown>).competitor_id ? String((c.tags as Record<string, unknown>).competitor_id) : null,
+          competitorName: ((c.tags ?? {}) as Record<string, unknown>).competitor_brand ? String((c.tags as Record<string, unknown>).competitor_brand) : null,
         }))}
+        competitors={(competitors ?? []).map((x) => ({ id: x.id, name: x.name, familiarityLabel: FAMILIARITY[x.familiarity as Familiarity]?.label ?? "" }))}
         presets={Object.entries(PRESETS).map(([key, p]) => ({ key, label: p.label, agents: p.agents, description: p.description }))}
         audience={brandTarget(ctx.brand)}
         min={OPTIONS_MIN}

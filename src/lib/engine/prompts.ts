@@ -121,7 +121,7 @@ export function personaLine(p: PersonaForPrompt) {
 
 export function optionBlock(o: OptionForPrompt, media?: { note: string | null; transcript: string | null }) {
   const tags = Object.entries(o.tags ?? {})
-    .filter(([k]) => !["competitor", "competitor_brand", "meta_interests", "tag_version", "tag_prompt", "seen"].includes(k))
+    .filter(([k]) => !["competitor", "competitor_brand", "competitor_id", "competitor_familiarity", "meta_interests", "tag_version", "tag_prompt", "seen"].includes(k))
     .filter(([, v]) => v !== "unknown")
     .filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && v.length === 0))
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)

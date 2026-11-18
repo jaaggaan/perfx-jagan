@@ -9,6 +9,8 @@ import { saveMetaAccount, disconnectMeta, syncFromMeta } from "@/app/actions/met
 import { SubmitButton } from "@/components/submit-button";
 import { can } from "@/lib/permissions";
 import { CustomerTab } from "./customer";
+import { addCompetitor, removeCompetitor, updateCompetitor } from "@/app/actions/competitors";
+import { FAMILIARITY, adLibraryUrl, type Competitor } from "@/lib/competitors";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -37,6 +39,20 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
     ]);
     ads = a.data ?? [];
     imports = i.data ?? [];
+  }
+
+  let competitors: (Competitor & { ads: number })[] = [];
+  if (b && tab === "competitors") {
+    const [{ data: comps }, { data: compAds }] = await Promise.all([
+      supabase.from("brand_competitors").select("id, name, familiarity, instagram, website").eq("brand_id", b.id).order("created_at"),
+      supabase.from("creatives").select("tags").eq("brand_id", b.id).not("tags->>competitor_id", "is", null),
+    ]);
+    const countBy = new Map<string, number>();
+    for (const c of compAds ?? []) {
+      const id = String((c.tags as Record<string, unknown>)?.competitor_id ?? "");
+      if (id) countBy.set(id, (countBy.get(id) ?? 0) + 1);
+    }
+    competitors = ((comps ?? []) as Competitor[]).map((c) => ({ ...c, ads: countBy.get(c.id) ?? 0 }));
   }
 
   const metaReady = metaConfigured();
@@ -95,10 +111,76 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
           tabs={[
             { key: "profile", label: "Profile, products, goals", href: "/brand" },
             { key: "customer", label: "Ideal customer", href: "/brand?tab=customer" },
+            { key: "competitors", label: "Competitors", href: "/brand?tab=competitors" },
             { key: "data", label: "Data & connections", href: "/brand?tab=data" },
             { key: "consent", label: "Consent & data rights", href: "/brand?tab=consent" },
           ]}
         />
+      ) : null}
+
+      {tab === "competitors" && b ? (
+        <div className="space-y-6">
+          <Card title="Competitors to benchmark against">
+            <p className="mb-4 text-sm text-muted">
+              Save the brands you compete with. Open their live ads in Meta&apos;s Ad Library, download or screenshot the ones you want, upload them in
+              Ad Creative as that competitor&apos;s ad, then run a test with your ads and theirs on the same simulated people.
+            </p>
+            {competitors.length ? (
+              <div className="divide-y divide-line rounded-xl border border-line">
+                {competitors.map((c) => (
+                  <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium">{c.name}</div>
+                      <div className="text-xs text-faint">
+                        {c.ads} ad{c.ads === 1 ? "" : "s"} uploaded{c.instagram ? ` · ${c.instagram}` : ""}{c.website ? ` · ${c.website}` : ""}
+                      </div>
+                    </div>
+                    {canEdit ? (
+                      <form action={updateCompetitor} className="flex items-center gap-2">
+                        <input type="hidden" name="id" value={c.id} />
+                        <select name="familiarity" defaultValue={c.familiarity} className="input h-9 w-44 text-sm" aria-label={`How well-known is ${c.name}`}>
+                          {Object.entries(FAMILIARITY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                        </select>
+                        <Button variant="ghost">Save</Button>
+                      </form>
+                    ) : <Badge>{FAMILIARITY[c.familiarity]?.label}</Badge>}
+                    <a href={adLibraryUrl(c.name)} target="_blank" rel="noopener noreferrer" className="h-9 rounded-xl border border-line px-3 text-[13px] font-medium leading-9 hover:border-line-strong">
+                      Find their ads ↗
+                    </a>
+                    <a href={`/creative?competitor=${c.id}`} className="h-9 rounded-xl border border-line px-3 text-[13px] font-medium leading-9 hover:border-line-strong">Upload their ads</a>
+                    {canEdit ? (
+                      <form action={removeCompetitor}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <Button variant="ghost">Remove</Button>
+                      </form>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-sm text-faint">No competitors yet.</p>}
+            {canEdit ? (
+              <form action={addCompetitor} className="mt-5 grid gap-3 sm:grid-cols-4">
+                <Field label="Competitor name *"><input name="name" required maxLength={80} className="input" placeholder="e.g. Mamaearth" /></Field>
+                <Field label="How well-known to your customers">
+                  <select name="familiarity" defaultValue="somewhat" className="input">
+                    {Object.entries(FAMILIARITY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  </select>
+                </Field>
+                <Field label="Instagram (optional)"><input name="instagram" className="input" placeholder="@handle" /></Field>
+                <Field label="Website (optional)"><input name="website" className="input" placeholder="brand.com" /></Field>
+                <div className="sm:col-span-4"><Button>Add competitor</Button></div>
+              </form>
+            ) : null}
+          </Card>
+          <Card title="How the benchmark stays fair">
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+              <li>Everyone in a benchmark test is new to both brands, so your ads don&apos;t get a head start from people who already know you.</li>
+              <li>Each competitor is shown as its own brand, as well-known as you set it here.</li>
+              <li>We never see a competitor&apos;s real results, so this compares how appealing the ads are, not how they performed.</li>
+              <li>Competitor ads stay private to your workspace. Use them only for testing, never republish them.</li>
+            </ul>
+          </Card>
+        </div>
       ) : null}
 
       {tab === "profile" ? (

@@ -6,6 +6,7 @@ import { signedUrls } from "@/lib/thumbs";
 import { Thumb } from "@/components/thumb";
 import { RunProgress } from "@/components/run-progress";
 import { askAudienceAction, cancelSimulation, rerunSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
+import { BenchmarkView } from "@/components/benchmark-view";
 import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { CopyLink, PrintButton } from "@/components/share-tools";
 import { SimReport } from "@/components/sim-report";
@@ -147,6 +148,17 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
             <RankedGrid results={results} goal={sim.goal} labelOf={labelOf} thumbOf={thumbOf} blindPickId={sim.blind_pick_option_id} />
             <div className="mt-4"><DetailTable results={results} labelOf={labelOf} internal={false} /></div>
           </Card>
+
+          {results.some((r) => ((optionById.get(r.option_id)?.tags ?? {}) as Record<string, unknown>).competitor === true) ? (
+            <Card title="You vs them">
+              <BenchmarkView
+                results={results}
+                tagsOf={(id) => ((optionById.get(id)?.tags ?? {}) as Record<string, unknown>)}
+                labelOf={labelOf}
+                mode={((sim.context ?? {}) as Record<string, unknown>).benchmark as string | undefined}
+              />
+            </Card>
+          ) : null}
 
           <Card title="Ask the audience">
             <p className="mb-3 text-sm text-stone-600">

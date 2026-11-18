@@ -36,6 +36,7 @@ import { buildPersonas } from "@/lib/personas/builder";
 import { balancedPick } from "@/lib/personas/skeleton";
 import { callClaude, extractJson } from "./claude";
 import { loadMediaFor, type CreativeMedia } from "./creative-media";
+import { familiarityPrompt } from "@/lib/competitors";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anchorEmbeddings, embedTexts, embeddingsEnabled } from "./embed";
 import {
@@ -422,7 +423,10 @@ export async function stepSimulation(simulationId: string) {
       // Competitor's ad (tagged in the wizard): shown as that brand's ad; nobody has a relationship with it
       const compTags = (option.tags ?? {}) as Record<string, unknown>;
       const isCompetitor = compTags.competitor === true;
-      const optCtx = isCompetitor ? { ...ctx, brand_name: String(compTags.competitor_brand || "another brand in the same category"), brand_familiarity: "unknown" } : ctx;
+      // Competitor benchmark: shown as that brand (as well-known as the brand set it), without our brand's price note
+      const optCtx = isCompetitor
+        ? { ...ctx, brand_name: String(compTags.competitor_brand || "another brand in the same category"), brand_familiarity: familiarityPrompt(compTags.competitor_familiarity), price_note: undefined }
+        : ctx;
       const batch = (job.persona_ids as string[]).map((id) => personaById.get(id)).filter(Boolean) as (PersonaForPrompt & { id: string })[];
       // Per persona: brand relationship, how many times they've seen this ad, and how likely Meta would show it to them.
       const situ = new Map(

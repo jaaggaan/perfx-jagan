@@ -5,9 +5,13 @@ import { createClient } from "@/lib/supabase/client";
 import { createCreative } from "@/app/actions/creative";
 import { uploadFrames, type UploadedFrame } from "@/lib/video-frames";
 
-export function UploadCreative({ brandId }: { brandId: string }) {
+type CompetitorOpt = { id: string; name: string };
+
+export function UploadCreative({ brandId, competitors = [], competitorId }: { brandId: string; competitors?: CompetitorOpt[]; competitorId?: string }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const preset = competitors.some((c) => c.id === competitorId) ? competitorId! : "";
+  const [open, setOpen] = useState(Boolean(preset));
+  const [owner, setOwner] = useState(preset);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -26,6 +30,8 @@ export function UploadCreative({ brandId }: { brandId: string }) {
       offer: String(fd.get("offer") ?? ""),
       language: String(fd.get("language") ?? ""),
       transcript: String(fd.get("transcript") ?? ""),
+      competitor_id: owner || undefined,
+      source_url: owner ? String(fd.get("source_url") ?? "") : undefined,
     };
     try {
       const supabase = createClient();
@@ -67,6 +73,21 @@ export function UploadCreative({ brandId }: { brandId: string }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
       <form onSubmit={onSubmit} className="w-full max-w-lg space-y-3 rounded-2xl border border-line bg-panel p-6 shadow-2xl">
         <h2 className="text-base font-semibold">Upload creatives</h2>
+        {competitors.length ? (
+          <label className="block">
+            <span className="label">Whose ads are these?</span>
+            <select value={owner} onChange={(e) => setOwner(e.target.value)} className="input">
+              <option value="">Our brand&apos;s ads</option>
+              {competitors.map((c) => <option key={c.id} value={c.id}>Competitor: {c.name}</option>)}
+            </select>
+          </label>
+        ) : null}
+        {owner ? (
+          <div className="space-y-2 rounded-xl border border-amber-400/40 bg-amber-400/5 p-3 text-xs">
+            <p>Screenshot or download their ad from Meta&apos;s Ad Library, then upload it here. It is kept private and used only for testing.</p>
+            <label className="block"><span className="label">Ad Library link (optional, for your records)</span><input name="source_url" className="input" placeholder="https://www.facebook.com/ads/library/?id=…" /></label>
+          </div>
+        ) : null}
         <input type="file" name="files" multiple accept="image/*,video/*" className="text-sm" />
         <p className="text-xs text-stone-500">
           Name each file exactly like the ad name in Meta so past results link automatically. With one file you can set the name below.

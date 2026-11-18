@@ -51,6 +51,15 @@ export async function startSimulation(formData: FormData) {
       });
     }
   }
+  // Competitor benchmark: the brand's saved competitors (name + how well-known) decide how each competitor ad is shown
+  const { data: compList } = await supabase.from("brand_competitors").select("id, name, familiarity").eq("brand_id", ctx.brand.id);
+  const compById = new Map((compList ?? []).map((c) => [c.id, c]));
+  const competitorTags = (creativeId: string, tags: Record<string, unknown>) => {
+    const listed = compById.get(String(formData.get(`competitor_for_${creativeId}`) ?? tags.competitor_id ?? ""));
+    if (listed) return { ...tags, competitor: true, competitor_id: listed.id, competitor_brand: listed.name, competitor_familiarity: listed.familiarity };
+    if (tags.competitor === true && tags.competitor_brand) return tags; // uploaded as a competitor ad earlier
+    return { ...tags, competitor: true, competitor_brand: competitorBrand || null, competitor_familiarity: "somewhat" };
+  };
   if (creativeIds.length) {
     const { data: creatives } = await supabase.from("creatives").select("*").in("id", creativeIds).eq("brand_id", ctx.brand.id);
     for (const c of creatives ?? []) {
@@ -63,7 +72,7 @@ export async function startSimulation(formData: FormData) {
         offer: c.offer,
         language: c.language,
         format: c.kind,
-        tags: competitorIds.has(c.id) ? { ...(c.tags ?? {}), competitor: true, competitor_brand: competitorBrand || null } : (c.tags ?? {}),
+        tags: competitorIds.has(c.id) || (c.tags ?? {}).competitor === true ? competitorTags(c.id, c.tags ?? {}) : (c.tags ?? {}),
       });
     }
   }
@@ -76,7 +85,14 @@ export async function startSimulation(formData: FormData) {
   const campaignType = String(formData.get("campaign_type") ?? "prospecting") as CampaignType;
   if (!(campaignType in CAMPAIGN_TYPES)) throw new Error("Invalid campaign type");
   const target: Target = targetFromForm(formData);
-  const mix = { cold: Number(formData.get("mix_cold") ?? 0) / 100, warm: Number(formData.get("mix_warm") ?? 0) / 100, past_buyer: Number(formData.get("mix_past_buyer") ?? 0) / 100 };
+  const hasCompetitor = options.some((o) => (o.tags as Record<string, unknown> | undefined)?.competitor === true);
+  const ownCount = options.length - options.filter((o) => (o.tags as Record<string, unknown> | undefined)?.competitor === true).length;
+  if (hasCompetitor && ownCount < 1) throw new Error("Add at least one of your own ads to benchmark against the competitor's.");
+  // Fair benchmark (default when competitor ads are in the test): everyone is new to both brands
+  const fair = hasCompetitor && formData.get("benchmark_fair") === "1";
+  const mix = fair
+    ? { cold: 1, warm: 0, past_buyer: 0 }
+    : { cold: Number(formData.get("mix_cold") ?? 0) / 100, warm: Number(formData.get("mix_warm") ?? 0) / 100, past_buyer: Number(formData.get("mix_past_buyer") ?? 0) / 100 };
 
   const capRaw = Number(formData.get("cost_cap_inr"));
   const simId = await createSimulation({
@@ -94,6 +110,7 @@ export async function startSimulation(formData: FormData) {
       season: String(formData.get("season") ?? "") || undefined,
       competitors: String(formData.get("competitors") ?? "") || undefined,
       brand_familiarity: String(formData.get("brand_familiarity") ?? "") || undefined,
+      ...(hasCompetitor ? { benchmark: fair ? "fair" : "as_is" } : {}),
     },
     options,
   });
