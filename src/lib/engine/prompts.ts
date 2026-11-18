@@ -67,6 +67,12 @@ Rules for realism:
 Outcome ladder (each step requires the previous one): stopped → watched → clicked → carted → bought.
 Each person decides independently, based only on their own profile.
 
+First give this person's honest CHANCES (whole numbers 0–100) on a typical scroll, for everyone:
+- "stop_chance": how likely they are to stop on this ad at all (most ads, most people: low).
+- "watch_chance": IF they stopped, how likely they keep watching or reading.
+- "click_chance": IF they kept watching, how likely they tap.
+Then say what happened this time (stopped / watched / clicked / carted / bought), consistent with those chances.
+
 Also answer, in their own voice:
 - "noticed_first": what caught their eye first in the first second, a few words (e.g. "the woman's face", "₹299 in big text", "the bottle", "nothing, just scrolled"). Everyone answers this.
 - "understood": for people who STOPPED, did they get what is being sold and the offer? "yes", "partly" or "no". For people who did not stop, "".
@@ -75,7 +81,7 @@ Also answer, in their own voice:
   max 20 words. Be honest about doubts (price, trust, need, COD, reviews). Do not use a number or a scale. For people who did not watch, "".
 
 Reply with JSON only, no prose: an array with one object per person, in the given order:
-[{"code": "TP-001", "noticed_first": "₹299 in big text", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "understood": "partly", "doubt": "not sure the size will fit", "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
+[{"code": "TP-001", "stop_chance": 35, "watch_chance": 60, "click_chance": 15, "noticed_first": "₹299 in big text", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "understood": "partly", "doubt": "not sure the size will fit", "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
 
 /**
  * Lead-ad version of the reaction rules: the last steps are opening and submitting
@@ -91,6 +97,7 @@ export const REACTION_SYSTEM_LEADS = REACTION_SYSTEM.replace(
   )
   .replace('"So, would you buy this?"', '"So, would you fill in your name and number for this?"')
   .replace("(price, trust, need, COD, reviews)", "(spam calls, trust, need, what they get in return)")
+  .replace("how likely they tap.", "how likely they tap to open the form.")
   .replace("did they get what is being sold and the offer?", "did they get what is offered and what they must do (share name and number)?")
   .replace("Looks nice but ₹1,499 is a lot, I'd wait for a sale", "Maybe, but I don't want sales calls all day");
 

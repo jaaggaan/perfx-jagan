@@ -26,8 +26,8 @@ export function costInr(model: string, inputTokens: number, outputTokens: number
 
 /** Version tags stored on every run (gym-ready: runs stay comparable over time). */
 export const VERSIONS = {
-  engine: "engine-0.5", // 0.5 (18 Nov 2026): audience sees ad images / video frames; stage questions (noticed first, understood, doubt). 0.4: audience targeting, campaign types, repeat views
-  reactionPrompt: "react-0.6",
+  engine: "engine-0.6", // 0.6 (18 Nov 2026): 0–100 chances per stage (scoring 0.3); Deep = 2 answers per person, averaged. 0.5 (18 Nov 2026): audience sees ad images / video frames; stage questions (noticed first, understood, doubt). 0.4: audience targeting, campaign types, repeat views
+  reactionPrompt: "react-0.7",
   diagnosisPrompt: "diag-0.2",
   askPrompt: "ask-0.1",
   copyPrompt: "copy-0.1",
@@ -45,7 +45,8 @@ export const PRESETS = {
   // Auto (founder, 16 Nov 2026): start small, add people until the winner is clear. Listed first = the default.
   auto: { label: "Auto", agents: 200, agentsB2b: 100, runs: 1, description: "Starts with 200 people and adds more until the winner is clear (up to 1,000). Recommended." },
   quick: { label: "Quick", agents: 200, agentsB2b: 100, runs: 1, description: "A fast first look at how your customers react." },
-  deep: { label: "Deep", agents: 400, agentsB2b: 200, runs: 1, description: "Steadier ranking and finer splits by segment. Takes longer." },
+  // Deep (18 Nov 2026): each person answers twice and we average (removes coin-flip noise). 300 people × 2 keeps cost near the old 400 × 1.
+  deep: { label: "Deep", agents: 300, agentsB2b: 150, runs: 2, description: "Each person reacts twice and we average, for a steadier ranking. Takes longer." },
 } as const;
 export type PresetKey = keyof typeof PRESETS;
 

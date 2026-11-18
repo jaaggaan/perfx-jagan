@@ -94,7 +94,10 @@ npm run dev
 - **Ranking = target audience, everyone counted equally** (how survey panels such as Kantar/System1/Zappi and Aaru-style simulations report). Each run's audience matches the brand's target and campaign mix.
 - **Meta-delivery score (experimental)**: reactions weighted by a guess of who Meta would deliver each ad to (feed interests vs the ad's interest categories, engaged shopper, warm/past buyer). Shown in Detailed numbers only, not used for ranking. In V0 it is replaced by the brand's real Meta delivery breakdowns (age, gender, region, placement) and kept only if back-tests show it improves accuracy.
 
-## How options are scored (scoring v0.2)
+## How options are scored (scoring v0.3)
+- **v0.3 (18 Nov 2026):** each viewer also gives a 0–100 chance to stop, keep watching and tap. Stage scores are the expected funnel from those chances (falls back to yes/no on older runs). **Deep** = 300 people, each answers twice, averaged per person before ranking. We did *not* lower the model's temperature: studies of LLM survey simulation find that makes answers less realistic.
+
+### v0.2 (older runs)
 | Stage | Score (0–100) | Real-world twin |
 |---|---|---|
 | Stop | % who stopped scrolling | thumb-stop rate |

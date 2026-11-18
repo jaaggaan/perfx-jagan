@@ -41,6 +41,7 @@ import { anchorEmbeddings, embedTexts, embeddingsEnabled } from "./embed";
 import {
   SCORING_VERSION,
   bootstrapOverall,
+  collapseByPerson,
   confidenceLabel,
   intentScore,
   meanDist,
@@ -293,7 +294,16 @@ type Reaction = {
   noticed_first?: string;
   understood?: string;
   doubt?: string;
+  stop_chance?: number | null;
+  watch_chance?: number | null;
+  click_chance?: number | null;
 };
+
+/** 0–100 chance → 0..1, or null if missing / not a number. */
+function chance(x: unknown) {
+  const n = Number(x);
+  return x === null || x === undefined || x === "" || !Number.isFinite(n) ? null : Math.max(0, Math.min(100, n));
+}
 
 type AudienceRow = { persona_id: string; brand_state: BrandState; state_detail: string | null };
 
@@ -309,7 +319,7 @@ function normalise(r: Reaction): Reaction {
   const u = String(r.understood ?? "").trim().toLowerCase();
   const understood = stopped && ["yes", "partly", "no"].includes(u) ? u : "";
   const doubt = watched ? String(r.doubt ?? "").trim().slice(0, 160) : "";
-  return { ...r, stopped, watched, clicked, carted, bought, intent, noticed_first, understood, doubt };
+  return { ...r, stopped, watched, clicked, carted, bought, intent, noticed_first, understood, doubt, stop_chance: chance(r.stop_chance), watch_chance: chance(r.watch_chance), click_chance: chance(r.click_chance) };
 }
 
 /** SSR step: free-text intent → 1–5 spread → 0..1 score. Returns nulls if embeddings are unavailable. */
@@ -524,7 +534,7 @@ type ReactionRow = ScoredReaction & {
   intent_dist: number[] | null;
   brand_state: string | null;
   delivery_weight: number | null;
-  raw?: { noticed_first?: string; understood?: string; doubt?: string } | null;
+  raw?: { noticed_first?: string; understood?: string; doubt?: string; stop_chance?: number | null; watch_chance?: number | null; click_chance?: number | null } | null;
 };
 
 /**
@@ -553,6 +563,10 @@ async function loadReactions(simulationId: string) {
         ...r,
         intent_score: r.intent_score === null ? null : Number(r.intent_score),
         w: r.delivery_weight === null || r.delivery_weight === undefined ? 1 : Number(r.delivery_weight),
+        // Scoring v0.3: 0–100 chances from the reply (older runs: null → yes/no counts are used)
+        p_stop: r.raw?.stop_chance === null || r.raw?.stop_chance === undefined ? null : Number(r.raw.stop_chance) / 100,
+        p_hold: r.raw?.watch_chance === null || r.raw?.watch_chance === undefined ? null : Number(r.raw.watch_chance) / 100,
+        p_click: r.raw?.click_chance === null || r.raw?.click_chance === undefined ? null : Number(r.raw.click_chance) / 100,
       })),
     );
     if (!data || data.length < 1000) break;
@@ -578,7 +592,7 @@ async function growAutoSample(sim: any): Promise<boolean> {
 
   const reactions = await loadReactions(sim.id);
   const { data: options } = await db.from("simulation_options").select("id").eq("simulation_id", sim.id);
-  const groups = (options ?? []).map((o) => reactions.filter((r) => r.option_id === o.id));
+  const groups = (options ?? []).map((o) => collapseByPerson(reactions.filter((r) => r.option_id === o.id)));
   if (groups.length < 2) return false;
   const boots = bootstrapOverall(groups, weightsFor(sim.goal ?? "pick_winner"), 400, false);
   const topWin = Math.max(...boots.map((b) => b.winChance ?? 0));
@@ -673,7 +687,8 @@ export async function aggregateSimulation(simulationId: string) {
   const rate = (xs: boolean[]) => (xs.length ? xs.filter(Boolean).length / xs.length : 0);
 
   const opts = options ?? [];
-  const groups = opts.map((o) => reactions.filter((r) => r.option_id === o.id));
+  // One reaction per person per ad: Deep asks each person twice, averaged here (people, not answers, are re-sampled)
+  const groups = opts.map((o) => collapseByPerson(reactions.filter((r) => r.option_id === o.id)));
   // Main score: the target audience with everyone counted equally (how survey panels and Aaru-style simulations report).
   // The Meta-delivery-weighted score is kept only as an experimental number until real delivery data calibrates it (V0).
   const boots = bootstrapOverall(groups, weights, 400, false);

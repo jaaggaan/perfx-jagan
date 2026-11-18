@@ -1,5 +1,10 @@
 /**
- * PerfX scoring v0.2 — pure functions, no database or network.
+ * PerfX scoring v0.3 — pure functions, no database or network.
+ *
+ * v0.3 (18 Nov 2026): each viewer also gives a 0–100 chance for stop, keep watching and tap. Stage scores use
+ * those chances when present (a 45-vs-55 person no longer flips between yes and no on a re-run), and fall back to
+ * the yes/no answers for older runs. Research on LLM survey simulation finds lowering randomness (temperature)
+ * makes answers LESS realistic, so we remove coin-flip noise this way instead.
  *
  * How an option is scored (all stage scores 0–100):
  *   Stop  = % of people who stopped scrolling          (like "thumb-stop rate")
@@ -14,7 +19,7 @@
 export type StageKey = "stop" | "hold" | "click" | "buy";
 export type StageScores = Record<StageKey, number>; // 0..100
 
-export const SCORING_VERSION = "score-0.2";
+export const SCORING_VERSION = "score-0.3";
 
 /** DRAFT goal weights (🔴 Claude's proposal, 15 Nov 2026 — for founder review). Each row sums to 1. */
 export const GOAL_WEIGHTS: Record<string, Record<StageKey, number>> = {
@@ -152,7 +157,13 @@ export type ScoredReaction = {
   intent_score: number | null;
   /** Meta-style delivery weight; 1 (or missing) = everyone counts the same. */
   w?: number | null;
+  /** 0..1 chances (scoring v0.3): stop; keep watching if stopped; tap if watching. Null on older runs. */
+  p_stop?: number | null;
+  p_hold?: number | null;
+  p_click?: number | null;
 };
+
+const hasChances = (r: ScoredReaction) => [r.p_stop, r.p_hold, r.p_click].every((x) => x !== null && x !== undefined && Number.isFinite(Number(x)));
 
 export function stageScores(rs: ScoredReaction[], weighted = false): { scores: StageScores; buySource: "ssr" | "ladder" } {
   const wt = (r: ScoredReaction) => (weighted ? Math.max(0, Number(r.w ?? 1)) : 1);
@@ -174,6 +185,25 @@ export function stageScores(rs: ScoredReaction[], weighted = false): { scores: S
     const den = sum(clicked);
     buy = den ? sum(clicked.filter((r) => r.bought)) / den : 0;
     buySource = "ladder";
+  }
+  // Scoring v0.3: use the 0–100 chances when every reaction has them (expected funnel instead of yes/no counts)
+  if (rs.length && rs.every(hasChances)) {
+    let eStop = 0, eWatch = 0, eClick = 0;
+    for (const r of rs) {
+      const a = wt(r) * Number(r.p_stop);
+      eStop += a;
+      eWatch += a * Number(r.p_hold);
+      eClick += a * Number(r.p_hold) * Number(r.p_click);
+    }
+    return {
+      scores: {
+        stop: all ? (100 * eStop) / all : 0,
+        hold: eStop ? (100 * eWatch) / eStop : 0,
+        click: eWatch ? (100 * eClick) / eWatch : 0,
+        buy: 100 * buy,
+      },
+      buySource,
+    };
   }
   const sStop = sum(stopped);
   const sWatch = sum(watched);
@@ -249,4 +279,38 @@ export function meanDist(dists: number[][]) {
   const acc = [0, 0, 0, 0, 0];
   for (const d of dists) for (let k = 0; k < 5; k++) acc[k] += d[k] / dists.length;
   return acc;
+}
+
+/**
+ * When a person reacted to the same ad more than once (Deep: 2 answers each), average them into one reaction,
+ * so re-sampling treats people (not answers) as the unit and ranges aren't falsely narrow.
+ */
+export function collapseByPerson<T extends ScoredReaction & { persona_id: string }>(rs: T[]): T[] {
+  const by = new Map<string, T[]>();
+  for (const r of rs) (by.get(r.persona_id) ?? by.set(r.persona_id, []).get(r.persona_id)!).push(r);
+  const out: T[] = [];
+  for (const xs of by.values()) {
+    if (xs.length === 1) {
+      out.push(xs[0]);
+      continue;
+    }
+    const mean = (f: (r: T) => number | null | undefined) => {
+      const v = xs.map(f).filter((x): x is number => x !== null && x !== undefined && Number.isFinite(Number(x))).map(Number);
+      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+    };
+    const share = (f: (r: T) => boolean) => xs.filter(f).length / xs.length >= 0.5;
+    out.push({
+      ...xs[0],
+      stopped: share((r) => r.stopped),
+      watched: share((r) => r.watched),
+      clicked: share((r) => r.clicked),
+      carted: share((r) => r.carted),
+      bought: share((r) => r.bought),
+      intent_score: mean((r) => r.intent_score),
+      p_stop: mean((r) => r.p_stop),
+      p_hold: mean((r) => r.p_hold),
+      p_click: mean((r) => r.p_click),
+    });
+  }
+  return out;
 }
