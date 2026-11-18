@@ -27,9 +27,13 @@ export async function callClaude(opts: {
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
     .map((b) => b.text)
     .join("");
-  const inputTokens = res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0);
+  const cacheRead = res.usage.cache_read_input_tokens ?? 0;
+  const cacheWrite = res.usage.cache_creation_input_tokens ?? 0;
+  const inputTokens = res.usage.input_tokens + cacheRead + cacheWrite;
   const outputTokens = res.usage.output_tokens;
-  return { text, inputTokens, outputTokens, costInr: costInr(opts.model, inputTokens, outputTokens) };
+  // Prompt caching (ad images are cached across persona calls): reads cost 0.1×, writes 1.25× the input price.
+  const billedInput = res.usage.input_tokens + cacheRead * 0.1 + cacheWrite * 1.25;
+  return { text, inputTokens, outputTokens, costInr: costInr(opts.model, billedInput, outputTokens) };
 }
 
 /** Pulls the first JSON object or array out of a model reply. */

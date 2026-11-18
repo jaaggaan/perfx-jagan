@@ -11,16 +11,10 @@ import { SubmitButton } from "@/components/submit-button";
 import { can } from "@/lib/permissions";
 import { Badge, Button, Card, Field, PageHeader, date, inr } from "@/components/ui";
 
-const TAG_FIELDS: [string, string][] = [
-  ["hook", "Hook"],
-  ["format", "Format"],
-  ["angle", "Angle"],
-  ["offer", "Offer"],
-  ["language", "Language"],
-  ["faces", "Faces"],
-  ["on_screen_text", "On-screen text"],
-  ["cta", "CTA"],
-];
+import { TAG_FIELDS } from "@/lib/tags";
+import { ExtractFramesButton } from "@/components/extract-frames";
+
+const TAG_GROUPS = [...new Set(TAG_FIELDS.map((f) => f.group))];
 
 export const maxDuration = 60; // writing variations is one AI call
 
@@ -35,7 +29,8 @@ export default async function CreativeDetail({ params }: { params: Promise<{ id:
     supabase.from("creative_variations").select("*").eq("creative_id", id).order("created_at", { ascending: false }),
   ]);
   const canStudio = can(ctx, "studio");
-  const urls = await signedUrls([c.file_path]);
+  const frames = (Array.isArray(c.frames) ? c.frames : []) as { path: string; sec: number }[];
+  const urls = await signedUrls([c.file_path, ...frames.map((f) => f.path)]);
   const tags = (c.tags ?? {}) as Record<string, string>;
 
   return (
@@ -58,6 +53,23 @@ export default async function CreativeDetail({ params }: { params: Promise<{ id:
           ) : (
             <Thumb url={c.file_path ? urls.get(c.file_path) : undefined} kind={c.kind} name={c.name} size="tall" />
           )}
+          {c.kind === "video" ? (
+            <div className="mt-3 space-y-2">
+              <div className="text-xs text-faint">{frames.length ? "What the audience sees (key frames)" : "No key frames yet: the audience only reads the description."}</div>
+              {frames.length ? (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {frames.map((f) => (
+                    <figure key={f.path} className="overflow-hidden rounded-lg border border-line">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={urls.get(f.path)} alt={`Frame at ${f.sec}s`} className="aspect-[9/16] w-full object-cover" />
+                      <figcaption className="px-1 py-0.5 text-center font-mono text-[10px] text-faint">{f.sec}s</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              ) : null}
+              {c.file_path && urls.get(c.file_path) ? <ExtractFramesButton creativeId={c.id} brandId={ctx.brand.id} videoUrl={urls.get(c.file_path)!} hasFrames={frames.length > 0} /> : null}
+            </div>
+          ) : null}
         </div>
         <form action={updateCreative} className="space-y-4">
           <input type="hidden" name="id" value={c.id} />
@@ -74,12 +86,22 @@ export default async function CreativeDetail({ params }: { params: Promise<{ id:
               <Field label="Offer"><input name="offer" defaultValue={c.offer ?? ""} className="input" /></Field>
               <Field label="Language"><input name="language" defaultValue={c.language ?? ""} className="input" /></Field>
               <Field label="Primary text"><input name="primary_text" defaultValue={c.primary_text ?? ""} className="input" /></Field>
+              {c.kind === "video" ? (
+                <div className="col-span-2"><Field label="Spoken words / voiceover (optional)"><textarea name="transcript" rows={2} defaultValue={c.transcript ?? ""} className="input" /></Field></div>
+              ) : null}
             </div>
           </Card>
-          <Card title="Tags" actions={<span className="text-xs text-faint">Editing marks tags as checked by your team</span>}>
-            <div className="grid grid-cols-2 gap-3">
-              {TAG_FIELDS.map(([k, label]) => (
-                <Field key={k} label={label}><input name={`tag_${k}`} defaultValue={tags[k] ?? ""} className="input" /></Field>
+          <Card title="Tags (v1)" actions={<span className="text-xs text-faint">Editing marks tags as checked by your team</span>}>
+            <div className="space-y-4">
+              {TAG_GROUPS.map((g) => (
+                <div key={g}>
+                  <div className="eyebrow mb-2">{g}</div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {TAG_FIELDS.filter((f) => f.group === g).map((f) => (
+                      <Field key={f.key} label={f.label}><input name={`tag_${f.key}`} defaultValue={tags[f.key] ?? ""} placeholder={f.values} title={f.values} className="input" /></Field>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </Card>

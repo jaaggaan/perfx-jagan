@@ -1,3 +1,5 @@
+import { TAG_FIELDS } from "@/lib/tags";
+
 /**
  * Prompt templates. Changing any text here means bumping the matching version in config.ts,
  * so runs before and after the change stay distinguishable.
@@ -60,15 +62,20 @@ Rules for realism:
 - If a person's situation says they know the brand (visited, carted, past buyer), use it: warm people stop and click more for a relevant ad; a past buyer's experience (happy, slow delivery, returned) shapes them.
 - Repeat views: someone seeing the same ad again is more likely to scroll past (fatigue), unless they were already interested.
 
+- When the ad's image or video frames are attached, judge what is actually visible (faces, product, text size and readability on a small screen, clutter, colours, price shown), not only the written description.
+
 Outcome ladder (each step requires the previous one): stopped → watched → clicked → carted → bought.
 Each person decides independently, based only on their own profile.
 
-For everyone who WATCHED, also write "intent": what this person would honestly say if a friend asked
-"So, would you buy this?" — first person, plain English, max 20 words, in their own voice. Be honest about doubts
-(price, trust, need, COD, reviews). Do not use a number or a scale. For people who did not watch, "intent" is "".
+Also answer, in their own voice:
+- "noticed_first": what caught their eye first in the first second, a few words (e.g. "the woman's face", "₹299 in big text", "the bottle", "nothing, just scrolled"). Everyone answers this.
+- "understood": for people who STOPPED, did they get what is being sold and the offer? "yes", "partly" or "no". For people who did not stop, "".
+- "doubt": for people who WATCHED, their main doubt or objection, max 12 words ("" if none). For others, "".
+- "intent": for people who WATCHED, what they would honestly say if a friend asked "So, would you buy this?" — first person, plain English,
+  max 20 words. Be honest about doubts (price, trust, need, COD, reviews). Do not use a number or a scale. For people who did not watch, "".
 
 Reply with JSON only, no prose: an array with one object per person, in the given order:
-[{"code": "TP-001", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
+[{"code": "TP-001", "noticed_first": "₹299 in big text", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "understood": "partly", "doubt": "not sure the size will fit", "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
 
 /**
  * Lead-ad version of the reaction rules: the last steps are opening and submitting
@@ -84,6 +91,7 @@ export const REACTION_SYSTEM_LEADS = REACTION_SYSTEM.replace(
   )
   .replace('"So, would you buy this?"', '"So, would you fill in your name and number for this?"')
   .replace("(price, trust, need, COD, reviews)", "(spam calls, trust, need, what they get in return)")
+  .replace("did they get what is being sold and the offer?", "did they get what is offered and what they must do (share name and number)?")
   .replace("Looks nice but ₹1,499 is a lot, I'd wait for a sale", "Maybe, but I don't want sales calls all day");
 
 export function personaLine(p: PersonaForPrompt) {
@@ -104,15 +112,18 @@ export function personaLine(p: PersonaForPrompt) {
   return lines.join("\n  ");
 }
 
-export function optionBlock(o: OptionForPrompt) {
+export function optionBlock(o: OptionForPrompt, media?: { note: string | null; transcript: string | null }) {
   const tags = Object.entries(o.tags ?? {})
-    .filter(([k]) => k !== "competitor" && k !== "competitor_brand")
+    .filter(([k]) => !["competitor", "competitor_brand", "meta_interests", "tag_version", "tag_prompt", "seen"].includes(k))
+    .filter(([, v]) => v !== "unknown")
     .filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && v.length === 0))
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
     .join("; ");
   return [
+    media?.note ?? null,
     `Format: ${o.format ?? "unknown"}`,
     `What the ad shows: ${o.description ?? "(no description)"}`,
+    media?.transcript ? `Spoken words / voiceover (most viewers have sound off): ${media.transcript.slice(0, 800)}` : null,
     o.headline ? `Headline: ${o.headline}` : null,
     o.primary_text ? `Caption text: ${o.primary_text}` : null,
     o.offer ? `Offer: ${o.offer}` : null,
@@ -123,12 +134,18 @@ export function optionBlock(o: OptionForPrompt) {
     .join("\n");
 }
 
-export function reactionUserPrompt(ctx: SimContext, option: OptionForPrompt, personas: PersonaForPrompt[], situation?: Record<string, string>) {
+export function reactionUserPrompt(
+  ctx: SimContext,
+  option: OptionForPrompt,
+  personas: PersonaForPrompt[],
+  situation?: Record<string, string>,
+  media?: { note: string | null; transcript: string | null },
+) {
   return `Brand: ${ctx.brand_name ?? "unknown"} (${ctx.category ?? "category not given"}). Brand familiarity: ${ctx.brand_familiarity ?? "unknown"}.
 Placement: ${ctx.placement === "All placements" ? "All placements (each person sees it where they usually scroll, given on their line)" : ctx.placement ?? "Instagram Reels / Feed"}. Season: ${ctx.season ?? "normal week"}.${ctx.competitors ? ` Competing ads in feed: ${ctx.competitors}.` : ""}${ctx.price_note ? ` ${ctx.price_note}` : ""}
 
 THE AD
-${optionBlock(option)}
+${optionBlock(option, media)}
 
 ${personas.length === 1 ? "THE PERSON" : `THE PEOPLE (${personas.length})`}
 ${personas.map((p) => personaLine(p) + (situation?.[p.code] ? `\n  situation: ${situation[p.code]}` : "")).join("\n")}
@@ -136,17 +153,12 @@ ${personas.map((p) => personaLine(p) + (situation?.[p.code] ? `\n  situation: ${
 Return the JSON array now, ${personas.length} object${personas.length === 1 ? "" : "s"}${personas.length === 1 ? "" : ", same order"}.`;
 }
 
-export const TAGGING_SYSTEM = `You tag Indian performance-marketing ads for a creative database.
+export const TAGGING_SYSTEM = `You tag Indian performance-marketing ads for a creative database (tag list v1).
+Judge what is visible in the attached image or video frames; use the written details for what you cannot see.
+Pick from the listed values where given; keep every value a short plain string. If you cannot tell, write "unknown".
 Return JSON only:
 {"description": "what the ad shows in the first 3 seconds and overall, max 60 words",
- "hook": "the opening hook in a few words",
- "format": "static | reel | carousel | ugc | demo | testimonial | other",
- "angle": "price | quality | trust | convenience | emotion | status | other",
- "offer": "offer shown, or none",
- "language": "English | Hindi | Hinglish | <regional> | none",
- "faces": "none | face-to-camera | people | creator",
- "on_screen_text": "main text visible, or none",
- "cta": "call to action, or none",
+${TAG_FIELDS.map((f) => ` "${f.key}": "${f.values}"`).join(",\n")},
  "meta_interests": ["1-3 of: Business and industry | Entertainment | Family and relationships | Fitness and wellness | Food and drink | Hobbies and activities | Shopping and fashion | Sports and outdoors | Technology — the Meta interest categories of people this ad is most relevant to"]}`;
 
 export const COPY_SYSTEM = `You write Meta ad copy for Indian D2C brands. Specific, concrete, no clichés, no fake urgency, no claims the brief does not support.
@@ -159,6 +171,7 @@ Explain why it scored as it did and give ONE concrete fix. Rules:
 - Use only the evidence given. Quote viewers' words (short, in quotes) where you can. Do not invent numbers.
 - Stages: stop = grabs attention while scrolling; hold = keeps them watching; click = makes them tap; buy = makes them want to purchase (for lead ads: makes them submit the lead form with their name and number).
 - The weakest stage is the one furthest below the median (or lowest if none are below).
+- Use the first impression (what viewers noticed first) and how many understood the ad: if few noticed the product or offer first, or few understood it, say so.
 - The fix must be specific and doable in a re-edit or re-shoot (e.g. "put the ₹499 price in the first frame in Hindi"), not generic advice.
 Return JSON only:
 {"verdict": "one line, max 18 words", "won_because": ["max 3 short points"], "lost_because": ["max 3 short points"], "weakest_stage": "stop|hold|click|buy", "fix": "one concrete change, max 30 words"}`;

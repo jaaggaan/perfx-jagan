@@ -75,7 +75,13 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
         }
       />
       {sim.is_demo ? <DemoBanner /> : null}
-      <Card><AudienceSummary sim={sim} /></Card>
+      <Card><AudienceSummary sim={sim} internal={ctx.isAdmin} /></Card>
+      {ctx.isAdmin && sim.audience_quality === "new_audience" ? (
+        <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>Team only · pool too thin.</strong> Fewer than half the people this run needed were already in the pool, so most were built during the run.
+          The nightly agent now builds this segment first.
+        </p>
+      ) : null}
       {sim.error ? <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{friendlyError(sim.error, false)}</p> : null}
 
       {isRunning ? (

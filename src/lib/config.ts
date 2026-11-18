@@ -26,14 +26,14 @@ export function costInr(model: string, inputTokens: number, outputTokens: number
 
 /** Version tags stored on every run (gym-ready: runs stay comparable over time). */
 export const VERSIONS = {
-  engine: "engine-0.4", // 0.4: audience targeting, campaign types, repeat views, Meta-style delivery
-  reactionPrompt: "react-0.5",
-  diagnosisPrompt: "diag-0.1",
+  engine: "engine-0.5", // 0.5 (18 Nov 2026): audience sees ad images / video frames; stage questions (noticed first, understood, doubt). 0.4: audience targeting, campaign types, repeat views
+  reactionPrompt: "react-0.6",
+  diagnosisPrompt: "diag-0.2",
   askPrompt: "ask-0.1",
   copyPrompt: "copy-0.1",
   variationPrompt: "var-0.1",
   insightPrompt: "ins-0.2",
-  taggingPrompt: "tag-0.2",
+  taggingPrompt: "tag-1.0",
   enrichPrompt: "enrich-0.1",
   generatePrompt: "gen-0.1",
   personaSet: process.env.PERFX_PERSONA_SET ?? "test-v2",

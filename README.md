@@ -76,6 +76,10 @@ npm run dev
 - **Your accounts:** turn on 2-factor login for GitHub, Supabase, Vercel and Anthropic; keep the repo private; in Supabase → Database settings turn on **Enforce SSL**; set a spend limit in the Anthropic console.
 
 ## How a simulation runs
+- **The audience sees the ad (engine 0.5, 18 Nov 2026).** Each persona call gets the ad image, or a video's key frames, before its own profile. Images are prompt-cached so repeat calls for the same ad are cheap. Needs migration `0017_creative_vision.sql` (run it in the SQL Editor; until then frames aren't saved and runs fall back to text).
+- **Stage questions** per viewer: what they noticed first, stop, understood what's sold + the offer (yes / partly / no), hold, main doubt, click, buy intent in their own words, reason. Results show **First impression** (a guide from what viewers say, not eye-tracking) and **Got the message** per ad; the why + fix note uses both.
+- **Too close to call**: when the top two ads' 90% ranges overlap, the Winner badge is replaced and the page says so.
+- **Tag list v1** (`src/lib/tags.ts`): 29 tags in 9 groups (hook, visual, text, message, language, format, CTA, brand), auto-filled by Claude vision, editable, versioned (`tag_version`).
 - Each option (10–30 per run) is shown to each persona in its own Claude call (Haiku 5.5), so personas judge alone and can't copy each other. 20 calls run in parallel per step (`PERFX_STEP_CONCURRENCY`); rate-limit errors are retried without using up an attempt.
 - **Quick** = 50 personas × 1 run; **Deep** = 100 personas × 2 runs. Settings live in `src/lib/config.ts`.
 - Work runs in small steps (so it fits Vercel's time limits): every minute in the background, and faster while the run page is open.
@@ -154,7 +158,7 @@ Enforced in server actions (`src/lib/permissions.ts`) and in the database (`0002
 - Runs from before scoring v0.2 show no stage bars.
 - Campaign-type mixes and repeat-view shares are starting guesses; delivery weights are experimental and not used for ranking, to be replaced by each brand's Meta numbers and calibrated in V0.
 - Generated personas are fictional and AI-written; the V0 population is built from public Indian data + our question set.
-- Videos are judged from their written description (no frame decoding yet).
+- Videos are judged from key frames (0s, 0.5s, 1.5s, 3s, middle, last) pulled in the browser at upload, plus optional spoken words. Videos uploaded before 18 Nov 2026: open the creative and press **Read key frames**. Without frames, the written description is used.
 - Meta and Shopify are CSV / manual (API needs Meta App Review, V1).
 - No email or WhatsApp notifications.
 - The DPDP consent text is a draft; replace it with lawyer-reviewed text before real pilots.

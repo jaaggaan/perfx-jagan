@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { createCreative } from "@/app/actions/creative";
+import { uploadFrames, type UploadedFrame } from "@/lib/video-frames";
 
 export function UploadCreative({ brandId }: { brandId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -23,17 +25,26 @@ export function UploadCreative({ brandId }: { brandId: string }) {
       primary_text: String(fd.get("primary_text") ?? ""),
       offer: String(fd.get("offer") ?? ""),
       language: String(fd.get("language") ?? ""),
+      transcript: String(fd.get("transcript") ?? ""),
     };
     try {
       const supabase = createClient();
       if (!files.length) throw new Error("Choose at least one file");
-      for (const file of files) {
+      for (const [i, file] of files.entries()) {
+        // Videos: pull key frames in the browser so the audience sees the first seconds, not just a description
+        let frames: UploadedFrame[] = [];
+        const isVideo = kind === "video" || file.type.startsWith("video/");
+        if (isVideo) {
+          setStatus(`Reading key frames (${i + 1}/${files.length})…`);
+          frames = await uploadFrames(brandId, file).catch(() => []);
+        }
+        setStatus(`Uploading and tagging (${i + 1}/${files.length})…`);
         const safe = file.name.replace(/[^\w.-]+/g, "_");
         const path = `${brandId}/${crypto.randomUUID()}-${safe}`;
         const { error: upErr } = await supabase.storage.from("creatives").upload(path, file, { contentType: file.type });
         if (upErr) throw upErr;
         const name = files.length === 1 && fd.get("name") ? String(fd.get("name")) : file.name.replace(/\.[^.]+$/, "");
-        await createCreative({ name, kind, file_path: path, ...common });
+        await createCreative({ name, kind: isVideo ? "video" : kind, file_path: path, frames, ...common });
       }
       setOpen(false);
       router.refresh();
@@ -41,6 +52,7 @@ export function UploadCreative({ brandId }: { brandId: string }) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+      setStatus(null);
     }
   }
 
@@ -71,8 +83,12 @@ export function UploadCreative({ brandId }: { brandId: string }) {
           </label>
         </div>
         <label className="block">
-          <span className="label">What the ad shows (needed for videos)</span>
-          <textarea name="description" rows={2} className="input" placeholder="First 3 seconds, who is on screen, text shown, product, offer…" />
+          <span className="label">What the ad shows (optional)</span>
+          <textarea name="description" rows={2} className="input" placeholder="Optional: the audience sees the image, or key frames of a video (0s, 0.5s, 1.5s, 3s, middle, end)." />
+        </label>
+        <label className="block">
+          <span className="label">Spoken words / voiceover (videos, optional)</span>
+          <textarea name="transcript" rows={2} className="input" placeholder="What is said in the video, if anything. Most people scroll with sound off." />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label><span className="label">Headline</span><input name="headline" className="input" /></label>
@@ -84,7 +100,7 @@ export function UploadCreative({ brandId }: { brandId: string }) {
         <div className="flex justify-end gap-2">
           <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-xl px-4 text-sm text-muted hover:bg-stone-100">Cancel</button>
           <button disabled={busy} className="btn-primary h-10 rounded-xl px-4 text-sm font-semibold disabled:opacity-50">
-            {busy ? "Uploading and tagging…" : "Upload"}
+            {busy ? status ?? "Uploading and tagging…" : "Upload"}
           </button>
         </div>
       </form>

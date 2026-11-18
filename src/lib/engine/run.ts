@@ -35,6 +35,8 @@ import {
 import { buildPersonas } from "@/lib/personas/builder";
 import { balancedPick } from "@/lib/personas/skeleton";
 import { callClaude, extractJson } from "./claude";
+import { loadMediaFor, type CreativeMedia } from "./creative-media";
+import type Anthropic from "@anthropic-ai/sdk";
 import { anchorEmbeddings, embedTexts, embeddingsEnabled } from "./embed";
 import {
   SCORING_VERSION,
@@ -163,11 +165,11 @@ export async function createSimulation(input: {
 const AUDIENCE_COLS = "id, code, age, gender, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status";
 
 /** Remembers which segments brands ask for, so the nightly agent builds them ahead. */
-async function noteDemand(target: Target) {
+async function noteDemand(target: Target, weight = 1) {
   const db = createAdminClient();
   const key = JSON.stringify({ ...target, description: undefined });
   const { data } = await db.from("segment_demand").select("requests").eq("segment_key", key).maybeSingle();
-  await db.from("segment_demand").upsert({ segment_key: key, target: { ...target, description: undefined }, persona_type: target.customer_type ?? "b2c", requests: (data?.requests ?? 0) + 1, last_requested_at: new Date().toISOString() });
+  await db.from("segment_demand").upsert({ segment_key: key, target: { ...target, description: undefined }, persona_type: target.customer_type ?? "b2c", requests: (data?.requests ?? 0) + weight, last_requested_at: new Date().toISOString() });
 }
 
 async function matchedPersonas(target: Target) {
@@ -214,8 +216,9 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   const need = Number(sim.sample_size ?? sim.agents_per_run);
   let matched = await matchedPersonas(target);
   // Coverage before any building: ready (enough people) / topped_up (half or more) / new_audience (built mostly from data)
-  if (!sim.audience_quality) {
-    const quality = matched.length >= need ? "ready" : matched.length >= need / 2 ? "topped_up" : "new_audience";
+  let quality = sim.audience_quality as string | null;
+  if (!quality) {
+    quality = matched.length >= need ? "ready" : matched.length >= need / 2 ? "topped_up" : "new_audience";
     await db.from("simulations").update({ audience_quality: quality }).eq("id", simulationId);
   }
 
@@ -240,7 +243,8 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
     return;
   }
 
-  await noteDemand(target);
+  // Pool too thin (under half the people needed were already there): the nightly agent builds this segment first
+  await noteDemand(target, quality === "new_audience" ? 5 : 1);
 
   // Pick people in the proportions the real data expects for this target (no group over-represented)
   // Brand panel (founder, 16 Nov 2026): the same brand + same buyer always starts from the same people, so tests
@@ -267,6 +271,14 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
     .eq("id", simulationId);
 }
 
+/** Marks the last image block for prompt caching, so repeat calls for the same ad read the images from cache. */
+function withCache(blocks: Anthropic.ContentBlockParam[]): Anthropic.ContentBlockParam[] {
+  const out = [...blocks];
+  const last = out.length - 1;
+  if (last >= 0) out[last] = { ...(out[last] as Anthropic.ImageBlockParam), cache_control: { type: "ephemeral" } } as Anthropic.ContentBlockParam;
+  return out;
+}
+
 type SimJob = { id: string; option_id: string; run_no: number; persona_ids: string[]; attempts: number };
 
 type Reaction = {
@@ -278,6 +290,9 @@ type Reaction = {
   bought: boolean;
   reason?: string;
   intent?: string;
+  noticed_first?: string;
+  understood?: string;
+  doubt?: string;
 };
 
 type AudienceRow = { persona_id: string; brand_state: BrandState; state_detail: string | null };
@@ -290,7 +305,11 @@ function normalise(r: Reaction): Reaction {
   const carted = clicked && Boolean(r.carted);
   const bought = carted && Boolean(r.bought);
   const intent = watched ? String(r.intent ?? "").trim().slice(0, 300) : "";
-  return { ...r, stopped, watched, clicked, carted, bought, intent };
+  const noticed_first = String(r.noticed_first ?? "").trim().slice(0, 120);
+  const u = String(r.understood ?? "").trim().toLowerCase();
+  const understood = stopped && ["yes", "partly", "no"].includes(u) ? u : "";
+  const doubt = watched ? String(r.doubt ?? "").trim().slice(0, 160) : "";
+  return { ...r, stopped, watched, clicked, carted, bought, intent, noticed_first, understood, doubt };
 }
 
 /** SSR step: free-text intent → 1–5 spread → 0..1 score. Returns nulls if embeddings are unavailable. */
@@ -381,6 +400,8 @@ export async function stepSimulation(simulationId: string) {
     db.from("sim_audience").select("persona_id, brand_state, state_detail").eq("simulation_id", simulationId).in("persona_id", personaIds),
   ]);
   const optionById = new Map((options ?? []).map((o) => [o.id, o]));
+  // The audience SEES the ad: image or video key frames, read once per step and shared by every persona call
+  const mediaByCreative = await loadMediaFor((options ?? []).map((o) => o.creative_id as string).filter(Boolean)).catch(() => new Map<string, CreativeMedia>());
   const personaById = new Map((personas ?? []).map((p) => [p.id, p]));
   const stateById = new Map(((audience ?? []) as AudienceRow[]).map((a) => [a.persona_id, a]));
   const campaign = (sim.campaign_type ?? "prospecting") as CampaignType;
@@ -410,7 +431,10 @@ export async function stepSimulation(simulationId: string) {
         }),
       );
       try {
-        const prompt = reactionUserPrompt(optCtx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line])));
+        const media = (option as { creative_id?: string | null }).creative_id ? mediaByCreative.get((option as { creative_id?: string | null }).creative_id!) : undefined;
+        const text = reactionUserPrompt(optCtx, option, batch, Object.fromEntries(batch.map((p) => [p.code, situ.get(p.id)!.line])), media);
+        // Images first and cached (same for every person shown this ad), then the person-specific text
+        const prompt: string | Anthropic.ContentBlockParam[] = media?.blocks.length ? [...withCache(media.blocks), { type: "text", text }] : text;
         // ~6% of replies used to fail as cut-off or non-JSON text (16 Nov 2026): more room, and a stricter nudge on retries
         const strict = "Reply with ONLY the JSON array described above. No other text before or after it.";
         const content = job.attempts > 1 ? (typeof prompt === "string" ? `${prompt}\n\n${strict}` : [...prompt, { type: "text" as const, text: strict }]) : prompt;
@@ -500,6 +524,7 @@ type ReactionRow = ScoredReaction & {
   intent_dist: number[] | null;
   brand_state: string | null;
   delivery_weight: number | null;
+  raw?: { noticed_first?: string; understood?: string; doubt?: string } | null;
 };
 
 /**
@@ -520,7 +545,7 @@ async function loadReactions(simulationId: string) {
   for (let from = 0; ; from += 1000) {
     const { data } = await db
       .from("sim_reactions")
-      .select("option_id, persona_id, stopped, watched, clicked, carted, bought, reason, intent_score, intent_dist, brand_state, delivery_weight")
+      .select("option_id, persona_id, stopped, watched, clicked, carted, bought, reason, intent_score, intent_dist, brand_state, delivery_weight, raw")
       .eq("simulation_id", simulationId)
       .range(from, from + 999);
     reactions.push(
@@ -594,6 +619,42 @@ async function growAutoSample(sim: any): Promise<boolean> {
     })
     .eq("id", sim.id);
   return true;
+}
+
+/**
+ * "First impression": what viewers say caught their eye first, grouped into simple buckets.
+ * This is the model's guess per persona, NOT eye-tracking (an attention model is the next step).
+ */
+const FIRST_BUCKETS: [string, RegExp][] = [
+  ["nothing", /\b(nothing|didn'?t notice|scrolled|skipped|ignored)\b/],
+  ["price / offer", /(₹|\brs\.?\s?\d|\brupees?\b|\bprices?\b|\boff\b|\bdiscount|\boffers?\b|\bsale\b|\bfree\b|\bdeals?\b|%)/],
+  ["face / person", /\b(face|woman|man|girl|boy|guy|lady|person|people|model|creator|influencer|founder|smile|eyes|kid|child|mom|mother|women|men|kids|children)\b/],
+  ["text / headline", /\b(text|headline|words|caption|title|quote|written|letters|line)\b/],
+  ["logo / brand", /\b(logo|brand name|brand)\b/],
+  ["product", /\b(product|bottle|pack|packet|box|shoe|dress|phone|jar|tube|bag|watch|serum|cream|food|dish|device|kit)s?\b/],
+  ["colour / visual", /\b(colou?r|bright|background|red|yellow|green|blue|pink|visual|design|animation|motion|graphic)\b/],
+];
+function bucketOf(text: string) {
+  const t = text.toLowerCase();
+  for (const [k, re] of FIRST_BUCKETS) if (re.test(t)) return k;
+  return "other";
+}
+function firstImpression(rs: ReactionRow[]) {
+  const said = rs.map((r) => String(r.raw?.noticed_first ?? "").trim()).filter(Boolean);
+  if (!said.length) return null;
+  const counts: Record<string, number> = {};
+  for (const x of said) counts[bucketOf(x)] = (counts[bucketOf(x)] ?? 0) + 1;
+  const buckets = Object.entries(counts)
+    .map(([key, n]) => ({ key, share: n / said.length }))
+    .sort((a, b) => b.share - a.share);
+  const top = buckets.find((b) => b.key !== "nothing" && b.key !== "other")?.key;
+  const examples = [...new Set(said.filter((x) => bucketOf(x) === top))].slice(0, 3);
+  return { n: said.length, buckets, examples };
+}
+function understoodRate(rs: ReactionRow[]) {
+  const xs = rs.map((r) => String(r.raw?.understood ?? "")).filter((u) => u === "yes" || u === "partly" || u === "no");
+  if (!xs.length) return null;
+  return xs.reduce((s, u) => s + (u === "yes" ? 1 : u === "partly" ? 0.5 : 0), 0) / xs.length;
 }
 
 export async function aggregateSimulation(simulationId: string) {
@@ -683,6 +744,8 @@ export async function aggregateSimulation(simulationId: string) {
         ...pick((r) => !r.stopped, 2).map((t) => ({ kind: "against", text: t })),
       ],
       segments: { tier: segment("tier"), gender: segment("gender"), price_sensitivity: segment("price_sensitivity") },
+      first_impression: firstImpression(rs),
+      understood_rate: understoodRate(rs),
       diagnosis_status: "pending",
     };
   });
@@ -692,7 +755,11 @@ export async function aggregateSimulation(simulationId: string) {
   rows.sort((a, b) => b.score - a.score);
   const ranked = rows.map((r, i) => ({ ...r, rank: i + 1, diagnosis_status: skipDiagnosis ? "skipped" : "pending" }));
   await db.from("sim_results").delete().eq("simulation_id", simulationId);
-  if (ranked.length) await db.from("sim_results").insert(ranked);
+  if (ranked.length) {
+    const { error: insErr } = await db.from("sim_results").insert(ranked);
+    // Before migration 0017 the two new columns don't exist: save without them rather than lose the run
+    if (insErr) await db.from("sim_results").insert(ranked.map(({ first_impression, understood_rate, ...r }) => (void first_impression, void understood_rate, r)));
+  }
 
   if (skipDiagnosis) await finishSimulation(simulationId);
   else await db.from("simulations").update({ status: "diagnosing" }).eq("id", simulationId);
@@ -745,10 +812,14 @@ export async function diagnoseStep(simulationId: string) {
           try {
             const [{ data: option }, { data: rs }] = await Promise.all([
               db.from("simulation_options").select("*").eq("id", row.option_id).single(),
-              db.from("sim_reactions").select("stopped, watched, clicked, reason, intent_text").eq("option_id", row.option_id).limit(400),
+              db.from("sim_reactions").select("stopped, watched, clicked, reason, intent_text, raw").eq("option_id", row.option_id).limit(400),
             ]);
             const quotes = (f: (r: NonNullable<typeof rs>[number]) => boolean, field: "reason" | "intent_text", n = 6) =>
               (rs ?? []).filter(f).map((r) => r[field]).filter(Boolean).slice(0, n).map((t) => `- "${t}"`).join("\n") || "- (none)";
+            const rawOf = (r: NonNullable<typeof rs>[number]) => (r.raw ?? {}) as { noticed_first?: string; understood?: string; doubt?: string };
+            const fi = row.first_impression as { buckets?: { key: string; share: number }[] } | null;
+            const firstLine = fi?.buckets?.length ? fi.buckets.slice(0, 4).map((b) => `${b.key} ${Math.round(b.share * 100)}%`).join(", ") : "not recorded";
+            const doubts = (rs ?? []).map((r) => rawOf(r).doubt).filter(Boolean).slice(0, 6).map((t) => `- "${t}"`).join("\n") || "- (none)";
             const s = row.stage_scores as Record<StageKey, number>;
             const stages = (["stop", "hold", "click", "buy"] as StageKey[])
               .filter((k) => w[k] > 0)
@@ -758,6 +829,8 @@ export async function diagnoseStep(simulationId: string) {
 ${optionBlock(option as OptionForPrompt)}
 
 STAGE SCORES: ${stages}
+FIRST IMPRESSION (what viewers say they noticed first): ${firstLine}
+UNDERSTOOD what is sold + the offer (of those who stopped): ${row.understood_rate === null || row.understood_rate === undefined ? "not recorded" : `${Math.round(Number(row.understood_rate) * 100)}%`}
 
 Scrolled past (did not stop):
 ${quotes((r) => !r.stopped, "reason")}
@@ -768,7 +841,9 @@ ${quotes((r) => r.watched && !r.clicked, "reason")}
 Clicked:
 ${quotes((r) => r.clicked, "reason")}
 What watchers said about buying:
-${quotes((r) => r.watched, "intent_text", 8)}`;
+${quotes((r) => r.watched, "intent_text", 8)}
+Main doubts:
+${doubts}`;
             const res = await callClaude({ model: MODELS.diagnosis, system: DIAGNOSIS_SYSTEM, content, maxTokens: 600 });
             cost += res.costInr;
             const d = extractJson<Diagnosis>(res.text);

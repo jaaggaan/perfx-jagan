@@ -6,6 +6,20 @@ import { requireBrand } from "@/lib/context";
 import { autoTagCreative } from "@/lib/engine/tagging";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assertCan } from "@/lib/permissions";
+import { TAG_KEYS } from "@/lib/tags";
+
+type Frame = { path: string; sec: number };
+
+/** Saves video key frames + spoken words. Separate from the insert so the app still works before migration 0017. */
+async function saveFrames(brandId: string, creativeId: string, frames: Frame[] | undefined, transcript: string | undefined) {
+  const clean = (frames ?? []).filter((f) => typeof f?.path === "string" && f.path.startsWith(brandId + "/") && Number.isFinite(Number(f.sec))).slice(0, 8);
+  const patch: Record<string, unknown> = {};
+  if (clean.length) patch.frames = clean.map((f) => ({ path: f.path, sec: Number(f.sec) }));
+  if (transcript !== undefined) patch.transcript = transcript.trim().slice(0, 4000) || null;
+  if (!Object.keys(patch).length) return;
+  const { error } = await createAdminClient().from("creatives").update(patch).eq("id", creativeId).eq("brand_id", brandId);
+  if (error) console.error("saveFrames failed (run migration 0017?)", error.message);
+}
 
 export async function createCreative(input: {
   name: string;
@@ -16,6 +30,8 @@ export async function createCreative(input: {
   primary_text?: string;
   offer?: string;
   language?: string;
+  frames?: Frame[];
+  transcript?: string;
 }) {
   const ctx = await requireBrand();
   assertCan(ctx, "creatives");
@@ -38,6 +54,7 @@ export async function createCreative(input: {
     .select("id")
     .single();
   if (error) throw error;
+  await saveFrames(ctx.brand.id, data.id, input.frames, input.transcript);
 
   // Link any past ads with the same ad name (system step, allowed for every role)
   await createAdminClient()
@@ -60,8 +77,10 @@ export async function updateCreative(formData: FormData) {
   assertCan(ctx, "creatives");
   const id = String(formData.get("id"));
   const supabase = await createClient();
-  const tagKeys = ["hook", "format", "angle", "offer", "language", "faces", "on_screen_text", "cta"];
-  const tags = Object.fromEntries(tagKeys.map((k) => [k, String(formData.get(`tag_${k}`) ?? "").trim()]));
+  // Keep keys the form doesn't show (meta interests, competitor flags, tag version); overwrite only the v1 tags
+  const { data: current } = await supabase.from("creatives").select("tags").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
+  const edited = Object.fromEntries(TAG_KEYS.filter((k) => formData.has(`tag_${k}`)).map((k) => [k, String(formData.get(`tag_${k}`) ?? "").trim()]));
+  const tags = { ...((current?.tags ?? {}) as Record<string, unknown>), ...edited };
   const { error } = await supabase
     .from("creatives")
     .update({
@@ -78,7 +97,22 @@ export async function updateCreative(formData: FormData) {
     .eq("id", id)
     .eq("brand_id", ctx.brand.id);
   if (error) throw error;
+  if (formData.has("transcript")) await saveFrames(ctx.brand.id, id, undefined, String(formData.get("transcript") ?? ""));
   revalidatePath(`/creative/${id}`);
+}
+
+/** Adds key frames to an existing video (uploaded before frames existed), then re-tags it from what it shows. */
+export async function setCreativeFrames(input: { id: string; frames: Frame[] }) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "creatives");
+  const supabase = await createClient();
+  const { data } = await supabase.from("creatives").select("id, kind").eq("id", input.id).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!data || data.kind !== "video") throw new Error("Not a video");
+  await saveFrames(ctx.brand.id, input.id, input.frames, undefined);
+  try {
+    await autoTagCreative(input.id);
+  } catch {}
+  revalidatePath(`/creative/${input.id}`);
 }
 
 export async function autoTag(formData: FormData) {
@@ -97,8 +131,10 @@ export async function deleteCreative(formData: FormData) {
   assertCan(ctx, "creatives");
   const id = String(formData.get("id"));
   const supabase = await createClient();
-  const { data } = await supabase.from("creatives").select("file_path").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
-  if (data?.file_path) await supabase.storage.from("creatives").remove([data.file_path]);
+  const { data } = await supabase.from("creatives").select("*").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
+  const framePaths = (Array.isArray(data?.frames) ? (data.frames as Frame[]) : []).map((f) => f.path);
+  const files = [data?.file_path, ...framePaths].filter((x): x is string => Boolean(x));
+  if (files.length) await supabase.storage.from("creatives").remove(files);
   await supabase.from("creatives").delete().eq("id", id).eq("brand_id", ctx.brand.id);
   revalidatePath("/creative");
   redirect("/creative");

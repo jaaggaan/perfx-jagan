@@ -34,7 +34,19 @@ export type ResultRow = {
   diagnosis_status: string | null;
   delivered_score?: number | null;
   by_brand_state?: Record<string, { n: number; click_rate: number }> | null;
+  first_impression?: { n: number; buckets: { key: string; share: number }[]; examples: string[] } | null;
+  understood_rate?: number | null;
 };
+
+/** The top two ads' 90% ranges overlap: the order between them could flip with a different group of people. */
+export function tooCloseToCall(results: ResultRow[]) {
+  const [a, b] = results;
+  if (!a || !b || a.score_low === null || b.score_high === null) return false;
+  return Number(b.score_high) >= Number(a.score_low);
+}
+
+const CONF_HELP =
+  "Confidence = would this score hold with a different group of simulated people (from re-drawing the audience 400 times). High: range of 8 points or less; medium: 16 or less. It is not proof the ad will win on Meta; the back-test and ledger show that.";
 
 export type ThumbInfo = { url?: string; kind: string; name: string };
 
@@ -56,7 +68,9 @@ export function ScoringNote({ goal, internal = false }: { goal: string; internal
       <strong className="text-stone-700">How to read this.</strong> Each ad gets four stage scores (0–100): Stop, Hold, Click and Buy intent. Buy intent
       comes from what each simulated viewer said, in their own words, about buying. The overall score combines the stages the way a real funnel does,
       tuned to this goal. Every ad is shown to the same people from your target audience, and everyone counts equally. Range shows how much the score
-      moves if we re-draw the audience; confidence comes from how tight that range is. These are simulated predictions, not live results.
+      moves if we re-draw the audience; confidence comes from how tight that range is (it tells you the result is steady, not that it will
+      come true on Meta). When the top two ads&apos; ranges overlap, we say it is too close to call. &ldquo;First impression&rdquo; is what simulated viewers say
+      caught their eye first: a guide, not eye-tracking. These are simulated rankings, not live results.
       {internal ? (
         <span className="mt-1 block font-mono text-[11px] text-stone-400">
           Team only · weights stop {Math.round(w.stop * 100)} / hold {Math.round(w.hold * 100)} / click {Math.round(w.click * 100)} / buy {Math.round(w.buy * 100)} · buy = SSR
@@ -106,6 +120,30 @@ function IntentSpread({ dist }: { dist: number[] | null }) {
         ))}
       </div>
       <div className="mt-0.5 flex justify-between text-[10px] text-stone-400"><span>Definitely not</span><span>Definitely</span></div>
+    </div>
+  );
+}
+
+const FI_LABEL: Record<string, string> = { "price / offer": "Price / offer", "face / person": "Face / person", "text / headline": "Text", "logo / brand": "Logo", product: "Product", "colour / visual": "Colour / visual", nothing: "Nothing", other: "Other" };
+
+function FirstImpression({ r }: { r: ResultRow }) {
+  const fi = r.first_impression;
+  if (!fi?.buckets?.length && (r.understood_rate === null || r.understood_rate === undefined)) return null;
+  return (
+    <div className="mt-2 space-y-1 text-[11px]">
+      {fi?.buckets?.length ? (
+        <div title="What simulated viewers say caught their eye first. A guide, not eye-tracking.">
+          <span className="font-medium text-stone-600">First impression: </span>
+          <span className="text-stone-500">{fi.buckets.filter((b) => b.share >= 0.08).slice(0, 3).map((b) => `${FI_LABEL[b.key] ?? b.key} ${pct(b.share, 0)}`).join(" · ")}</span>
+          {fi.examples?.length ? <span className="block text-faint">e.g. “{fi.examples[0]}”</span> : null}
+        </div>
+      ) : null}
+      {r.understood_rate !== null && r.understood_rate !== undefined ? (
+        <div title="Of the people who stopped: did they get what is being sold and the offer?">
+          <span className="font-medium text-stone-600">Got the message: </span>
+          <span className={Number(r.understood_rate) < 0.5 ? "text-amber-700" : "text-stone-500"}>{pct(Number(r.understood_rate), 0)} of those who stopped</span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -164,7 +202,7 @@ export function PickComparison({ results, labelOf, blindPickId, blindPickSkipped
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-faint" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       <div className="min-w-0">
         <div className="eyebrow">The audience&apos;s pick</div>
-        <div className="mt-1 text-[15px] font-semibold text-lime-ink">{hasSignal(results) ? labelOf(top.option_id) : "No clear winner"}</div>
+        <div className="mt-1 text-[15px] font-semibold text-lime-ink">{!hasSignal(results) ? "No clear winner" : tooCloseToCall(results) ? `Too close to call: ${labelOf(top.option_id)} or ${labelOf(results[1].option_id)}` : labelOf(top.option_id)}</div>
         <div className="mt-0.5 text-xs text-faint">
           Overall score {n0(top.score)}/100 ({n0(top.score_low)}–{n0(top.score_high)}){top.win_chance !== null ? ` · wins ${pct(top.win_chance, 0)} of re-runs` : ""}
         </div>
@@ -177,7 +215,15 @@ export function PickComparison({ results, labelOf, blindPickId, blindPickSkipped
 }
 
 export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { results: ResultRow[]; goal: string; labelOf: (id: string) => string; thumbOf: (id: string) => ThumbInfo; blindPickId: string | null }) {
+  const close = tooCloseToCall(results);
   return (
+    <div className="space-y-4">
+    {close ? (
+      <p role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <strong>Too close to call between #1 and #2.</strong> Their score ranges overlap, so a different group of people could flip the order. Test both live,
+        or re-run with more people.
+      </p>
+    ) : null}
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 print:grid-cols-3">
       {results.map((r) => {
         const t = thumbOf(r.option_id);
@@ -186,11 +232,12 @@ export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { r
             <div className="mb-3 flex items-center justify-between">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <span className="font-mono text-xs text-faint">#{r.rank}</span>
-                {r.rank === 1 ? <span className="rounded-full bg-lime px-2 py-0.5 text-[11px] font-semibold text-[#0b1a05]">Winner</span> : null}
+                {r.rank === 1 && !close ? <span className="rounded-full bg-lime px-2 py-0.5 text-[11px] font-semibold text-[#0b1a05]">Winner</span> : null}
+                {close && r.rank <= 2 ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Too close to call</span> : null}
               </span>
               <div className="flex items-center gap-1">
                 {r.option_id === blindPickId ? <Badge tone="indigo">your pick</Badge> : null}
-                {r.confidence ? <Badge tone={CONF_TONE[r.confidence]}>{r.confidence} confidence</Badge> : null}
+                {r.confidence ? <span title={CONF_HELP}><Badge tone={CONF_TONE[r.confidence]}>{r.confidence} confidence</Badge></span> : null}
               </div>
             </div>
             <div className="relative">
@@ -210,11 +257,13 @@ export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { r
               <div className="absolute -top-1 h-3.5 w-0.5 bg-fg" style={{ left: `${Number(r.score)}%` }} />
             </div>
             <StageBars s={r.stage_scores} goal={goal} buySource={r.buy_source} />
+            <FirstImpression r={r} />
             <IntentSpread dist={r.intent_dist} />
             <WhyFix r={r} />
           </div>
         );
       })}
+    </div>
     </div>
   );
 }
@@ -298,8 +347,9 @@ const QUALITY: Record<string, { label: string; note: string }> = {
   new_audience: { label: "New audience · directional", note: "This audience was built mostly for this run. Treat results as directional until checked against real results." },
 };
 
-export function AudienceSummary({ sim }: { sim: { campaign_type: string | null; target: Record<string, unknown> | null; audience_mix: Record<string, number> | null; agents_per_run: number; sample_size: number | null; matched_count: number | null; generated_count: number | null; audience_quality?: string | null } }) {
-  const q = sim.audience_quality ? QUALITY[sim.audience_quality] : null;
+export function AudienceSummary({ sim, internal = false }: { internal?: boolean; sim: { campaign_type: string | null; target: Record<string, unknown> | null; audience_mix: Record<string, number> | null; agents_per_run: number; sample_size: number | null; matched_count: number | null; generated_count: number | null; audience_quality?: string | null } }) {
+  // Everyone is simulated, so brands don't see a matched-vs-newly-built split (founder, 18 Nov 2026). Team only.
+  const q = internal && sim.audience_quality ? QUALITY[sim.audience_quality] : null;
   const mix = sim.audience_mix ?? {};
   const label = sim.campaign_type ? (CAMPAIGN_TYPES as Record<string, { label: string }>)[sim.campaign_type]?.label : null;
   return (
@@ -315,8 +365,8 @@ export function AudienceSummary({ sim }: { sim: { campaign_type: string | null; 
         <div className="font-medium">{q?.label ?? "Your customer"}</div>
         <details className="mt-1 text-xs text-faint">
           <summary className="cursor-pointer select-none hover:text-fg">Details</summary>
-          <p className="mt-1">{q?.note}</p>
-          <p className="mt-1 font-mono">{sim.agents_per_run} people · {sim.generated_count ?? 0} newly built</p>
+          {q ? <p className="mt-1">{q.note}</p> : <p className="mt-1">Simulated people built from Indian population data to match your target.</p>}
+          <p className="mt-1 font-mono">{sim.agents_per_run} people{internal ? ` · ${sim.generated_count ?? 0} built during this run · ${sim.matched_count ?? "–"} matched before` : ""}</p>
         </details>
       </div>
     </div>
