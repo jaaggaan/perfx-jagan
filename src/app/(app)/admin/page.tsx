@@ -225,26 +225,28 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
   if (tab === "signups") {
     const { data: rows } = await db
       .from("brand_signups")
-      .select("id, kind, name, email, phone, title, company, legal_name, website, category, ad_spend, pilot_weeks, primary_metric, data_access, start_month, message, consents, consent_version, signature_name, signed_text, signed_at, ip, status, created_at")
+      .select("id, kind, interest, name, email, phone, title, company, legal_name, website, category, ad_spend, pilot_weeks, primary_metric, data_access, start_month, message, consents, consent_version, signature_name, signed_text, signed_at, ip, status, created_at")
       .order("created_at", { ascending: false })
       .limit(300);
     const n = (k: string) => rows?.filter((r) => r.kind === k).length ?? 0;
+    const want: Record<string, string> = { early_access: "early access", backtest: "back-test", pilot: "pilot" };
     body = (
-      <Card title={`Early-access sign-ups · ${n("loi")} LOIs · ${n("pilot")} pilot applications · ${n("waitlist")} waitlist`}>
+      <Card title={`Early-access sign-ups · ${n("loi")} LOIs signed · ${n("backtest")} back-test · ${n("pilot")} pilot · ${n("waitlist")} early access only`}>
         {rows?.length ? (
           <table className="table">
-            <thead><tr><th>When</th><th>Type</th><th>Person</th><th>Brand</th><th>Spend</th><th>Pilot</th><th>Consents</th><th>Access</th></tr></thead>
+            <thead><tr><th>When</th><th>Type</th><th>Wants</th><th>Person</th><th>Brand</th><th>Spend</th><th>Pilot</th><th>Consents</th><th>Access</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const c = (r.consents ?? {}) as Record<string, boolean>;
                 return (
                   <tr key={r.id} className="align-top">
                     <td>{date(r.created_at)}</td>
-                    <td><Badge tone={r.kind === "loi" ? "green" : r.kind === "pilot" ? "indigo" : "gray"}>{r.kind === "loi" ? "LOI" : r.kind}</Badge></td>
+                    <td><Badge tone={r.kind === "loi" ? "green" : r.kind === "pilot" ? "indigo" : "gray"}>{r.kind === "loi" ? "LOI signed" : r.kind}</Badge></td>
+                    <td className="text-xs">{r.interest ? want[r.interest] ?? r.interest : "—"}</td>
                     <td>{r.name}{r.title ? <div className="text-xs text-stone-500">{r.title}</div> : null}<a className="text-xs text-indigo-700" href={`mailto:${r.email}`}>{r.email}</a>{r.phone ? <div className="text-xs">{r.phone}</div> : null}</td>
                     <td>{r.company}{r.legal_name ? <div className="text-xs text-stone-500">{r.legal_name}</div> : null}<div className="text-xs text-stone-500">{[r.category, r.website].filter(Boolean).join(" · ")}</div></td>
                     <td className="text-xs">{r.ad_spend}</td>
-                    <td className="text-xs">{r.kind === "waitlist" ? "—" : [r.pilot_weeks ? `${r.pilot_weeks} wks` : null, r.primary_metric, r.data_access, r.start_month].filter(Boolean).join(" · ")}
+                    <td className="text-xs">{r.kind === "waitlist" || r.interest === "early_access" ? "—" : [r.pilot_weeks ? `${r.pilot_weeks} wks` : null, r.primary_metric, r.data_access, r.start_month].filter(Boolean).join(" · ")}
                       {r.message ? <div className="mt-1 max-w-xs whitespace-pre-wrap text-stone-500">{r.message}</div> : null}
                       {r.signed_text ? (
                         <details className="mt-1"><summary className="cursor-pointer text-indigo-700">Signed LOI</summary>
