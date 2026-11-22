@@ -34,7 +34,7 @@ const PEOPLE = [
 ] as const;
 
 const COLORS = ["#8b7bff", "#3ddcff", "#b6f36a"];
-const REACT_COLOR: Record<string, string> = { stopped: "#8b7bff", clicked: "#3ddcff", "would buy": "#b6f36a" };
+const REACT_COLOR: Record<string, string> = { stopped: "#3ddcff", clicked: "#8b7bff", "would buy": "#b6f36a" }; // same as the app: stop = cyan, click = violet, buy = lime
 
 type Pt = { x: number; y: number; z: number };
 type Link = { a: number; b: number; born: number };
