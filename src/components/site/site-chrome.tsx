@@ -12,7 +12,7 @@ const NAV = [
 export function Wordmark() {
   return (
     <Link href="/" className="flex items-center" aria-label="PerfX home">
-      <PerfXWordmark height={30} />
+      <PerfXWordmark height={40} />
     </Link>
   );
 }

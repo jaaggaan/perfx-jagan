@@ -27,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="aurora print:hidden" aria-hidden="true" />
       <aside className="sticky top-0 z-20 flex h-screen w-[248px] shrink-0 flex-col gap-5 border-r border-line bg-sidebar px-3.5 py-5 backdrop-blur-2xl print:hidden">
         <Link href="/home" className="flex items-center px-2" aria-label="PerfX home">
-          <PerfXWordmark height={28} />
+          <PerfXWordmark height={36} />
         </Link>
         {isBrandSpace ? (
           <div className="flex flex-col gap-1 px-2">
