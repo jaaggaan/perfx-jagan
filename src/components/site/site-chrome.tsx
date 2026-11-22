@@ -30,6 +30,13 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <Link
+            href="/early-access"
+            className="hidden items-center gap-1.5 rounded-full border border-[#a99cff]/50 px-3 py-1.5 text-[13px] font-medium text-[#c9c1ff] transition hover:border-[#a99cff] hover:bg-[#a99cff]/10 hover:text-fg sm:inline-flex"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#b6f36a]" aria-hidden="true" />
+            Early access
+          </Link>
           {signedIn ? (
             <Link href="/home" className="btn-primary rounded-xl px-4 py-2 text-[14px] font-semibold">
               Open PerfX
@@ -52,6 +59,9 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
                   {n.label}
                 </Link>
               ))}
+              <Link href="/early-access" className="rounded-lg px-3 py-2 font-medium text-[#c9c1ff] hover:bg-stone-100">
+                Early access
+              </Link>
               {signedIn ? null : (
                 <Link href="/login" className="rounded-lg px-3 py-2 hover:bg-stone-100">
                   Log in
