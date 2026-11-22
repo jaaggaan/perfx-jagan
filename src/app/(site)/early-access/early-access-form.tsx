@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
-import { submitEarlyAccess, type EarlyAccessState } from "@/app/actions/early-access";
-import { CATEGORIES, CONSENTS, DATA_ACCESS, SPEND, loiText, todayIST } from "@/lib/early-access";
+import { useActionState, useMemo, useState, useTransition } from "react";
+import { sendEarlyAccessCode, submitEarlyAccess, type EarlyAccessState } from "@/app/actions/early-access";
+import { AGENCY_ACCOUNTS, CATEGORIES, CONSENTS, DATA_ACCESS, PER_ACCOUNT_SPEND, SIGNUP_AS, SPEND, loiText, todayIST, type SignupAs } from "@/lib/early-access";
 
 export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean }) {
   const [state, action, pending] = useActionState<EarlyAccessState, FormData>(submitEarlyAccess, null);
@@ -10,14 +10,27 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
   // Live values for the letter preview (the server rebuilds the same text from the submitted form).
   const [f, setF] = useState({ name: "", title: "", email: "", company: "", legal_name: "" });
   const on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
-  const preview = useMemo(() => loiText({ ...f, backtest }, todayIST()), [f, backtest]);
+  // Email check inside the form: "Send code" emails a 6-digit code; they type it before submitting.
+  const [codeMsg, setCodeMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sentTo, setSentTo] = useState("");
+  const [sending, startSending] = useTransition();
+  const sendCode = () =>
+    startSending(async () => {
+      const r = await sendEarlyAccessCode(f.email);
+      setCodeMsg(r.ok ? { ok: true, text: `Code sent to ${f.email.trim()}. Check your inbox (and spam).` } : { ok: false, text: r.error ?? "Couldn't send a code." });
+      if (r.ok) setSentTo(f.email.trim().toLowerCase());
+    });
+  const [as, setAs] = useState<SignupAs>("brand");
+  const [accounts, setAccounts] = useState("");
+  const agency = as === "agency";
+  const preview = useMemo(() => loiText({ ...f, backtest, agency, accounts }, todayIST()), [f, backtest, agency, accounts]);
 
   if (state?.ok)
     return (
       <div role="status" className="glass rounded-3xl p-8">
         <h2 className="text-[22px] font-semibold">You&apos;re in. Thank you.</h2>
         <p className="mt-2 text-[15px] text-muted">
-          {backtest ? "A person from our team will reply soon to set up the back-test on your previous ads." : "We'll be in touch."}
+          Your email is confirmed and your letter of intent is signed. {backtest ? "We'll reply soon to set up the back-test on your previous ads." : "We'll be in touch."}
           {state.emailed ? " A copy of your letter is in your inbox." : ""}
         </p>
         <Link href="/" className="mt-5 inline-block text-[14px] font-medium text-[#a99cff]">
@@ -34,16 +47,31 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
+        <label className="sm:col-span-2">
+          <span className="label">I&apos;m signing up as</span>
+          <select name="signup_as" required value={as} onChange={(e) => setAs(e.target.value as SignupAs)} className="input h-11">
+            {SIGNUP_AS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           <span className="label">Your full name</span>
           <input name="name" required maxLength={120} autoComplete="name" value={f.name} onChange={on("name")} className="input h-11" />
         </label>
-        <label>
+        <div>
           <span className="label">Work email</span>
-          <input name="email" type="email" required maxLength={200} autoComplete="email" placeholder="you@brand.com" value={f.email} onChange={on("email")} className="input h-11" />
-        </label>
+          <div className="flex gap-2">
+            <input name="email" type="email" required maxLength={200} autoComplete="email" placeholder="you@brand.com" value={f.email} onChange={on("email")} className="input h-11" aria-label="Work email" />
+            <button type="button" onClick={sendCode} disabled={sending || !f.email.includes("@")} className="h-11 shrink-0 rounded-xl border border-[#a99cff]/60 px-3 text-[13px] font-medium text-[#c9c1ff] hover:bg-[#a99cff]/10 disabled:opacity-50">
+              {sending ? "Sending…" : sentTo ? "Resend" : "Send code"}
+            </button>
+          </div>
+        </div>
         <label>
-          <span className="label">Brand or company</span>
+          <span className="label">{agency ? "Agency name" : "Brand name"}</span>
           <input name="company" required maxLength={160} autoComplete="organization" value={f.company} onChange={on("company")} className="input h-11" />
         </label>
         <label>
@@ -51,37 +79,66 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
           <input name="title" required maxLength={80} placeholder="Founder, growth lead, agency…" value={f.title} onChange={on("title")} className="input h-11" />
         </label>
         <label className="sm:col-span-2">
+          <span className="label">6-digit code (press Send code next to your email)</span>
+          <input name="code" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" placeholder="123456" className="input h-11 tracking-[0.3em] placeholder:tracking-normal" />
+          {codeMsg ? <span className={`mt-1 block text-[12.5px] ${codeMsg.ok ? "text-[#b6f36a]" : "text-red-400"}`}>{codeMsg.text}</span> : null}
+          {sentTo && f.email.trim().toLowerCase() !== sentTo ? <span className="mt-1 block text-[12.5px] text-amber-300">You changed your email. Press Send code again.</span> : null}
+        </label>
+        <label className="sm:col-span-2">
           <span className="label">Registered (legal) company name</span>
-          <input name="legal_name" required maxLength={200} placeholder="e.g. Brand Name Private Limited" value={f.legal_name} onChange={on("legal_name")} className="input h-11" />
+          <input name="legal_name" required maxLength={200} placeholder={agency ? "e.g. Agency Name Private Limited" : "e.g. Brand Name Private Limited"} value={f.legal_name} onChange={on("legal_name")} className="input h-11" />
         </label>
         <label>
-          <span className="label">Category</span>
-          <select name="category" defaultValue="" className="input h-11">
-            <option value="">Choose one</option>
+          <span className="label">{agency ? "Main category you serve" : "Category"}</span>
+          <select name="category" required defaultValue="" className="input h-11">
+            <option value="" disabled>Choose one</option>
             {CATEGORIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
         </label>
+        {agency ? (
+          <>
+            <label>
+              <span className="label">Brands / ad accounts you manage</span>
+              <select name="agency_accounts" required value={accounts} onChange={(e) => setAccounts(e.target.value)} className="input h-11">
+                <option value="" disabled>Choose one</option>
+                {AGENCY_ACCOUNTS.map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="label">Average monthly ad spend per account</span>
+              <select name="agency_avg_spend" required defaultValue="" className="input h-11">
+                <option value="" disabled>Choose one</option>
+                {PER_ACCOUNT_SPEND.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+          </>
+        ) : (
+          <label>
+            <span className="label">Monthly Meta ad spend</span>
+            <select name="ad_spend" required defaultValue="" className="input h-11">
+              <option value="" disabled>Choose one</option>
+              {SPEND.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
-          <span className="label">Monthly Meta ad spend</span>
-          <select name="ad_spend" defaultValue="" className="input h-11">
-            <option value="">Choose one</option>
-            {SPEND.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+          <span className="label">Website or Instagram</span>
+          <input name="website" required maxLength={200} placeholder="brand.com" className="input h-11" />
         </label>
         <label>
-          <span className="label">Website or Instagram (optional)</span>
-          <input name="website" maxLength={200} placeholder="brand.com" className="input h-11" />
+          <span className="label">Phone</span>
+          <input name="phone" type="tel" required maxLength={30} placeholder="+91 98xxx xxxxx" autoComplete="tel" className="input h-11" />
         </label>
         <label>
-          <span className="label">Phone (optional)</span>
-          <input name="phone" type="tel" maxLength={30} autoComplete="tel" className="input h-11" />
-        </label>
-        <label>
-          <span className="label">Also run a back-test on our previous ads?</span>
+          <span className="label">{agency ? "Also run a back-test on previous ads you ran?" : "Also run a back-test on our previous ads?"}</span>
           <select name="backtest" value={backtest ? "yes" : "no"} onChange={(e) => setBacktest(e.target.value === "yes")} className="input h-11">
             <option value="no">No, just early access</option>
             <option value="yes">Yes, back-test our previous ads</option>

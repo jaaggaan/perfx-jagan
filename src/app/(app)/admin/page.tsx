@@ -223,47 +223,58 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
   }
 
   if (tab === "signups") {
+    // Every letter of intent from perfx.digimuse.in/early-access, with all details, in one list.
     const { data: rows } = await db
       .from("brand_signups")
-      .select("id, kind, interest, name, email, phone, title, company, legal_name, website, category, ad_spend, pilot_weeks, primary_metric, data_access, start_month, message, consents, consent_version, signature_name, signed_text, signed_at, ip, status, created_at")
+      .select("id, interest, name, email, phone, title, company, legal_name, website, category, signup_as, ad_spend, agency_accounts, agency_avg_spend, data_access, message, consents, consent_version, signature_name, signed_text, signed_at, ip, created_at, confirmed_at")
       .order("created_at", { ascending: false })
-      .limit(300);
-    const n = (k: string) => rows?.filter((r) => r.kind === k).length ?? 0;
-    const want: Record<string, string> = { early_access: "no back-test", backtest: "back-test: yes", pilot: "pilot", loi: "letter of intent" };
+      .limit(500);
+    const at = (x: string | null) => (x ? new Date(x).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "–");
+    const confirmed = rows?.filter((r) => r.confirmed_at) ?? [];
     body = (
-      <Card title={`Early-access sign-ups · ${rows?.length ?? 0} sign-ups · ${n("loi")} LOIs signed · ${rows?.filter((r) => r.interest === "backtest").length ?? 0} want a back-test`}>
+      <Card title={`Letters of intent · ${confirmed.length} confirmed (${confirmed.filter((r) => r.signup_as === "agency").length} agencies) · ${confirmed.filter((r) => r.interest === "backtest").length} want a back-test${(rows?.length ?? 0) > confirmed.length ? ` · ${(rows?.length ?? 0) - confirmed.length} not confirmed (older test entries)` : ""}`}>
+        <div className="mb-3 flex justify-end">
+          <a href="/api/admin/loi/export" className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-50">Download CSV</a>
+        </div>
         {rows?.length ? (
-          <table className="table">
-            <thead><tr><th>When</th><th>Type</th><th>Wants</th><th>Person</th><th>Brand</th><th>Spend</th><th>Pilot</th><th>Consents</th><th>Access</th></tr></thead>
-            <tbody>
-              {rows.map((r) => {
-                const c = (r.consents ?? {}) as Record<string, boolean>;
-                return (
-                  <tr key={r.id} className="align-top">
-                    <td>{date(r.created_at)}</td>
-                    <td><Badge tone={r.kind === "loi" ? "green" : r.kind === "pilot" ? "indigo" : "gray"}>{r.kind === "loi" ? "LOI signed" : r.kind}</Badge></td>
-                    <td className="text-xs">{r.interest ? want[r.interest] ?? r.interest : "—"}</td>
-                    <td>{r.name}{r.title ? <div className="text-xs text-stone-500">{r.title}</div> : null}<a className="text-xs text-indigo-700" href={`mailto:${r.email}`}>{r.email}</a>{r.phone ? <div className="text-xs">{r.phone}</div> : null}</td>
-                    <td>{r.company}{r.legal_name ? <div className="text-xs text-stone-500">{r.legal_name}</div> : null}<div className="text-xs text-stone-500">{[r.category, r.website].filter(Boolean).join(" · ")}</div></td>
-                    <td className="text-xs">{r.ad_spend}</td>
-                    <td className="text-xs">{r.kind === "waitlist" || r.interest === "early_access" ? "—" : [r.pilot_weeks ? `${r.pilot_weeks} wks` : null, r.primary_metric, r.data_access, r.start_month].filter(Boolean).join(" · ")}
-                      {r.message ? <div className="mt-1 max-w-xs whitespace-pre-wrap text-stone-500">{r.message}</div> : null}
-                      {r.signed_text ? (
-                        <details className="mt-1"><summary className="cursor-pointer text-indigo-700">Signed LOI</summary>
-                          <pre className="max-w-md whitespace-pre-wrap text-[11px]">{r.signed_text}</pre>
-                          <div className="text-[11px] text-stone-500">Signed “{r.signature_name}” · {date(r.signed_at)} · IP {r.ip ?? "?"}</div>
-                        </details>
-                      ) : null}
-                    </td>
-                    <td className="text-xs">{Object.entries(c).map(([k, v]) => <div key={k}>{v ? "✓" : "✗"} {k}</div>)}<div className="text-[10px] text-stone-400">{r.consent_version}</div></td>
-                    <td><GrantAccessForm compact email={r.email} name={r.name} company={r.company ?? ""} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead><tr><th>#</th><th>Signed + confirmed (IST)</th><th>Name / role</th><th>Email</th><th>Phone</th><th>Brand / agency</th><th>Legal name</th><th>Website</th><th>Category</th><th>Ad spend</th><th>Back-test</th><th>Note</th><th>Consents</th><th>Letter</th><th>Access</th></tr></thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const c = (r.consents ?? {}) as Record<string, boolean>;
+                  return (
+                    <tr key={r.id} className="align-top">
+                      <td className="text-xs text-stone-400">{rows.length - i}</td>
+                      <td className="whitespace-nowrap text-xs">{r.confirmed_at ? <Badge tone="green">Confirmed</Badge> : <Badge tone="gray">Not confirmed</Badge>}<div className="mt-1">{at(r.confirmed_at ?? r.signed_at ?? r.created_at)}</div></td>
+                      <td>{r.name}<div className="text-xs text-stone-500">{r.title}</div></td>
+                      <td className="text-xs"><a className="text-indigo-700" href={`mailto:${r.email}`}>{r.email}</a></td>
+                      <td className="whitespace-nowrap text-xs">{r.phone ? <a className="text-indigo-700" href={`tel:${r.phone}`}>{r.phone}</a> : "–"}</td>
+                      <td>{r.company}<div className="mt-1"><Badge tone={r.signup_as === "agency" ? "indigo" : "gray"}>{r.signup_as === "agency" ? "Agency" : "Brand"}</Badge></div></td>
+                      <td className="text-xs">{r.legal_name ?? "–"}</td>
+                      <td className="text-xs">{r.website ?? "–"}</td>
+                      <td className="text-xs">{r.category ?? "–"}</td>
+                      <td className="text-xs">{r.signup_as === "agency" ? <>{r.agency_accounts} accounts<div className="text-stone-500">avg {r.agency_avg_spend} each</div></> : (r.ad_spend ?? "–")}</td>
+                      <td className="text-xs">{r.interest === "backtest" ? <><Badge tone="indigo">Yes</Badge><div className="mt-1 text-stone-500">{r.data_access}</div></> : "No"}</td>
+                      <td className="max-w-[220px] whitespace-pre-wrap text-xs text-stone-600">{r.message ?? "–"}</td>
+                      <td className="text-xs">{Object.entries(c).map(([k, v]) => <div key={k}>{v ? "✓" : "✗"} {k}</div>)}<div className="text-[10px] text-stone-400">{r.consent_version}</div></td>
+                      <td className="text-xs">
+                        {r.signed_text ? (
+                          <details><summary className="cursor-pointer text-indigo-700">View letter</summary>
+                            <pre className="mt-1 max-w-md whitespace-pre-wrap text-[11px]">{r.signed_text}</pre>
+                            <div className="text-[11px] text-stone-500">Signed “{r.signature_name}” · {at(r.signed_at)} · IP {r.ip ?? "?"}</div>
+                          </details>
+                        ) : "–"}
+                      </td>
+                      <td><GrantAccessForm compact email={r.email} name={r.name} company={r.company ?? ""} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <p className="text-sm text-stone-500">No sign-ups yet. They arrive from perfx.digimuse.in/early-access.</p>
+          <p className="text-sm text-stone-500">No letters yet. They arrive from perfx.digimuse.in/early-access.</p>
         )}
       </Card>
     );
@@ -399,7 +410,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
           { key: "access", label: "Access", href: "/admin?tab=access" },
           { key: "demo", label: "Demo brand", href: "/admin?tab=demo" },
           { key: "leads", label: "Website requests", href: "/admin?tab=leads" },
-          { key: "signups", label: "Early access", href: "/admin?tab=signups" },
+          { key: "signups", label: "Letters of intent", href: "/admin?tab=signups" },
         ]}
       />
       {body}
