@@ -10,7 +10,7 @@ const PLANS = [
     name: "Pilot",
     for: "Try it on real campaigns",
     price: "Custom",
-    cta: { label: "Apply for a pilot", href: "/early-access?interest=backtest" },
+    cta: { label: "Apply for a pilot", href: "/early-access?backtest=1" },
     features: ["Live ad tests", "Ranked reports + why", "Checked vs real results", "Set up with our team"],
   },
   {

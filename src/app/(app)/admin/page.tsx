@@ -229,9 +229,9 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
       .order("created_at", { ascending: false })
       .limit(300);
     const n = (k: string) => rows?.filter((r) => r.kind === k).length ?? 0;
-    const want: Record<string, string> = { early_access: "early access", backtest: "early access + back-test", pilot: "pilot", loi: "letter of intent" };
+    const want: Record<string, string> = { early_access: "no back-test", backtest: "back-test: yes", pilot: "pilot", loi: "letter of intent" };
     body = (
-      <Card title={`Early-access sign-ups · ${n("waitlist")} early access · ${n("backtest")} + back-test · ${n("loi")} LOIs signed`}>
+      <Card title={`Early-access sign-ups · ${rows?.length ?? 0} sign-ups · ${n("loi")} LOIs signed · ${rows?.filter((r) => r.interest === "backtest").length ?? 0} want a back-test`}>
         {rows?.length ? (
           <table className="table">
             <thead><tr><th>When</th><th>Type</th><th>Wants</th><th>Person</th><th>Brand</th><th>Spend</th><th>Pilot</th><th>Consents</th><th>Access</th></tr></thead>

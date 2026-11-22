@@ -2,53 +2,36 @@
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { submitEarlyAccess, type EarlyAccessState } from "@/app/actions/early-access";
-import { CATEGORIES, CONSENTS, DATA_ACCESS, INTERESTS, SPEND, loiText, todayIST, type Interest } from "@/lib/early-access";
+import { CATEGORIES, CONSENTS, DATA_ACCESS, SPEND, loiText, todayIST } from "@/lib/early-access";
 
-const BUTTON: Record<Interest, string> = { early_access: "Get early access", backtest: "Get early access + back-test", loi: "Sign the letter" };
-
-export function EarlyAccessForm({ initial }: { initial: Interest }) {
+export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean }) {
   const [state, action, pending] = useActionState<EarlyAccessState, FormData>(submitEarlyAccess, null);
-  const [interest, setInterest] = useState<Interest>(initial);
-  // Live values for the LOI preview (the server rebuilds the same text from the submitted form).
+  const [backtest, setBacktest] = useState(initialBacktest);
+  // Live values for the letter preview (the server rebuilds the same text from the submitted form).
   const [f, setF] = useState({ name: "", title: "", email: "", company: "", legal_name: "" });
   const on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
-  const preview = useMemo(() => loiText(f, todayIST()), [f]);
-  const backtest = interest === "backtest";
-  const loi = interest === "loi";
+  const preview = useMemo(() => loiText({ ...f, backtest }, todayIST()), [f, backtest]);
 
-  if (state?.ok) {
-    const i = state.interest ?? interest;
+  if (state?.ok)
     return (
       <div role="status" className="glass rounded-3xl p-8">
-        <h2 className="text-[22px] font-semibold">{i === "loi" ? "Signed. Thank you." : "You're on the list."}</h2>
+        <h2 className="text-[22px] font-semibold">You&apos;re in. Thank you.</h2>
         <p className="mt-2 text-[15px] text-muted">
-          {i === "loi" ? "We'll be in touch." : i === "backtest" ? "A person from our team will reply soon to set up your back-test." : "We'll email you when we open more seats."}
-          {state.emailed ? (i === "loi" ? " A copy of your letter is in your inbox." : " A confirmation is in your inbox.") : ""}
+          {backtest ? "A person from our team will reply soon to set up the back-test on your previous ads." : "We'll be in touch."}
+          {state.emailed ? " A copy of your letter is in your inbox." : ""}
         </p>
         <Link href="/" className="mt-5 inline-block text-[14px] font-medium text-[#a99cff]">
           ← Back to the site
         </Link>
       </div>
     );
-  }
 
   return (
     <form action={action} className="glass flex flex-col gap-4 rounded-3xl p-7">
       <div>
-        <h2 className="text-[22px] font-semibold">Get early access</h2>
-        <p className="mt-1 text-[14px] text-muted">Two minutes. No pricing, no commitment.</p>
+        <h2 className="text-[22px] font-semibold">Early access / letter of intent</h2>
+        <p className="mt-1 text-[14px] text-muted">Sign up for early access with a short, non-binding letter of intent. No pricing, no commitment.</p>
       </div>
-
-      <label>
-        <span className="label">I&apos;d like to</span>
-        <select name="interest" value={interest} onChange={(e) => setInterest(e.target.value as Interest)} className="input h-11">
-          {INTERESTS.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </label>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label>
@@ -64,8 +47,12 @@ export function EarlyAccessForm({ initial }: { initial: Interest }) {
           <input name="company" required maxLength={160} autoComplete="organization" value={f.company} onChange={on("company")} className="input h-11" />
         </label>
         <label>
-          <span className="label">Your role{backtest || loi ? "" : " (optional)"}</span>
-          <input name="title" required={backtest || loi} maxLength={80} placeholder="Founder, growth lead, agency…" value={f.title} onChange={on("title")} className="input h-11" />
+          <span className="label">Your role</span>
+          <input name="title" required maxLength={80} placeholder="Founder, growth lead, agency…" value={f.title} onChange={on("title")} className="input h-11" />
+        </label>
+        <label className="sm:col-span-2">
+          <span className="label">Registered (legal) company name</span>
+          <input name="legal_name" required maxLength={200} placeholder="e.g. Brand Name Private Limited" value={f.legal_name} onChange={on("legal_name")} className="input h-11" />
         </label>
         <label>
           <span className="label">Category</span>
@@ -93,8 +80,15 @@ export function EarlyAccessForm({ initial }: { initial: Interest }) {
           <span className="label">Phone (optional)</span>
           <input name="phone" type="tel" maxLength={30} autoComplete="tel" className="input h-11" />
         </label>
+        <label>
+          <span className="label">Also run a back-test on our previous ads?</span>
+          <select name="backtest" value={backtest ? "yes" : "no"} onChange={(e) => setBacktest(e.target.value === "yes")} className="input h-11">
+            <option value="no">No, just early access</option>
+            <option value="yes">Yes, back-test our previous ads</option>
+          </select>
+        </label>
         {backtest ? (
-          <label className="sm:col-span-2">
+          <label>
             <span className="label">How you&apos;d share past ad data</span>
             <select name="data_access" required defaultValue="meta_read" className="input h-11">
               {DATA_ACCESS.map(([v, l]) => (
@@ -105,12 +99,6 @@ export function EarlyAccessForm({ initial }: { initial: Interest }) {
             </select>
           </label>
         ) : null}
-        {loi ? (
-          <label className="sm:col-span-2">
-            <span className="label">Registered (legal) company name</span>
-            <input name="legal_name" required maxLength={200} placeholder="e.g. Brand Name Private Limited" value={f.legal_name} onChange={on("legal_name")} className="input h-11" />
-          </label>
-        ) : null}
       </div>
 
       <label>
@@ -118,15 +106,13 @@ export function EarlyAccessForm({ initial }: { initial: Interest }) {
         <textarea name="message" rows={3} maxLength={4000} className="input" />
       </label>
 
-      {loi ? (
-        <div>
-          <span className="label">Your letter of intent (non-binding; pricing is discussed separately)</span>
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-black/30 p-4 font-sans text-[13px] leading-relaxed text-muted">{preview}</pre>
-        </div>
-      ) : null}
+      <div>
+        <span className="label">Your letter of intent (non-binding; pricing is discussed separately)</span>
+        <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-black/30 p-4 font-sans text-[13px] leading-relaxed text-muted">{preview}</pre>
+      </div>
 
       <div className="flex flex-col gap-3">
-        {CONSENTS.filter((c) => c.showOn.includes(interest)).map((c) => (
+        {CONSENTS.filter((c) => !c.backtestOnly || backtest).map((c) => (
           <label key={c.key} className="flex items-start gap-3 text-[13.5px] leading-snug text-muted">
             <input type="checkbox" name={`consent_${c.key}`} required={c.required} className="mt-0.5 h-4 w-4 shrink-0 accent-[#a99cff]" />
             <span>
@@ -144,18 +130,16 @@ export function EarlyAccessForm({ initial }: { initial: Interest }) {
         ))}
       </div>
 
-      {loi ? (
-        <label>
-          <span className="label">Type your full name to sign</span>
-          <input name="signature_name" required maxLength={120} autoComplete="off" placeholder={f.name || "Your full name"} className="input h-12 font-serif text-[18px] italic" />
-        </label>
-      ) : null}
+      <label>
+        <span className="label">Type your full name to sign</span>
+        <input name="signature_name" required maxLength={120} autoComplete="off" placeholder={f.name || "Your full name"} className="input h-12 font-serif text-[18px] italic" />
+      </label>
 
       {/* Honeypot, hidden from people */}
       <input name="url_confirm" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
       {state?.error ? <p className="text-sm text-red-400">{state.error}</p> : null}
       <button disabled={pending} className="btn-primary h-12 rounded-xl text-[15px] font-semibold disabled:opacity-60">
-        {pending ? "Sending…" : BUTTON[interest]}
+        {pending ? "Sending…" : "Sign up for early access"}
       </button>
     </form>
   );
