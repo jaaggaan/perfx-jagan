@@ -69,7 +69,7 @@ const FOOTER = [
   { title: "Product", links: [["Engine", "/#how"], ["Audience intelligence", "/#india"], ["Accuracy", "/#proof"], ["Budget", "/#savings"]] },
   { title: "Company", links: [["About", "/about"], ["Pricing", "/pricing"], ["Contact", "/contact"]] },
   { title: "Resources", links: [["Privacy and data", "/privacy"]] },
-  { title: "Get started", links: [["Request access", "/signup"], ["Log in", "/login"], ["Book a demo", "/contact"]] },
+  { title: "Get started", links: [["Early access", "/early-access"], ["Request access", "/signup"], ["Log in", "/login"], ["Book a demo", "/contact"]] },
 ];
 
 export function SiteFooter() {

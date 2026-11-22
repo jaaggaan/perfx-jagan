@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/api/v1", "/api/cron", "/share/"]; // score API and cron use their own key auth; /share/<token> is a read-only link
-const PUBLIC_PAGES = new Set(["/", "/about", "/pricing", "/contact", "/privacy"]); // the public website (exact paths)
+const PUBLIC_PAGES = new Set(["/", "/about", "/pricing", "/contact", "/privacy", "/early-access"]); // the public website (exact paths)
 
 export async function proxy(request: NextRequest) {
   // Old address forwards to perfx.digimuse.in (pages only; /api stays so cron and webhooks keep working)

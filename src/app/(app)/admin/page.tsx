@@ -222,6 +222,51 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
     );
   }
 
+  if (tab === "signups") {
+    const { data: rows } = await db
+      .from("brand_signups")
+      .select("id, kind, name, email, phone, title, company, legal_name, website, category, ad_spend, pilot_weeks, primary_metric, data_access, start_month, message, consents, consent_version, signature_name, signed_text, signed_at, ip, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(300);
+    const n = (k: string) => rows?.filter((r) => r.kind === k).length ?? 0;
+    body = (
+      <Card title={`Early-access sign-ups · ${n("loi")} LOIs · ${n("pilot")} pilot applications · ${n("waitlist")} waitlist`}>
+        {rows?.length ? (
+          <table className="table">
+            <thead><tr><th>When</th><th>Type</th><th>Person</th><th>Brand</th><th>Spend</th><th>Pilot</th><th>Consents</th><th>Access</th></tr></thead>
+            <tbody>
+              {rows.map((r) => {
+                const c = (r.consents ?? {}) as Record<string, boolean>;
+                return (
+                  <tr key={r.id} className="align-top">
+                    <td>{date(r.created_at)}</td>
+                    <td><Badge tone={r.kind === "loi" ? "green" : r.kind === "pilot" ? "indigo" : "gray"}>{r.kind === "loi" ? "LOI" : r.kind}</Badge></td>
+                    <td>{r.name}{r.title ? <div className="text-xs text-stone-500">{r.title}</div> : null}<a className="text-xs text-indigo-700" href={`mailto:${r.email}`}>{r.email}</a>{r.phone ? <div className="text-xs">{r.phone}</div> : null}</td>
+                    <td>{r.company}{r.legal_name ? <div className="text-xs text-stone-500">{r.legal_name}</div> : null}<div className="text-xs text-stone-500">{[r.category, r.website].filter(Boolean).join(" · ")}</div></td>
+                    <td className="text-xs">{r.ad_spend}</td>
+                    <td className="text-xs">{r.kind === "waitlist" ? "—" : [r.pilot_weeks ? `${r.pilot_weeks} wks` : null, r.primary_metric, r.data_access, r.start_month].filter(Boolean).join(" · ")}
+                      {r.message ? <div className="mt-1 max-w-xs whitespace-pre-wrap text-stone-500">{r.message}</div> : null}
+                      {r.signed_text ? (
+                        <details className="mt-1"><summary className="cursor-pointer text-indigo-700">Signed LOI</summary>
+                          <pre className="max-w-md whitespace-pre-wrap text-[11px]">{r.signed_text}</pre>
+                          <div className="text-[11px] text-stone-500">Signed “{r.signature_name}” · {date(r.signed_at)} · IP {r.ip ?? "?"}</div>
+                        </details>
+                      ) : null}
+                    </td>
+                    <td className="text-xs">{Object.entries(c).map(([k, v]) => <div key={k}>{v ? "✓" : "✗"} {k}</div>)}<div className="text-[10px] text-stone-400">{r.consent_version}</div></td>
+                    <td><GrantAccessForm compact email={r.email} name={r.name} company={r.company ?? ""} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-sm text-stone-500">No sign-ups yet. They arrive from perfx.digimuse.in/early-access.</p>
+        )}
+      </Card>
+    );
+  }
+
   if (tab === "demo") {
     const demo = await findDemo(ctx.userId);
     const allDone = !!demo && demo.sims.length > 0 && demo.sims.every((x) => ["done", "capped"].includes(String(x.status)));
@@ -352,6 +397,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
           { key: "access", label: "Access", href: "/admin?tab=access" },
           { key: "demo", label: "Demo brand", href: "/admin?tab=demo" },
           { key: "leads", label: "Website requests", href: "/admin?tab=leads" },
+          { key: "signups", label: "Early access", href: "/admin?tab=signups" },
         ]}
       />
       {body}
