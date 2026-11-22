@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Logo } from "@/components/nav";
+import { PerfXWordmark } from "@/components/wordmark";
 
 const NAV = [
   { href: "/#how", label: "Engine" },
@@ -11,9 +11,8 @@ const NAV = [
 
 export function Wordmark() {
   return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="PerfX home">
-      <Logo size={30} />
-      <span className="text-[19px] font-semibold tracking-[-0.02em]">PerfX</span>
+    <Link href="/" className="flex items-center" aria-label="PerfX home">
+      <PerfXWordmark height={30} />
     </Link>
   );
 }

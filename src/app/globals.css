@@ -74,6 +74,7 @@
 /* ---------- Light (default) ---------- */
 :root {
   color-scheme: light;
+  --logo-x: #6d5ae6;
   --c-ground: #f6f6f9;
   --c-panel: #ffffff;
   --c-sidebar: rgb(255 255 255 / 0.78);
@@ -151,6 +152,7 @@
 /* ---------- Dark ---------- */
 [data-theme="dark"] {
   color-scheme: dark;
+  --logo-x: #a99cff;
   --c-ground: #06070a;
   --c-panel: #0d0f15;
   --c-sidebar: rgb(8 9 13 / 0.75);

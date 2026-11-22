@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getContext } from "@/lib/context";
-import { SideNav, BrandSelect, TopBar, Logo } from "@/components/nav";
+import { SideNav, BrandSelect, TopBar } from "@/components/nav";
+import { PerfXWordmark } from "@/components/wordmark";
 import { switchBrand } from "@/app/actions/workspace";
 import { ROLES } from "@/lib/config";
 import { can } from "@/lib/permissions";
@@ -25,9 +26,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="relative flex min-h-screen">
       <div className="aurora print:hidden" aria-hidden="true" />
       <aside className="sticky top-0 z-20 flex h-screen w-[248px] shrink-0 flex-col gap-5 border-r border-line bg-sidebar px-3.5 py-5 backdrop-blur-2xl print:hidden">
-        <Link href="/home" className="flex items-center gap-2.5 px-2">
-          <Logo />
-          <span className="text-lg font-semibold tracking-[-0.02em]">PerfX</span>
+        <Link href="/home" className="flex items-center px-2" aria-label="PerfX home">
+          <PerfXWordmark height={28} />
         </Link>
         {isBrandSpace ? (
           <div className="flex flex-col gap-1 px-2">

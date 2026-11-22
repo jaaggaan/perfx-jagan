@@ -1,4 +1,4 @@
-import { Logo } from "@/components/nav";
+import { PerfXWordmark } from "@/components/wordmark";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -44,8 +44,7 @@ export default async function SharedResult({ params }: { params: Promise<{ token
     <div className="relative min-h-screen">
     <div className="aurora print:hidden" aria-hidden="true" />
     <header className="relative z-10 flex h-16 items-center gap-3 border-b border-line px-8 print:hidden">
-      <Logo size={26} />
-      <span className="text-[17px] font-semibold">PerfX</span>
+      <PerfXWordmark height={26} />
       <span className="rounded-full border border-line px-2.5 py-0.5 text-xs text-stone-600">Shared report · read only</span>
       {sim.share_expires_at ? <span className="ml-auto text-[13px] text-stone-400">Link expires {date(sim.share_expires_at)}</span> : null}
     </header>
