@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 import { Reveal } from "@/components/site/reveal";
-import { CursorNetwork } from "@/components/site/cursor-network";
 
 export default async function SiteLayout({ children }: LayoutProps<"/">) {
   const supabase = await createClient();
@@ -17,7 +16,6 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
         <SiteFooter />
       </div>
       <Reveal />
-      <CursorNetwork />
     </div>
   );
 }

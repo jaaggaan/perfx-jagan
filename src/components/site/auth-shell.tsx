@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PeopleGlobe } from "@/components/site/people-globe";
-import { CursorNetwork } from "@/components/site/cursor-network";
 import { ThemeToggle, type Theme } from "@/components/theme-toggle";
 import { Wordmark } from "@/components/site/site-chrome";
 
@@ -33,7 +32,6 @@ export function AuthShell({ theme, children }: { theme: Theme; children: ReactNo
           </Link>
         </div>
       </section>
-      <CursorNetwork />
     </main>
   );
 }
