@@ -63,7 +63,7 @@ export function DropZone({ files, onChange, disabled }: { files: PickedFile[]; o
       >
         <p className="text-sm">
           Drag images or videos here, or{" "}
-          <button type="button" disabled={disabled} onClick={() => input.current?.click()} className="ml-1 inline-flex h-8 items-center rounded-lg bg-violet px-3 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-50">
+          <button type="button" disabled={disabled} onClick={() => input.current?.click()} className="btn-primary ml-1 inline-flex h-8 items-center rounded-lg px-3 text-[13px] font-semibold disabled:opacity-50">
             Upload from computer
           </button>
         </p>
@@ -85,13 +85,17 @@ export function DropZone({ files, onChange, disabled }: { files: PickedFile[]; o
                   <img src={f.url} alt="" className="h-full w-full object-cover" />
                 )}
               </div>
-              <input value={f.name} onChange={(e) => update(f.id, { name: e.target.value })} aria-label="Ad name" className="input h-9 min-w-0 flex-1 text-sm" />
-              <select value={f.kind} onChange={(e) => update(f.id, { kind: e.target.value as Kind })} aria-label="Kind" className="input h-9 w-28 text-sm">
+              <div className="min-w-0 flex-1">
+                <input value={f.name} onChange={(e) => update(f.id, { name: e.target.value })} aria-label="Ad name" className="input h-9 w-full text-sm" />
+              </div>
+              <div className="w-32 shrink-0">
+              <select value={f.kind} onChange={(e) => update(f.id, { kind: e.target.value as Kind })} aria-label="Kind" className="input h-9 w-full text-sm">
                 <option value="image">Image</option>
                 <option value="video">Video</option>
                 <option value="carousel">Carousel</option>
               </select>
-              <button type="button" onClick={() => remove(f.id)} disabled={disabled} aria-label={`Remove ${f.name}`} className="h-9 w-9 rounded-lg text-lg text-muted hover:bg-white/5 hover:text-fg">×</button>
+              </div>
+              <button type="button" onClick={() => remove(f.id)} disabled={disabled} aria-label={`Remove ${f.name}`} className="h-9 w-9 shrink-0 rounded-lg text-lg text-muted hover:bg-white/5 hover:text-fg">×</button>
             </li>
           ))}
         </ul>
