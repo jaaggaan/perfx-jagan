@@ -1,3 +1,4 @@
+import { UploadCreative } from "@/components/upload-creative";
 import { getContext } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { saveBrand, importPastAds, withdrawConsent, deletePastAds, rematchPastAds } from "@/app/actions/brand";
@@ -29,6 +30,7 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
   const canConsent = can(ctx, "consent");
   const canUpload = can(ctx, "upload_past_ads");
   const canDelete = can(ctx, "delete_data");
+  const canCreatives = can(ctx, "creatives");
 
   let ads: { ad_name: string; level: string; source: string; spend_inr: number | null; ctr: number | null; roas: number | null; results: number | null; creative_id: string | null; start_date: string | null }[] = [];
   let imports: { id: string; file_name: string | null; row_count: number; matched_count: number; created_at: string }[] = [];
@@ -147,7 +149,16 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
                     <a href={adLibraryUrl(c.name)} target="_blank" rel="noopener noreferrer" className="h-9 rounded-xl border border-line px-3 text-[13px] font-medium leading-9 hover:border-line-strong">
                       Find their ads ↗
                     </a>
-                    <a href={`/creative?competitor=${c.id}`} className="h-9 rounded-xl border border-line px-3 text-[13px] font-medium leading-9 hover:border-line-strong">Upload their ads</a>
+                    {canCreatives ? (
+                      <UploadCreative
+                        brandId={b.id}
+                        competitors={[{ id: c.id, name: c.name }]}
+                        competitorId={c.id}
+                        lockCompetitor
+                        triggerLabel="Upload their ads"
+                        triggerClassName="h-9 rounded-xl border border-line px-3 text-[13px] font-medium leading-9 hover:border-line-strong"
+                      />
+                    ) : null}
                     {canEdit ? (
                       <form action={removeCompetitor}>
                         <input type="hidden" name="id" value={c.id} />

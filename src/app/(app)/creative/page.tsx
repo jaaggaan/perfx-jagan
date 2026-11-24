@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireBrand } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/thumbs";
+import { can } from "@/lib/permissions";
 import { UploadCreative } from "@/components/upload-creative";
 import { Thumb } from "@/components/thumb";
 import { createOptionSet, deleteOptionSet } from "@/app/actions/creative";
@@ -35,7 +36,7 @@ export default async function CreativePage({ searchParams }: { searchParams: SP 
         actions={
           <>
             <LinkButton href="/creative/studio" variant="secondary">Studio</LinkButton>
-            <UploadCreative brandId={ctx.brand.id} competitors={competitors ?? []} competitorId={sp.competitor} />
+            <UploadCreative brandId={ctx.brand.id} competitors={competitors ?? []} competitorId={sp.competitor} canAddCompetitor={can(ctx, "edit_brand")} />
           </>
         }
       />

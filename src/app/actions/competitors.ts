@@ -50,3 +50,30 @@ export async function removeCompetitor(formData: FormData) {
   if (error) throw error;
   revalidatePath("/brand");
 }
+
+/** B18: add a competitor from the upload modal's "Whose ads are these?" dropdown. Same table, cap and role rule as addCompetitor. */
+export async function addCompetitorInline(input: { name: string; instagram?: string; website?: string }) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "edit_brand");
+  const supabase = await createClient();
+  const name = String(input.name ?? "").trim().slice(0, 80);
+  if (!name) return { error: "Add the competitor's name." };
+  const { count } = await supabase.from("brand_competitors").select("id", { count: "exact", head: true }).eq("brand_id", ctx.brand.id);
+  if ((count ?? 0) >= MAX_COMPETITORS) return { error: `Up to ${MAX_COMPETITORS} competitors per brand.` };
+  const { data, error } = await supabase
+    .from("brand_competitors")
+    .insert({
+      brand_id: ctx.brand.id,
+      name,
+      familiarity: "somewhat", // editable later in Brand → Competitors
+      instagram: String(input.instagram ?? "").trim().slice(0, 120) || null,
+      website: String(input.website ?? "").trim().slice(0, 200) || null,
+      created_by: ctx.userId,
+    })
+    .select("id, name")
+    .single();
+  if (error) return { error: error.code === "23505" ? "That competitor is already on the list." : error.message };
+  revalidatePath("/brand");
+  revalidatePath("/creative");
+  return { competitor: data as { id: string; name: string } };
+}
