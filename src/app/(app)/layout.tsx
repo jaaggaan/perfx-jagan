@@ -6,8 +6,6 @@ import { PerfXWordmark } from "@/components/wordmark";
 import { switchBrand } from "@/app/actions/workspace";
 import { ROLES } from "@/lib/config";
 import { can } from "@/lib/permissions";
-import { getTheme } from "@/lib/theme";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext();
@@ -20,7 +18,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ];
   const current = ctx.brand ? `${ctx.workspace.id}:${ctx.brand.id}` : `${ctx.workspace.id}:new`;
   const initial = (ctx.email[0] ?? "?").toUpperCase();
-  const theme = await getTheme();
 
   return (
     <div className="relative flex min-h-screen">
@@ -51,7 +48,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <div className="truncate text-[13px]">{ctx.email}</div>
             <div className="text-[11px] text-stone-400">{ROLES[ctx.workspace.role]}</div>
           </div>
-          <ThemeToggle initial={theme} compact />
           <form action="/auth/signout" method="post">
             <button className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-fg" aria-label="Sign out" title="Sign out">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">

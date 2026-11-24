@@ -1,11 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PeopleGlobe } from "@/components/site/people-globe";
-import { ThemeToggle, type Theme } from "@/components/theme-toggle";
 import { Wordmark } from "@/components/site/site-chrome";
 
 /** Split layout for login and sign-up: product stage on the left, form on the right. */
-export function AuthShell({ theme, children }: { theme: Theme; children: ReactNode }) {
+export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <main className="relative flex min-h-screen flex-wrap overflow-hidden bg-ground">
       <section data-theme="dark" className="relative min-h-[380px] flex-[1_1_560px] overflow-hidden bg-[#07080c] text-fg">
@@ -19,9 +18,6 @@ export function AuthShell({ theme, children }: { theme: Theme; children: ReactNo
       <section className="flex flex-[1_1_480px] flex-col border-l border-line bg-sidebar px-6 py-8 backdrop-blur-2xl">
         <div className="mx-auto flex w-full max-w-[400px] items-center gap-3">
           <Wordmark />
-          <span className="ml-auto">
-            <ThemeToggle initial={theme} compact />
-          </span>
         </div>
         <div className="mx-auto flex w-full max-w-[400px] flex-1 items-center py-10">
           <div className="w-full">{children}</div>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getTheme } from "@/lib/theme";
 import { AuthShell } from "@/components/site/auth-shell";
 import { AuthForm } from "@/components/site/auth-form";
 
@@ -14,7 +13,7 @@ export default async function LoginPage() {
   } = await supabase.auth.getUser();
   if (user) redirect("/home");
   return (
-    <AuthShell theme={await getTheme()}>
+    <AuthShell>
       <AuthForm mode="login" />
     </AuthShell>
   );

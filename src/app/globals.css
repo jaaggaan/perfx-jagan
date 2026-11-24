@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /*
- * PerfX themes. Light is the default; dark is set with data-theme="dark" on <html>.
+ * PerfX themes. The app is dark only: <html> always has data-theme="dark". The light
+ * palette under :root is the base the dark block overrides.
  * Every colour utility (stone / indigo / emerald / amber / red scales, plus the PerfX
  * tokens below) reads a CSS variable, so one class works in both themes.
  */

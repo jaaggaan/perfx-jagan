@@ -4,14 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { cancelInvite, inviteMember, removeMember, updateMemberRole } from "@/app/actions/workspace";
 import { createApiKey, revokeApiKey } from "@/app/actions/misc";
 import { Badge, Button, Card, Field, PageHeader, Stat, Tabs, date, inr } from "@/components/ui";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { getTheme } from "@/lib/theme";
 import { ROLES } from "@/lib/config";
 import { can } from "@/lib/permissions";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const tab = (await searchParams).tab ?? "team";
-  const theme = await getTheme();
   const ctx = await getContext();
   const supabase = await createClient();
   const wsId = ctx.workspace!.id;
@@ -33,13 +30,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader eyebrow={ctx.workspace!.name} title="Settings" subtitle="Team, usage, appearance and integrations." />
+      <PageHeader eyebrow={ctx.workspace!.name} title="Settings" subtitle="Team, usage and integrations." />
       <Tabs
         active={tab}
         tabs={[
           { key: "team", label: "Team", href: "/settings" },
           { key: "usage", label: "Usage", href: "/settings?tab=usage" },
-          { key: "appearance", label: "Appearance", href: "/settings?tab=appearance" },
           ...(canKeys ? [{ key: "api", label: "Score API", href: "/settings?tab=api" }] : []),
           { key: "consent", label: "Consent log", href: "/settings?tab=consent" },
         ]}
@@ -85,15 +81,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </form>
         ) : <p className="mt-3 text-xs text-stone-500">Only the Founder / CMO can invite people or change roles.</p>}
       </Card>
-      ) : null}
-
-      {tab === "appearance" ? (
-        <Card title="Appearance">
-          <div className="flex flex-wrap items-center gap-4">
-            <p className="text-sm text-muted">Light is the default. Your choice is saved in this browser.</p>
-            <span className="ml-auto"><ThemeToggle initial={theme} /></span>
-          </div>
-        </Card>
       ) : null}
 
       {tab === "usage" ? (
