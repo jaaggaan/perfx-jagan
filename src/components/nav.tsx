@@ -177,9 +177,13 @@ export function BrandSelect({
       <label className="sr-only" htmlFor="brand-select">
         Brand
       </label>
+      {/* key: remount whenever the server-selected brand changes, so the box never shows a stale brand
+          (switch in another tab, back button, a brand just created). autoComplete off stops the browser restoring an old choice. */}
       <select
+        key={current}
         id="brand-select"
         name="brand"
+        autoComplete="off"
         defaultValue={current}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
         className="input h-11 font-medium"
