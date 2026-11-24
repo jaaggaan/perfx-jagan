@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMail, teamAlert } from "@/lib/mail";
-import { AGENCY_ACCOUNTS, CATEGORIES, CONSENTS, CONSENT_VERSION, DATA_ACCESS, PER_ACCOUNT_SPEND, SPEND, loiText, todayIST } from "@/lib/early-access";
+import { managesMany, AGENCY_ACCOUNTS, CATEGORIES, CONSENTS, CONSENT_VERSION, DATA_ACCESS, PER_ACCOUNT_SPEND, SPEND, loiText, todayIST } from "@/lib/early-access";
 
 // Email is confirmed inside the form with a 6-digit code, at the same time as submitting (founder, 22 Nov 2026).
 const CODE_MINUTES = 10;
@@ -25,10 +25,10 @@ const Schema = z.object({
     .refine((v) => /^\+?[\d\s\-()]{8,20}$/.test(v) && v.replace(/\D/g, "").length >= 10, "Enter a valid phone number"),
   company: z.string().trim().min(1, "Add your brand or company").max(160),
   title: z.string().trim().min(1, "Add your role").max(80),
-  legal_name: z.string().trim().min(1, "Add the brand's registered (legal) name").max(200),
+  legal_name: z.string().trim().max(200).optional(),
   website: z.string().trim().min(3, "Add your website or Instagram").max(200),
   category: z.string().refine((v) => CATEGORIES.includes(v), "Choose a category"),
-  signup_as: z.enum(["brand", "agency"], { message: "Choose brand or agency" }),
+  signup_as: z.enum(["brand", "agency", "freelancer"], { message: "Choose brand, agency or consultant" }),
   ad_spend: z.string().optional(),
   agency_accounts: z.string().optional(),
   agency_avg_spend: z.string().optional(),
@@ -96,7 +96,11 @@ export async function submitEarlyAccess(_prev: EarlyAccessState, form: FormData)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   const d = parsed.data;
   const backtest = form.get("backtest") === "yes";
-  const agency = d.signup_as === "agency";
+  const agency = managesMany(d.signup_as); // agency or freelancer
+  const freelancer = d.signup_as === "freelancer";
+  // Freelancers may not have a registered company: their own name is used if blank.
+  const legalName = d.legal_name || (freelancer ? d.name : "");
+  if (!legalName) return { ok: false, error: "Add the registered (legal) company name." };
   if (agency) {
     if (!d.agency_accounts || !AGENCY_ACCOUNTS.includes(d.agency_accounts)) return { ok: false, error: "Choose how many brands / ad accounts you manage." };
     if (!d.agency_avg_spend || !PER_ACCOUNT_SPEND.includes(d.agency_avg_spend)) return { ok: false, error: "Choose the average monthly ad spend per account." };
@@ -114,7 +118,7 @@ export async function submitEarlyAccess(_prev: EarlyAccessState, form: FormData)
   const codeError = await checkCode(d.email, d.code);
   if (codeError) return { ok: false, error: codeError };
 
-  const signedText = loiText({ legal_name: d.legal_name, company: d.company, name: d.name, title: d.title, email: d.email, backtest, agency, accounts: d.agency_accounts }, todayIST());
+  const signedText = loiText({ legal_name: legalName, company: d.company, name: d.name, title: d.title, email: d.email, backtest, as: d.signup_as, accounts: d.agency_accounts }, todayIST());
   const { ip, ua } = await client();
   const now = new Date().toISOString();
 
@@ -127,7 +131,7 @@ export async function submitEarlyAccess(_prev: EarlyAccessState, form: FormData)
     phone: d.phone,
     company: d.company,
     title: d.title,
-    legal_name: d.legal_name,
+    legal_name: legalName,
     website: d.website,
     category: d.category,
     signup_as: d.signup_as,
@@ -149,8 +153,8 @@ export async function submitEarlyAccess(_prev: EarlyAccessState, form: FormData)
   if (error) return { ok: false, error: "We couldn't save that. Please try again in a minute." };
 
   await teamAlert(
-    `LOI signed${agency ? " (agency)" : ""}${backtest ? " + back-test" : ""}: ${d.company} (${d.name})`,
-    [`${d.name}, ${d.title} · ${d.email} (confirmed) · ${d.phone}`, `${d.company} (${d.legal_name}) · ${d.website}`, `Back-test on past ads: ${backtest ? "yes" : "no"}`, agency ? `Agency · ${d.agency_accounts} brands / ad accounts · avg ${d.agency_avg_spend} per account` : `Brand · Meta spend: ${d.ad_spend}`, d.message ?? ""].filter(Boolean),
+    `LOI signed${agency ? ` (${d.signup_as})` : ""}${backtest ? " + back-test" : ""}: ${d.company} (${d.name})`,
+    [`${d.name}, ${d.title} · ${d.email} (confirmed) · ${d.phone}`, `${d.company} (${legalName}) · ${d.website}`, `Back-test on past ads: ${backtest ? "yes" : "no"}`, agency ? `${freelancer ? "Freelancer" : "Agency"} · ${d.agency_accounts} brands / ad accounts · avg ${d.agency_avg_spend} per account` : `Brand · Meta spend: ${d.ad_spend}`, d.message ?? ""].filter(Boolean),
     { label: "Open letters of intent", path: "/admin?tab=signups" },
   );
   const mail = await signedCopyEmail(d.email, d.name, signedText, backtest);

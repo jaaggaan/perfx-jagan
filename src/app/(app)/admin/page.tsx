@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { generatePersonasAction, startBacktest } from "@/app/actions/admin";
 import { SOURCES as SKELETON_SOURCES, SKELETON_VERSION } from "@/lib/personas/skeleton";
 import { EnrichButton } from "@/components/enrich-button";
+import { LoiDecision } from "@/components/loi-decision";
 import { GrantAccessForm } from "@/components/grant-access-form";
 import { revokeAccess, restoreAccess } from "@/app/actions/access";
 import { buildDemoAction, deleteDemoAction, finishDemoAction, openDemoAction } from "@/app/actions/demo";
@@ -226,20 +227,20 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
     // Every letter of intent from perfx.digimuse.in/early-access, with all details, in one list.
     const { data: rows } = await db
       .from("brand_signups")
-      .select("id, interest, name, email, phone, title, company, legal_name, website, category, signup_as, ad_spend, agency_accounts, agency_avg_spend, data_access, message, consents, consent_version, signature_name, signed_text, signed_at, ip, created_at, confirmed_at")
+      .select("id, interest, name, email, phone, title, company, legal_name, website, category, signup_as, ad_spend, agency_accounts, agency_avg_spend, data_access, message, consents, consent_version, signature_name, signed_text, signed_at, ip, created_at, confirmed_at, status, decided_at")
       .order("created_at", { ascending: false })
       .limit(500);
     const at = (x: string | null) => (x ? new Date(x).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "–");
     const confirmed = rows?.filter((r) => r.confirmed_at) ?? [];
     body = (
-      <Card title={`Letters of intent · ${confirmed.length} confirmed (${confirmed.filter((r) => r.signup_as === "agency").length} agencies) · ${confirmed.filter((r) => r.interest === "backtest").length} want a back-test${(rows?.length ?? 0) > confirmed.length ? ` · ${(rows?.length ?? 0) - confirmed.length} not confirmed (older test entries)` : ""}`}>
+      <Card title={`Letters of intent · ${confirmed.length} confirmed (${confirmed.filter((r) => !r.signup_as || r.signup_as === "brand").length} brands · ${confirmed.filter((r) => r.signup_as === "agency").length} agencies · ${confirmed.filter((r) => r.signup_as === "freelancer").length} freelancers) · ${rows?.filter((r) => r.status !== "accepted" && r.status !== "rejected").length ?? 0} waiting · ${rows?.filter((r) => r.status === "accepted").length ?? 0} accepted · ${rows?.filter((r) => r.status === "rejected").length ?? 0} rejected · ${confirmed.filter((r) => r.interest === "backtest").length} want a back-test`}>
         <div className="mb-3 flex justify-end">
           <a href="/api/admin/loi/export" className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-50">Download CSV</a>
         </div>
         {rows?.length ? (
           <div className="overflow-x-auto">
             <table className="table">
-              <thead><tr><th>#</th><th>Signed + confirmed (IST)</th><th>Name / role</th><th>Email</th><th>Phone</th><th>Brand / agency</th><th>Legal name</th><th>Website</th><th>Category</th><th>Ad spend</th><th>Back-test</th><th>Note</th><th>Consents</th><th>Letter</th><th>Access</th></tr></thead>
+              <thead><tr><th>#</th><th>Signed + confirmed (IST)</th><th>Name / role</th><th>Email</th><th>Phone</th><th>Brand / agency</th><th>Legal name</th><th>Website</th><th>Category</th><th>Ad spend</th><th>Back-test</th><th>Note</th><th>Consents</th><th>Letter</th><th>Decision</th></tr></thead>
               <tbody>
                 {rows.map((r, i) => {
                   const c = (r.consents ?? {}) as Record<string, boolean>;
@@ -250,11 +251,11 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
                       <td>{r.name}<div className="text-xs text-stone-500">{r.title}</div></td>
                       <td className="text-xs"><a className="text-indigo-700" href={`mailto:${r.email}`}>{r.email}</a></td>
                       <td className="whitespace-nowrap text-xs">{r.phone ? <a className="text-indigo-700" href={`tel:${r.phone}`}>{r.phone}</a> : "–"}</td>
-                      <td>{r.company}<div className="mt-1"><Badge tone={r.signup_as === "agency" ? "indigo" : "gray"}>{r.signup_as === "agency" ? "Agency" : "Brand"}</Badge></div></td>
+                      <td>{r.company}<div className="mt-1"><Badge tone={r.signup_as === "agency" ? "indigo" : r.signup_as === "freelancer" ? "amber" : "gray"}>{r.signup_as === "agency" ? "Agency" : r.signup_as === "freelancer" ? "Freelancer" : "Brand"}</Badge></div></td>
                       <td className="text-xs">{r.legal_name ?? "–"}</td>
                       <td className="text-xs">{r.website ?? "–"}</td>
                       <td className="text-xs">{r.category ?? "–"}</td>
-                      <td className="text-xs">{r.signup_as === "agency" ? <>{r.agency_accounts} accounts<div className="text-stone-500">avg {r.agency_avg_spend} each</div></> : (r.ad_spend ?? "–")}</td>
+                      <td className="text-xs">{r.signup_as === "agency" || r.signup_as === "freelancer" ? <>{r.agency_accounts} accounts<div className="text-stone-500">avg {r.agency_avg_spend} each</div></> : (r.ad_spend ?? "–")}</td>
                       <td className="text-xs">{r.interest === "backtest" ? <><Badge tone="indigo">Yes</Badge><div className="mt-1 text-stone-500">{r.data_access}</div></> : "No"}</td>
                       <td className="max-w-[220px] whitespace-pre-wrap text-xs text-stone-600">{r.message ?? "–"}</td>
                       <td className="text-xs">{Object.entries(c).map(([k, v]) => <div key={k}>{v ? "✓" : "✗"} {k}</div>)}<div className="text-[10px] text-stone-400">{r.consent_version}</div></td>
@@ -266,7 +267,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
                           </details>
                         ) : "–"}
                       </td>
-                      <td><GrantAccessForm compact email={r.email} name={r.name} company={r.company ?? ""} /></td>
+                      <td><LoiDecision id={r.id} status={r.status} />{r.decided_at ? <div className="mt-1 text-[10px] text-stone-400">{at(r.decided_at)}</div> : null}</td>
                     </tr>
                   );
                 })}

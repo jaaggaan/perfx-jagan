@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { sendEarlyAccessCode, submitEarlyAccess, type EarlyAccessState } from "@/app/actions/early-access";
-import { AGENCY_ACCOUNTS, CATEGORIES, CONSENTS, DATA_ACCESS, PER_ACCOUNT_SPEND, SIGNUP_AS, SPEND, loiText, todayIST, type SignupAs } from "@/lib/early-access";
+import { managesMany, AGENCY_ACCOUNTS, CATEGORIES, CONSENTS, DATA_ACCESS, PER_ACCOUNT_SPEND, SIGNUP_AS, SPEND, loiText, todayIST, type SignupAs } from "@/lib/early-access";
 
 export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean }) {
   const [state, action, pending] = useActionState<EarlyAccessState, FormData>(submitEarlyAccess, null);
@@ -22,8 +22,9 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
     });
   const [as, setAs] = useState<SignupAs>("brand");
   const [accounts, setAccounts] = useState("");
-  const agency = as === "agency";
-  const preview = useMemo(() => loiText({ ...f, backtest, agency, accounts }, todayIST()), [f, backtest, agency, accounts]);
+  const agency = managesMany(as); // agency or freelancer
+  const freelancer = as === "freelancer";
+  const preview = useMemo(() => loiText({ ...f, backtest, as, accounts }, todayIST()), [f, backtest, as, accounts]);
 
   if (state?.ok)
     return (
@@ -71,7 +72,7 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
           </div>
         </div>
         <label>
-          <span className="label">{agency ? "Agency name" : "Brand name"}</span>
+          <span className="label">{freelancer ? "Your business name (or your own name)" : agency ? "Agency name" : "Brand name"}</span>
           <input name="company" required maxLength={160} autoComplete="organization" value={f.company} onChange={on("company")} className="input h-11" />
         </label>
         <label>
@@ -85,8 +86,8 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
           {sentTo && f.email.trim().toLowerCase() !== sentTo ? <span className="mt-1 block text-[12.5px] text-amber-300">You changed your email. Press Send code again.</span> : null}
         </label>
         <label className="sm:col-span-2">
-          <span className="label">Registered (legal) company name</span>
-          <input name="legal_name" required maxLength={200} placeholder={agency ? "e.g. Agency Name Private Limited" : "e.g. Brand Name Private Limited"} value={f.legal_name} onChange={on("legal_name")} className="input h-11" />
+          <span className="label">{freelancer ? "Registered company name (optional; leave blank if you work under your own name)" : "Registered (legal) company name"}</span>
+          <input name="legal_name" required={!freelancer} maxLength={200} placeholder={freelancer ? "Leave blank to use your own name" : agency ? "e.g. Agency Name Private Limited" : "e.g. Brand Name Private Limited"} value={f.legal_name} onChange={on("legal_name")} className="input h-11" />
         </label>
         <label>
           <span className="label">{agency ? "Main category you serve" : "Category"}</span>
@@ -173,7 +174,13 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
           <label key={c.key} className="flex items-start gap-3 text-[13.5px] leading-snug text-muted">
             <input type="checkbox" name={`consent_${c.key}`} required={c.required} className="mt-0.5 h-4 w-4 shrink-0 accent-[#a99cff]" />
             <span>
-              {c.label}
+              {c.key === "authorised"
+                ? freelancer
+                  ? "I am signing in my own capacity, and will share a brand's ad data only with that brand's permission."
+                  : agency
+                    ? "I am authorised to act for this agency on this form, and will share a client's ad data only with that client's permission."
+                    : c.label
+                : c.label}
               {c.key === "privacy" ? (
                 <>
                   {" "}

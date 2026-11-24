@@ -12,7 +12,7 @@ export async function GET() {
     .order("created_at", { ascending: false })
     .limit(5000);
   const ist = (x: string | null) => (x ? new Date(x).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "");
-  const header = ["Status", "Confirmed (IST)", "Signed (IST)", "Name", "Role", "Email", "Phone", "Brand or agency name", "Brand / Agency", "Legal name", "Website", "Category", "Meta spend (brand)", "Accounts managed (agency)", "Avg spend per account (agency)", "Back-test", "Data access", "Note", "Consents", "Consent version", "Signature", "IP", "Letter text"];
+  const header = ["Status", "Confirmed (IST)", "Signed (IST)", "Name", "Role", "Email", "Phone", "Brand or agency name", "Brand / Agency", "Legal name", "Website", "Category", "Meta spend (brand)", "Accounts managed (agency/freelancer)", "Avg spend per account (agency/freelancer)", "Back-test", "Data access", "Note", "Consents", "Consent version", "Signature", "IP", "Letter text"];
   const rows = (data ?? []).map((r) => [
     r.confirmed_at ? "Confirmed" : "Not confirmed",
     ist(r.confirmed_at),
@@ -22,7 +22,7 @@ export async function GET() {
     r.email,
     r.phone,
     r.company,
-    r.signup_as === "agency" ? "Agency" : "Brand",
+    r.signup_as === "agency" ? "Agency" : r.signup_as === "freelancer" ? "Freelancer" : "Brand",
     r.legal_name,
     r.website,
     r.category,
