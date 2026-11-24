@@ -235,6 +235,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
     body = (
       <Card title={`Letters of intent · ${confirmed.length} confirmed (${confirmed.filter((r) => !r.signup_as || r.signup_as === "brand").length} brands · ${confirmed.filter((r) => r.signup_as === "agency").length} agencies · ${confirmed.filter((r) => r.signup_as === "freelancer").length} freelancers) · ${rows?.filter((r) => r.status !== "accepted" && r.status !== "rejected").length ?? 0} waiting · ${rows?.filter((r) => r.status === "accepted").length ?? 0} accepted · ${rows?.filter((r) => r.status === "rejected").length ?? 0} rejected · ${confirmed.filter((r) => r.interest === "backtest").length} want a back-test`}>
         <div className="mb-3 flex justify-end">
+          <span className="mr-auto self-center text-xs text-stone-500">Accept and Reject only record your decision. Only Give access (asks you to confirm) creates a PerfX login.</span>
           <a href="/api/admin/loi/export" className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-50">Download CSV</a>
         </div>
         {rows?.length ? (
@@ -267,7 +268,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
                           </details>
                         ) : "–"}
                       </td>
-                      <td><LoiDecision id={r.id} status={r.status} />{r.decided_at ? <div className="mt-1 text-[10px] text-stone-400">{at(r.decided_at)}</div> : null}</td>
+                      <td><LoiDecision id={r.id} status={r.status} email={r.email} />{r.decided_at ? <div className="mt-1 text-[10px] text-stone-400">{at(r.decided_at)}</div> : null}</td>
                     </tr>
                   );
                 })}

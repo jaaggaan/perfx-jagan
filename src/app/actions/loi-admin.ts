@@ -1,11 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/context";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { welcomeEmail } from "@/lib/mail";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // Admin → Letters of intent: Accept / Reject / Remove each sign-up (founder, 24 Nov 2026).
-// Accept = give PerfX access (same as "Give access") + mark accepted. Reject = mark rejected, no email, no access.
+// Accept = mark accepted ONLY. It never gives PerfX access or emails anyone: access is set up in person by the team
+// (founder, 24 Nov 2026). Reject = mark rejected, no email, no access. Give access = its own button + confirm step.
 // Remove = delete the letter permanently.
 
 export type DecisionState = { ok: boolean; message: string } | null;
@@ -15,22 +16,10 @@ export async function acceptSignup(_prev: DecisionState, form: FormData): Promis
   const ctx = await requireAdmin();
   const id = String(form.get("id") ?? "");
   if (!isId(id)) return { ok: false, message: "Unknown sign-up." };
-  const db = createAdminClient();
-  const { data: r } = await db.from("brand_signups").select("email, name, company").eq("id", id).maybeSingle();
-  if (!r) return { ok: false, message: "This sign-up no longer exists." };
-
-  const { error } = await db.auth.admin.createUser({
-    email: r.email,
-    email_confirm: true,
-    user_metadata: { full_name: r.name ?? null, company: r.company ?? null, access_given_by: ctx.email, access_given_at: new Date().toISOString(), source: "early_access_loi" },
-  });
-  const already = !!error && /already|registered|exists/i.test(error.message);
-  if (error && !already) return { ok: false, message: "Couldn't give access. Try again." };
-
-  await db.from("brand_signups").update({ status: "accepted", decided_at: new Date().toISOString(), decided_by: ctx.email }).eq("id", id);
-  const mail = already ? { sent: false } : await welcomeEmail(r.email, r.name ?? undefined);
+  const { error } = await createAdminClient().from("brand_signups").update({ status: "accepted", decided_at: new Date().toISOString(), decided_by: ctx.email }).eq("id", id);
+  if (error) return { ok: false, message: "Couldn't update. Try again." };
   revalidatePath("/admin");
-  return { ok: true, message: already ? "Accepted. They already had access." : mail.sent ? "Accepted. Access given and welcome email sent." : "Accepted. Access given; send them perfx.digimuse.in/login yourself." };
+  return { ok: true, message: "Accepted. No access given, no email sent." };
 }
 
 export async function rejectSignup(_prev: DecisionState, form: FormData): Promise<DecisionState> {
@@ -52,4 +41,26 @@ export async function removeSignup(_prev: DecisionState, form: FormData): Promis
   if (error) return { ok: false, message: "Couldn't remove. Try again." };
   revalidatePath("/admin");
   return { ok: true, message: "Removed." };
+}
+
+/** Separate, deliberate "Give access" (with its own confirm step in the UI). Creates the login and sends the welcome email. */
+export async function giveAccessSignup(_prev: DecisionState, form: FormData): Promise<DecisionState> {
+  const ctx = await requireAdmin();
+  const id = String(form.get("id") ?? "");
+  if (!isId(id)) return { ok: false, message: "Unknown sign-up." };
+  const db = createAdminClient();
+  const { data: r } = await db.from("brand_signups").select("email, name, company").eq("id", id).maybeSingle();
+  if (!r) return { ok: false, message: "This sign-up no longer exists." };
+  const { error } = await db.auth.admin.createUser({
+    email: r.email,
+    email_confirm: true,
+    user_metadata: { full_name: r.name ?? null, company: r.company ?? null, access_given_by: ctx.email, access_given_at: new Date().toISOString(), source: "early_access_loi" },
+  });
+  if (error) {
+    if (/already|registered|exists/i.test(error.message)) return { ok: true, message: `${r.email} already has access.` };
+    return { ok: false, message: "Couldn't give access. Try again." };
+  }
+  const mail = await welcomeEmail(r.email, r.name ?? undefined);
+  revalidatePath("/admin");
+  return { ok: true, message: mail.sent ? `Access given to ${r.email}; welcome email sent.` : `Access given to ${r.email}; send them perfx.digimuse.in/login yourself.` };
 }
