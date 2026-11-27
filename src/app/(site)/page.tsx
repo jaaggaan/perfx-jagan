@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Section } from "@/components/site/site-chrome";
 import { AccuracyChart, BudgetCalculator, EnginePipeline, HeroConsole, SegmentHeatmap, SpecStrip } from "@/components/site/engine-visuals";
 import { PeopleGlobe } from "@/components/site/people-globe";
+import { BackedByDigimuse } from "@/components/site/backed-by";
 
 export const metadata: Metadata = {
   title: "PerfX · Predict ad performance before you spend",
@@ -52,6 +53,10 @@ export default function SiteHome() {
 
       <div className="mx-auto max-w-6xl px-5" data-reveal>
         <SpecStrip />
+      </div>
+
+      <div data-reveal>
+        <BackedByDigimuse />
       </div>
 
       <Section id="output" eyebrow="The output" title="A ranked answer, not a hunch." lede="Every ad scored on your exact buyer, with how sure we are.">
