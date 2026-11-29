@@ -275,12 +275,66 @@ export async function saveApproval(formData: FormData) {
   revalidatePath("/ledger");
 }
 
+/** Pause a running simulation (29 Nov 2026): queued work waits, no AI credits are used until Resume. */
+export async function pauseSimulation(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "run_simulations");
+  const simId = String(formData.get("simulation_id"));
+  const db = createAdminClient();
+  const { data: sim } = await db.from("simulations").select("status").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!sim || !["preparing", "running"].includes(sim.status)) return;
+  const { error } = await db.from("simulations").update({ status: "paused", paused_from: sim.status }).eq("id", simId).eq("status", sim.status);
+  if (error) throw new Error("Pause needs database update 0029_pause.sql. Ask the PerfX team to run it.");
+  revalidatePath(`/simulations/${simId}`);
+  revalidatePath("/simulations");
+}
+
+/** Resume a paused simulation where it left off. */
+export async function resumeSimulation(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "run_simulations");
+  const simId = String(formData.get("simulation_id"));
+  const db = createAdminClient();
+  const { data: sim } = await db.from("simulations").select("status, paused_from").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!sim || sim.status !== "paused") return;
+  await db.from("simulations").update({ status: sim.paused_from === "preparing" ? "preparing" : "running", paused_from: null }).eq("id", simId).eq("status", "paused");
+  revalidatePath(`/simulations/${simId}`);
+  revalidatePath("/simulations");
+}
+
+/**
+ * Stop early and rank what has been collected so far (saves the rest of the credits).
+ * With no reactions yet there is nothing to rank, so the run is cancelled instead.
+ */
+export async function stopAndScoreSimulation(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "run_simulations");
+  const simId = String(formData.get("simulation_id"));
+  const db = createAdminClient();
+  const { data: sim } = await db.from("simulations").select("status, done_calls").eq("id", simId).eq("brand_id", ctx.brand.id).maybeSingle();
+  if (!sim || !["preparing", "running", "paused"].includes(sim.status)) return;
+  await db.from("sim_jobs").update({ status: "failed" }).eq("simulation_id", simId).eq("status", "pending");
+  if (!Number(sim.done_calls)) {
+    await db.from("simulations").update({ status: "cancelled", paused_from: null }).eq("id", simId);
+  } else {
+    await db
+      .from("simulations")
+      .update({ status: "running", paused_from: null, was_capped: true, error: "Stopped early by you: results use the reactions collected so far." })
+      .eq("id", simId);
+    const { aggregateSimulation } = await import("@/lib/engine/run");
+    await aggregateSimulation(simId);
+  }
+  revalidatePath(`/simulations/${simId}`);
+  revalidatePath("/simulations");
+}
+
 export async function cancelSimulation(formData: FormData) {
   const ctx = await requireBrand();
   assertCan(ctx, "run_simulations");
   const supabase = await createClient();
   const simId = String(formData.get("simulation_id"));
-  await supabase.from("simulations").update({ status: "cancelled" }).eq("id", simId).eq("brand_id", ctx.brand.id).in("status", ["preparing", "running"]);
+  await supabase.from("simulations").update({ status: "cancelled" }).eq("id", simId).eq("brand_id", ctx.brand.id).in("status", ["preparing", "running", "paused"]);
+  await createAdminClient().from("sim_jobs").update({ status: "failed" }).eq("simulation_id", simId).eq("status", "pending");
   revalidatePath(`/simulations/${simId}`);
 }
 

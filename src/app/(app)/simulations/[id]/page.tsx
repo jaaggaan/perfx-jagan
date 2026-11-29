@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/thumbs";
 import { Thumb } from "@/components/thumb";
 import { RunProgress } from "@/components/run-progress";
-import { askAudienceAction, cancelSimulation, rerunSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick, renameSimulation } from "@/app/actions/simulation";
+import { askAudienceAction, cancelSimulation, rerunSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick, renameSimulation, pauseSimulation, resumeSimulation, stopAndScoreSimulation } from "@/app/actions/simulation";
 import { BenchmarkView } from "@/components/benchmark-view";
 import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, StageWinners, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { CopyLink, PrintButton } from "@/components/share-tools";
@@ -41,6 +41,7 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
   };
 
   const isRunning = ["preparing", "running", "aggregating", "diagnosing"].includes(sim.status);
+  const isPaused = sim.status === "paused";
   const labelOf = (optionId: string) => {
     const o = optionById.get(optionId);
     const t = (o?.tags ?? {}) as Record<string, unknown>;
@@ -86,8 +87,20 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
               {showResults ? <ReportButton simulationId={sim.id} /> : null}
               {showResults ? <PrintButton /> : null}
             </>
-          ) : isRunning && can(ctx, "run_simulations") ? (
-            <form action={cancelSimulation}><input type="hidden" name="simulation_id" value={sim.id} /><Button variant="danger">Cancel</Button></form>
+          ) : (isRunning || isPaused) && can(ctx, "run_simulations") ? (
+            <>
+              {isPaused ? (
+                <form action={resumeSimulation}><input type="hidden" name="simulation_id" value={sim.id} /><Button>Resume</Button></form>
+              ) : ["preparing", "running"].includes(sim.status) ? (
+                <form action={pauseSimulation} title="Stops using AI credits. Resume any time; nothing is lost."><input type="hidden" name="simulation_id" value={sim.id} /><Button variant="secondary">Pause</Button></form>
+              ) : null}
+              {sim.status !== "preparing" && Number(sim.done_calls) > 0 && !["aggregating", "diagnosing"].includes(sim.status) ? (
+                <form action={stopAndScoreSimulation} title="Ranks the reactions collected so far and skips the rest, so the remaining credits aren't used."><input type="hidden" name="simulation_id" value={sim.id} /><Button variant="secondary">Stop and see results</Button></form>
+              ) : null}
+              {!["aggregating", "diagnosing"].includes(sim.status) ? (
+                <form action={cancelSimulation} title="Throws the run away. Use this if it was started by mistake."><input type="hidden" name="simulation_id" value={sim.id} /><Button variant="danger">Cancel run</Button></form>
+              ) : null}
+            </>
           ) : null
         }
       />
@@ -100,6 +113,15 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
         </p>
       ) : null}
       {sim.error ? <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{friendlyError(sim.error, false)}</p> : null}
+
+      {isPaused ? (
+        <Card title="Paused">
+          <p className="text-sm leading-relaxed text-muted">
+            Nothing is running and no AI credits are being used. {Number(sim.done_calls).toLocaleString("en-IN")} of {Number(sim.total_calls).toLocaleString("en-IN")} reactions are collected so far.
+            <strong className="text-fg"> Resume</strong> carries on where it stopped, <strong className="text-fg">Stop and see results</strong> ranks what&apos;s collected now, and <strong className="text-fg">Cancel run</strong> throws it away.
+          </p>
+        </Card>
+      ) : null}
 
       {isRunning ? (
         <RunProgress

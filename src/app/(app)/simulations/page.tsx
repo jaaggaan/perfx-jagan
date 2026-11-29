@@ -34,6 +34,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
     needsPick(x) ? { t: "Your pick needed", tone: "amber" as const } :
     x.status === "failed" ? { t: "Stopped", tone: "red" as const } :
     x.status === "cancelled" ? { t: "Cancelled", tone: "gray" as const } :
+    x.status === "paused" ? { t: "Paused", tone: "amber" as const } :
     { t: "Ready", tone: "green" as const };
 
   return (
