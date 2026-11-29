@@ -1,7 +1,7 @@
 import { UploadCreative } from "@/components/upload-creative";
 import { getContext } from "@/lib/context";
 import { createClient } from "@/lib/supabase/server";
-import { saveBrand, importPastAds, withdrawConsent, deletePastAds, rematchPastAds } from "@/app/actions/brand";
+import { saveBrand, importPastAds, withdrawConsent, deletePastAds, rematchPastAds, deleteBrand } from "@/app/actions/brand";
 import { Badge, Button, Card, Field, PageHeader, Stat, Tabs, date, inr } from "@/components/ui";
 import { CONSENT_TEXT } from "@/lib/config";
 import { brandConnection, metaConfigured } from "@/lib/meta/graph";
@@ -410,6 +410,21 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
               {ads.length && canDelete ? <form action={deletePastAds}><Button variant="danger">Delete all past-ad data</Button></form> : null}
             </div>
           </Card>
+          ) : null}
+          {canDelete ? (
+            <Card title="Delete this brand">
+              <p className="text-sm leading-relaxed text-muted">
+                Permanently deletes <strong className="text-fg">{b.name}</strong> and everything under it: profile, consent, past ads, creatives and their files, simulations, results and ledger. This can&apos;t be undone.
+              </p>
+              {sp.delete_error ? <p role="alert" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{sp.delete_error}</p> : null}
+              <form action={deleteBrand} className="mt-4 flex flex-wrap items-end gap-3">
+                <input type="hidden" name="brand_id" value={b.id} />
+                <Field label={`Type "${b.name}" to confirm`}>
+                  <input name="confirm_name" autoComplete="off" className="input w-72" />
+                </Field>
+                <Button variant="danger">Delete brand permanently</Button>
+              </form>
+            </Card>
           ) : null}
         </>
       ) : null}

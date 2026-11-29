@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import Papa from "papaparse";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { BRAND_COOKIE, getContext, requireBrand } from "@/lib/context";
 import { CONSENT_TEXT, CONSENT_VERSION } from "@/lib/config";
 import { assertCan } from "@/lib/permissions";
@@ -318,4 +319,46 @@ export async function rematchPastAds() {
   }
   revalidatePath("/brand");
   revalidatePath("/admin");
+}
+
+/**
+ * Delete a brand and everything under it (29 Nov 2026): profile, consent, past ads, creatives and their files,
+ * simulations, results, ledger. Founder / CMO only (same as deleting data), and the brand name must be typed to confirm.
+ */
+export async function deleteBrand(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "delete_data");
+  const brandId = String(formData.get("brand_id") ?? "");
+  const typed = String(formData.get("confirm_name") ?? "").trim();
+  const brand = ctx.brands.find((b) => b.id === brandId);
+  if (!brand) redirect("/brand?tab=consent&delete_error=" + encodeURIComponent("Brand not found in this workspace."));
+  if (typed !== brand.name.trim())
+    redirect("/brand?tab=consent&delete_error=" + encodeURIComponent(`Type the brand name exactly ("${brand.name}") to delete it.`));
+
+  const db = createAdminClient();
+  // Remove stored creative files (images, video frames) under the brand's folder
+  const bucket = db.storage.from("creatives");
+  const collect = async (prefix: string, depth: number): Promise<string[]> => {
+    const out: string[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data } = await bucket.list(prefix, { limit: 1000, offset });
+      if (!data?.length) break;
+      for (const f of data) {
+        const path = `${prefix}/${f.name}`;
+        if (f.id) out.push(path);
+        else if (depth < 3) out.push(...(await collect(path, depth + 1)));
+      }
+      if (data.length < 1000) break;
+    }
+    return out;
+  };
+  const files = await collect(brandId, 0).catch(() => []);
+  for (let i = 0; i < files.length; i += 500) await bucket.remove(files.slice(i, i + 500));
+
+  const { error } = await db.from("brands").delete().eq("id", brandId).eq("workspace_id", ctx.workspace.id);
+  if (error) redirect("/brand?tab=consent&delete_error=" + encodeURIComponent(`Couldn't delete: ${error.message}`));
+  const jar = await cookies();
+  jar.delete(BRAND_COOKIE);
+  revalidatePath("/", "layout");
+  redirect(ctx.brands.length > 1 ? "/home" : "/brand?new=1");
 }

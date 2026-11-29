@@ -335,3 +335,15 @@ export async function revokeShareLink(formData: FormData) {
   await createAdminClient().from("simulations").update({ share_token: null, share_created_at: null, share_expires_at: null, share_created_by: null }).eq("id", simId);
   revalidatePath(`/simulations/${simId}`);
 }
+
+/** Rename a simulation (29 Nov 2026). Same roles as running one. */
+export async function renameSimulation(formData: FormData) {
+  const ctx = await requireBrand();
+  assertCan(ctx, "run_simulations");
+  const id = String(formData.get("simulation_id") ?? "");
+  const name = String(formData.get("name") ?? "").trim().slice(0, 120);
+  if (!name) return;
+  await createAdminClient().from("simulations").update({ name }).eq("id", id).eq("brand_id", ctx.brand.id);
+  revalidatePath(`/simulations/${id}`);
+  revalidatePath("/simulations");
+}

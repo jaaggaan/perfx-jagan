@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signedUrls } from "@/lib/thumbs";
 import { Thumb } from "@/components/thumb";
 import { RunProgress } from "@/components/run-progress";
-import { askAudienceAction, cancelSimulation, rerunSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
+import { askAudienceAction, cancelSimulation, rerunSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick, renameSimulation } from "@/app/actions/simulation";
 import { BenchmarkView } from "@/components/benchmark-view";
 import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, StageWinners, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { CopyLink, PrintButton } from "@/components/share-tools";
@@ -60,6 +60,16 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
           <span className="flex flex-wrap items-center gap-2">
             {GOALS[sim.goal as GoalKey]} · {options?.length} options · <span className="capitalize">{sim.preset}</span>· {sim.agents_per_run} people · {date(sim.created_at)}
             <Badge tone={sim.status === "done" ? "green" : sim.status === "capped" ? "amber" : sim.status === "failed" ? "red" : "indigo"}>{sim.status}</Badge>
+            {can(ctx, "run_simulations") ? (
+              <details className="relative">
+                <summary className="cursor-pointer text-xs text-indigo-700 underline">Rename</summary>
+                <form action={renameSimulation} className="absolute left-0 top-6 z-10 flex gap-2 rounded-xl border border-line bg-ground p-2 shadow-lg">
+                  <input type="hidden" name="simulation_id" value={sim.id} />
+                  <input name="name" defaultValue={sim.name} maxLength={120} className="input h-9 w-72 text-sm" aria-label="Simulation name" />
+                  <Button>Save</Button>
+                </form>
+              </details>
+            ) : null}
           </span>
         }
         actions={
