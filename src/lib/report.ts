@@ -49,7 +49,7 @@ export function takeaways(results: ResultRow[], labelOf: (id: string) => string,
   if (second && t.clicked === 0) {
     out.push({
       tone: "good",
-      text: `${labelOf(top.option_id)} won on overall score (${Math.round(Number(top.score))}/100 vs ${Math.round(Number(second.score))}). Nobody gave a firm yes to clicking any ad, so the ranking comes from how likely people said they were to stop, keep watching and click.`,
+      text: `${labelOf(top.option_id)} won on overall score (${oneDp(Number(top.score))}/100 vs ${oneDp(Number(second.score))}). Nobody gave a firm yes to clicking any ad, so the ranking comes from how likely people said they were to stop, keep watching and click.`,
     });
   } else if (second) {
     const s = counts(second);
@@ -124,4 +124,9 @@ export function headline(results: ResultRow[], labelOf: (id: string) => string) 
     lead: s && s.clicked ? t.clicked / s.clicked : null,
     winChance: top.win_chance === null || top.win_chance === undefined ? null : Number(top.win_chance),
   };
+}
+
+/** Same rule as the results page: one decimal below 20. */
+function oneDp(v: number) {
+  return v < 20 ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v));
 }

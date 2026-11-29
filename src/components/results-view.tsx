@@ -71,7 +71,13 @@ const STAGES: { key: StageKey; label: string; hint: string }[] = [
 
 const CONF_TONE = { high: "green", medium: "amber", low: "red" } as const;
 const STAGE_COLOR: Record<StageKey, string> = { stop: "bg-cyan", hold: "bg-gradient-to-r from-cyan to-violet", click: "bg-violet", buy: "bg-lime" };
-const n0 = (x: number | null | undefined) => (x === null || x === undefined ? "–" : Math.round(Number(x)).toString());
+/** Scores 0–100. Below 20, one decimal (29 Nov 2026): low scores were all showing as "7", hiding real gaps. */
+export function scoreText(x: number | null | undefined) {
+  if (x === null || x === undefined || !Number.isFinite(Number(x))) return "–";
+  const v = Number(x);
+  return v < 20 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v).toString();
+}
+const n0 = scoreText;
 
 export function ScoringNote({ goal, internal = false }: { goal: string; internal?: boolean }) {
   const w = weightsFor(goal);
