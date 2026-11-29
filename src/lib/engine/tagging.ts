@@ -21,8 +21,9 @@ export async function autoTagCreative(creativeId: string) {
   const content: Anthropic.ContentBlockParam[] = [...media.blocks];
   content.push({
     type: "text",
-    text: `Ad name: ${c.name}
-Kind: ${c.kind}
+    // No ad name here (29 Nov 2026): names like "winner_v2" or "TEST_BAD" would bias the tags and description,
+    // which the simulated audience then reads. The tagger judges only what the ad shows and says.
+    text: `Kind: ${c.kind}
 ${media.note ? `${media.note}\n` : "No image or frames available: tag from the written details.\n"}${c.description ? `Written description: ${c.description}\n` : ""}${c.headline ? `Headline: ${c.headline}\n` : ""}${c.primary_text ? `Caption: ${c.primary_text}\n` : ""}${c.offer ? `Offer: ${c.offer}\n` : ""}${c.language ? `Language: ${c.language}\n` : ""}${media.transcript ? `Spoken words: ${media.transcript.slice(0, 800)}\n` : ""}
 Tag this ad. Return the JSON only.`,
   });

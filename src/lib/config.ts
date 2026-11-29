@@ -33,7 +33,7 @@ export const VERSIONS = {
   copyPrompt: "copy-0.1",
   variationPrompt: "var-0.1",
   insightPrompt: "ins-0.2",
-  taggingPrompt: "tag-1.0",
+  taggingPrompt: "tag-1.1",
   enrichPrompt: "enrich-0.1",
   generatePrompt: "gen-0.1",
   personaSet: process.env.PERFX_PERSONA_SET ?? "test-v2",
