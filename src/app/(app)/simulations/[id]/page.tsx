@@ -61,12 +61,12 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
             {GOALS[sim.goal as GoalKey]} · {options?.length} options · <span className="capitalize">{sim.preset}</span>· {sim.agents_per_run} people · {date(sim.created_at)}
             <Badge tone={sim.status === "done" ? "green" : sim.status === "capped" ? "amber" : sim.status === "failed" ? "red" : "indigo"}>{sim.status}</Badge>
             {can(ctx, "run_simulations") ? (
-              <details className="relative">
-                <summary className="cursor-pointer text-xs text-indigo-700 underline">Rename</summary>
-                <form action={renameSimulation} className="absolute left-0 top-6 z-10 flex gap-2 rounded-xl border border-line bg-ground p-2 shadow-lg">
+              <details className="group basis-full">
+                <summary className="inline cursor-pointer list-none text-sm text-indigo-700 underline group-open:no-underline">Rename</summary>
+                <form action={renameSimulation} className="mt-3 flex w-full max-w-xl flex-wrap items-center gap-2">
                   <input type="hidden" name="simulation_id" value={sim.id} />
-                  <input name="name" defaultValue={sim.name} maxLength={120} className="input h-9 w-72 text-sm" aria-label="Simulation name" />
-                  <Button>Save</Button>
+                  <input name="name" defaultValue={sim.name} maxLength={120} className="input h-10 min-w-[16rem] flex-1 text-[15px]" aria-label="Simulation name" />
+                  <Button>Save name</Button>
                 </form>
               </details>
             ) : null}

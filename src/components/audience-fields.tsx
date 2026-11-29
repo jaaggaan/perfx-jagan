@@ -101,7 +101,7 @@ export function TargetFields({ defaults, note }: { defaults?: Target; note?: str
         </div>
         <div className="mt-2 inline-flex rounded-xl border border-line p-1 text-sm">
           {(["b2c", "b2b"] as const).map((k) => (
-            <label key={k} className={`cursor-pointer rounded-lg px-3 py-1.5 ${kind === k ? "bg-ink text-ground" : "text-muted"}`}>
+            <label key={k} className={`cursor-pointer rounded-lg px-3 py-1.5 ${kind === k ? "bg-indigo-600 font-semibold text-ink" : "text-muted hover:text-fg"}`}>
               <input type="radio" name="customer_type" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
               {k === "b2c" ? "Consumers (B2C)" : "Businesses (B2B)"}
             </label>

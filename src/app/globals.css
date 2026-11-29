@@ -46,6 +46,7 @@
   --color-indigo-50: var(--c-indigo-50);
   --color-indigo-100: var(--c-indigo-100);
   --color-indigo-200: var(--c-indigo-200);
+  --color-indigo-300: var(--c-indigo-300);
   --color-indigo-400: var(--c-indigo-400);
   --color-indigo-500: var(--c-indigo-500);
   --color-indigo-600: var(--c-indigo-600);
@@ -58,8 +59,10 @@
   --color-emerald-600: var(--c-emerald-600);
   --color-emerald-700: var(--c-emerald-700);
   --color-emerald-800: var(--c-emerald-800);
+  --color-emerald-900: var(--c-emerald-900);
 
   --color-amber-50: var(--c-amber-50);
+  --color-amber-100: var(--c-amber-100);
   --color-amber-300: var(--c-amber-300);
   --color-amber-700: var(--c-amber-700);
   --color-amber-800: var(--c-amber-800);
@@ -70,6 +73,7 @@
   --color-red-400: var(--c-red-400);
   --color-red-600: var(--c-red-600);
   --color-red-700: var(--c-red-700);
+  --color-red-800: var(--c-red-800);
 }
 
 /* ---------- Light (default) ---------- */
@@ -106,6 +110,7 @@
   --c-stone-900: #14141f;
 
   --c-indigo-50: #f1eeff;
+  --c-indigo-300: #a99cff;
   --c-indigo-100: #e7e1ff;
   --c-indigo-200: #cfc5ff;
   --c-indigo-400: #9c8cff;
@@ -120,8 +125,10 @@
   --c-emerald-600: #16a34a;
   --c-emerald-700: #15803d;
   --c-emerald-800: #166534;
+  --c-emerald-900: #14532d;
 
   --c-amber-50: #fffbeb;
+  --c-amber-100: #fef3c7;
   --c-amber-300: #fcd34d;
   --c-amber-700: #b45309;
   --c-amber-800: #92400e;
@@ -132,6 +139,7 @@
   --c-red-400: #f87171;
   --c-red-600: #dc2626;
   --c-red-700: #b91c1c;
+  --c-red-800: #991b1b;
 
   --glass-bg: #ffffff;
   --glass-border: rgb(20 20 40 / 0.07);
@@ -186,6 +194,7 @@
   --c-indigo-50: rgb(139 123 255 / 0.12);
   --c-indigo-100: rgb(139 123 255 / 0.18);
   --c-indigo-200: rgb(139 123 255 / 0.3);
+  --c-indigo-300: #c4bbff;
   --c-indigo-400: #a99cff;
   --c-indigo-500: #8b7bff;
   --c-indigo-600: #8b7bff;
@@ -198,8 +207,10 @@
   --c-emerald-600: #4ade80;
   --c-emerald-700: #a7f3b5;
   --c-emerald-800: #a7f3b5;
+  --c-emerald-900: #c8f8d2;
 
   --c-amber-50: rgb(251 191 36 / 0.1);
+  --c-amber-100: rgb(251 191 36 / 0.18);
   --c-amber-300: rgb(251 191 36 / 0.35);
   --c-amber-700: #fbd38d;
   --c-amber-800: #fbd38d;
@@ -210,6 +221,7 @@
   --c-red-400: #f87171;
   --c-red-600: #fca5a5;
   --c-red-700: #fca5a5;
+  --c-red-800: #fecaca;
 
   --glass-bg: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.012));
   --glass-border: rgb(255 255 255 / 0.08);

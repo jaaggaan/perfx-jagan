@@ -190,7 +190,7 @@ export async function PastPerformance({ brandId, level, sort, error }: { brandId
         <span className="ml-auto text-xs text-faint">Sort by</span>
         <div className="flex flex-wrap gap-1">
           {(Object.keys(SORTS) as Sort[]).map((k) => (
-            <Link key={k} href={href({ sort: k })} className={`rounded-lg px-2.5 py-1 text-xs ${k === sort ? "bg-ink text-ground" : "text-muted hover:text-fg"}`}>{SORTS[k]}</Link>
+            <Link key={k} href={href({ sort: k })} className={`rounded-lg px-2.5 py-1 text-xs ${k === sort ? "bg-indigo-600 font-semibold text-ink" : "text-muted hover:text-fg"}`}>{SORTS[k]}</Link>
           ))}
         </div>
       </div>
