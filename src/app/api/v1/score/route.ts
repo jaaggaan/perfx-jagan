@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { workspaceFromRequest } from "@/lib/apikeys";
 import { createSimulation } from "@/lib/engine/run";
-import { CAMPAIGN_TYPES, DEFAULT_COST_CAP_INR, OPTIONS_MAX, type CampaignType } from "@/lib/config";
+import { CAMPAIGN_TYPES, COST_CAP, costCapFor, OPTIONS_MAX, type CampaignType } from "@/lib/config";
 import { META_INTERESTS } from "@/lib/personas/schema";
 
 /**
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     goal: "pick_winner",
     preset: body.preset,
     context: body.context,
-    costCapInr: body.cost_cap_inr ?? DEFAULT_COST_CAP_INR,
+    costCapInr: Math.min(COST_CAP.ceiling, body.cost_cap_inr ?? costCapFor(body.options.length)),
     options: body.options,
     createdBy: null,
     source: "score_api",

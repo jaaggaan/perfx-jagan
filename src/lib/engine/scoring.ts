@@ -18,6 +18,7 @@
 
 export type StageKey = "stop" | "hold" | "click" | "buy";
 export type StageScores = Record<StageKey, number>; // 0..100
+export const STAGE_KEYS: StageKey[] = ["stop", "hold", "click", "buy"];
 
 export const SCORING_VERSION = "score-0.3";
 
@@ -224,7 +225,9 @@ export function makeRng(seed = 7) {
   return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
 }
 
-export type BootstrapOut = { low: number; high: number; winChance: number };
+export type StageRange = { low: number; high: number };
+/** stages (B15, 29 Nov 2026): 90% range per stage from the same re-draws, used to crown stage winners. */
+export type BootstrapOut = { low: number; high: number; winChance: number; stages: Record<StageKey, StageRange> };
 
 /**
  * Re-samples each option's reactions (with replacement) many times.
@@ -233,6 +236,7 @@ export type BootstrapOut = { low: number; high: number; winChance: number };
 export function bootstrapOverall(groups: ScoredReaction[][], w: Record<StageKey, number>, iterations = 400, weighted = false): BootstrapOut[] {
   const rnd = makeRng(11);
   const samples: number[][] = groups.map(() => []);
+  const stageSamples: Record<StageKey, number[]>[] = groups.map(() => ({ stop: [], hold: [], click: [], buy: [] }));
   const wins = groups.map(() => 0);
   for (let b = 0; b < iterations; b++) {
     let best = -1;
@@ -244,8 +248,10 @@ export function bootstrapOverall(groups: ScoredReaction[][], w: Record<StageKey,
       }
       const draw: ScoredReaction[] = new Array(rs.length);
       for (let j = 0; j < rs.length; j++) draw[j] = rs[Math.floor(rnd() * rs.length)];
-      const v = overallScore(stageScores(draw, weighted).scores, w);
+      const st = stageScores(draw, weighted).scores;
+      const v = overallScore(st, w);
       samples[i].push(v);
+      for (const k of STAGE_KEYS) stageSamples[i][k].push(st[k]);
       if (v > best) {
         best = v;
         bestIdx = i;
@@ -253,14 +259,15 @@ export function bootstrapOverall(groups: ScoredReaction[][], w: Record<StageKey,
     });
     if (bestIdx >= 0) wins[bestIdx]++;
   }
-  return samples.map((xs, i) => {
+  const range = (xs: number[]): StageRange => {
     const s = [...xs].sort((a, b) => a - b);
-    return {
-      low: s.length ? s[Math.floor(0.05 * s.length)] : 0,
-      high: s.length ? s[Math.min(s.length - 1, Math.floor(0.95 * s.length))] : 0,
-      winChance: wins[i] / iterations,
-    };
-  });
+    return { low: s.length ? s[Math.floor(0.05 * s.length)] : 0, high: s.length ? s[Math.min(s.length - 1, Math.floor(0.95 * s.length))] : 0 };
+  };
+  return samples.map((xs, i) => ({
+    ...range(xs),
+    winChance: wins[i] / iterations,
+    stages: Object.fromEntries(STAGE_KEYS.map((k) => [k, range(stageSamples[i][k])])) as Record<StageKey, StageRange>,
+  }));
 }
 
 /**

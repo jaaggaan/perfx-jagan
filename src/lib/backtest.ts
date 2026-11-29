@@ -367,3 +367,44 @@ export function scoreFromMeta(meta: BacktestMeta, options: { id: string; past_ad
 }
 
 export const PREDICTOR_LABEL: Record<string, string> = { perfx: "PerfX", plain_ai: "Plain AI (no audience)", brand_pick: "Brand's own pick" };
+
+/**
+ * B19 (29 Nov 2026): which kinds of ads PerfX misreads. For every tag value (e.g. offer = "% off"), look at the
+ * matchups where only one of the two ads has it, and count how often PerfX got those right, and whether it
+ * over-rated the ad with that value (said it would win, it lost) or under-rated it. Small counts are noise.
+ */
+export type MissPattern = { key: string; value: string; n: number; right: number; overrated: number; underrated: number; accuracy: number };
+
+export function missPatterns(matchups: Matchup[], tagsByPast: Map<string, Record<string, unknown>>, keys: string[], minN = 3): MissPattern[] {
+  const norm = (v: unknown): string[] =>
+    v === null || v === undefined || v === "" || v === "unknown"
+      ? []
+      : (Array.isArray(v) ? v : [v]).map((x) => String(x).trim().toLowerCase()).filter((x) => x && x !== "unknown");
+  const acc = new Map<string, MissPattern>();
+  for (const m of matchups) {
+    const c = m.called.perfx;
+    if (c === "none" || c === undefined) continue;
+    const tw = tagsByPast.get(m.winner) ?? {};
+    const tl = tagsByPast.get(m.loser) ?? {};
+    for (const key of keys) {
+      const vw = new Set(norm(tw[key]));
+      const vl = new Set(norm(tl[key]));
+      for (const v of new Set([...vw, ...vl])) {
+        if (vw.has(v) && vl.has(v)) continue; // both ads have it: this matchup says nothing about the value
+        const id = `${key}␟${v}`;
+        const row = acc.get(id) ?? { key, value: v, n: 0, right: 0, overrated: 0, underrated: 0, accuracy: 0 };
+        row.n++;
+        if (c === "right") row.right++;
+        else if (c === "tie") row.right += 0.5;
+        // Wrong call: if the ad with this value is the real loser, PerfX over-rated it; if it's the real winner, under-rated
+        else if (vl.has(v)) row.overrated++;
+        else row.underrated++;
+        acc.set(id, row);
+      }
+    }
+  }
+  return [...acc.values()]
+    .filter((r) => r.n >= minN)
+    .map((r) => ({ ...r, accuracy: r.right / r.n }))
+    .sort((a, b) => a.accuracy - b.accuracy || b.n - a.n);
+}

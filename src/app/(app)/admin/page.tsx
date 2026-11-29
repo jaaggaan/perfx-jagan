@@ -13,7 +13,7 @@ import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/pers
 import { Badge, Button, Card, Field, PageHeader, Tabs, date, inr } from "@/components/ui";
 import { AdminOverview } from "@/components/admin-overview";
 import { AdminAccuracy } from "@/components/admin-accuracy";
-import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR } from "@/lib/config";
+import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR, COST_CAP, WORKSPACE_DAILY_CAP_INR, AGENCY_DAILY_CAP_INR } from "@/lib/config";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -389,7 +389,8 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
             <tr><td>Tagging model</td><td>{MODELS.tagging}</td></tr>
             <tr><td>Personas per call</td><td>{PERSONA_BATCH_SIZE}</td></tr>
             <tr><td>Presets</td><td>{Object.values(PRESETS).map((p) => `${p.label}: ${p.agents} × ${p.runs}`).join(" · ")}</td></tr>
-            <tr><td>Default cost cap</td><td>{inr(DEFAULT_COST_CAP_INR)}</td></tr>
+            <tr><td>Cost cap per run</td><td>{inr(COST_CAP.perAd)} per ad · min {inr(COST_CAP.floor)} · max {inr(COST_CAP.ceiling)} (old default {inr(DEFAULT_COST_CAP_INR)} for re-runs)</td></tr>
+            <tr><td>Daily cap per workspace</td><td>{inr(WORKSPACE_DAILY_CAP_INR)} · agencies {inr(AGENCY_DAILY_CAP_INR)}</td></tr>
           </tbody>
         </table>
         <p className="mt-3 text-xs text-stone-500">Change these in src/lib/config.ts (or env vars for models and persona set). Bump the version when a prompt changes.</p>

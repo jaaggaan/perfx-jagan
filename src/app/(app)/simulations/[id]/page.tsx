@@ -7,7 +7,7 @@ import { Thumb } from "@/components/thumb";
 import { RunProgress } from "@/components/run-progress";
 import { askAudienceAction, cancelSimulation, rerunSimulation, createShareLink, revokeShareLink, saveApproval, setBlindPick, skipBlindPick } from "@/app/actions/simulation";
 import { BenchmarkView } from "@/components/benchmark-view";
-import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
+import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, StageWinners, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { CopyLink, PrintButton } from "@/components/share-tools";
 import { SimReport } from "@/components/sim-report";
 import { MAX_QUESTIONS_PER_SIM } from "@/lib/config";
@@ -142,6 +142,8 @@ export default async function SimulationDetail({ params }: { params: Promise<{ i
           <Card>
             <PickComparison results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} blindPickSkipped={!sim.blind_pick_option_id} />
           </Card>
+
+          <StageWinners results={results} labelOf={labelOf} framed />
 
           <Card title={`Ranking · ${results.length} ads`}>
             <div className="mb-4"><ScoringNote goal={sim.goal} internal={false} /></div>

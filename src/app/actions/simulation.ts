@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { randomBytes } from "crypto";
 import { assertCan } from "@/lib/permissions";
 import { targetFromForm } from "@/lib/target-form";
-import { CAMPAIGN_TYPES, SHARE_LINK_DAYS, DEFAULT_COST_CAP_INR, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type CampaignType, type GoalKey, type PresetKey } from "@/lib/config";
+import { CAMPAIGN_TYPES, SHARE_LINK_DAYS, DEFAULT_COST_CAP_INR, COST_CAP, costCapFor, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type CampaignType, type GoalKey, type PresetKey } from "@/lib/config";
 import type { Target } from "@/lib/engine/audience";
 
 export async function startSimulation(formData: FormData) {
@@ -100,7 +100,7 @@ export async function startSimulation(formData: FormData) {
     name: String(formData.get("name") ?? "").trim() || `Simulation ${new Date().toLocaleDateString("en-IN")}`,
     goal,
     preset,
-    costCapInr: capRaw > 0 ? capRaw : DEFAULT_COST_CAP_INR,
+    costCapInr: capRaw > 0 ? Math.min(capRaw, COST_CAP.ceiling) : costCapFor(options.length),
     createdBy: ctx.userId,
     campaignType,
     target,

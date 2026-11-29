@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Badge, Card, date } from "@/components/ui";
-import { PASS, PREDICTOR_LABEL, combineScores, scoreFromMeta, type BacktestMeta } from "@/lib/backtest";
+import { PASS, PREDICTOR_LABEL, combineScores, missPatterns, scoreFromMeta, type BacktestMeta } from "@/lib/backtest";
+import { MissPatterns } from "@/components/miss-patterns";
+import { CATEGORICAL_TAG_KEYS } from "@/lib/tags";
 
 /**
  * PerfX team only: how accurate are we? Two kinds of proof, kept apart:
@@ -30,7 +32,7 @@ export async function AdminAccuracy() {
   const [{ data: sims }, { data: results }, { data: options }, { data: ledger }, { data: brands }] = await Promise.all([
     db.from("simulations").select("id, name, brand_id, goal, status, created_at, blind_pick_option_id, is_demo").in("status", ["done", "capped"]),
     db.from("sim_results").select("simulation_id, option_id, rank, score, win_chance, click_rate"),
-    db.from("simulation_options").select("id, simulation_id, label, past_ad_id, past_ads(ctr)"),
+    db.from("simulation_options").select("id, simulation_id, label, past_ad_id, tags, past_ads(ctr)"),
     db.from("ledger_entries").select("simulation_id, option_id, predicted, band_low, band_high, actual_ctr, status, is_demo"),
     db.from("brands").select("id, name"),
   ]);
@@ -50,6 +52,13 @@ export async function AdminAccuracy() {
       ),
     }));
   const pooled = combineScores(v2Scores);
+  const v2Ids = new Set(v2Scores.map((x) => x.key));
+  const pooledTags = new Map(
+    (options ?? [])
+      .filter((o) => v2Ids.has(o.simulation_id) && (o as { past_ad_id?: string | null }).past_ad_id)
+      .map((o) => [(o as { past_ad_id: string }).past_ad_id, ((o as { tags?: unknown }).tags ?? {}) as Record<string, unknown>]),
+  );
+  const pooledPatterns = missPatterns(pooled.matchups, pooledTags, CATEGORICAL_TAG_KEYS, 5);
   const pooledBrands = new Set(v2Scores.filter((x) => x.score.totalPairs > 0).map((x) => x.brand)).size;
   const optById = new Map((options ?? []).map((o) => [o.id, o]));
   const resBySim = new Map<string, NonNullable<typeof results>>();
@@ -143,6 +152,8 @@ export async function AdminAccuracy() {
           <p className="text-sm text-muted">No scored matchups yet. Run a back-test from the Back-test tab.</p>
         )}
       </Card>
+
+      {pooled.totalPairs ? <MissPatterns rows={pooledPatterns} minN={5} pooled /> : null}
 
       <div>
         <div className="eyebrow mb-2">Back-tests (past ads, real results hidden from the simulation)</div>

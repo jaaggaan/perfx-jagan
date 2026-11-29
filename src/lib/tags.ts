@@ -48,3 +48,7 @@ export const TAG_FIELDS: TagField[] = [
 ];
 
 export const TAG_KEYS = TAG_FIELDS.map((f) => f.key);
+
+/** Tags with a fixed list of values (B19 miss patterns). Free-text tags like the hook line are left out. */
+export const CATEGORICAL_TAG_KEYS = TAG_FIELDS.filter((f) => f.values.includes("|") && !["hook", "headline_words", "length_sec"].includes(f.key)).map((f) => f.key);
+export const TAG_LABEL: Record<string, string> = Object.fromEntries(TAG_FIELDS.map((f) => [f.key, f.label]));

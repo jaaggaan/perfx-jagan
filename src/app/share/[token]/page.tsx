@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { signedUrlsAdmin } from "@/lib/thumbs";
-import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, type QuestionRow, type ResultRow } from "@/components/results-view";
+import { AudienceSummary, DetailTable, PickComparison, QuestionList, RankedGrid, ScoringNote, StageWinners, type QuestionRow, type ResultRow } from "@/components/results-view";
 import { PrintButton } from "@/components/share-tools";
 import { DemoBanner, date } from "@/components/ui";
 import { GOALS, type GoalKey } from "@/lib/config";
@@ -61,6 +61,9 @@ export default async function SharedResult({ params }: { params: Promise<{ token
       <div className="glass rounded-2xl p-5"><AudienceSummary sim={sim} /></div>
       <section className="space-y-3">
         <PickComparison results={results} labelOf={labelOf} blindPickId={sim.blind_pick_option_id} blindPickSkipped={!sim.blind_pick_option_id} />
+      </section>
+      <section className="space-y-3">
+        <StageWinners results={results} labelOf={labelOf} />
       </section>
       <section className="space-y-4">
         <ScoringNote goal={sim.goal} />

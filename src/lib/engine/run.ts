@@ -2,7 +2,6 @@ import "server-only";
 import { MIN_STOPS } from "@/lib/signal";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  DEFAULT_COST_CAP_INR,
   MODELS,
   PERSONA_BATCH_SIZE,
   GENERATE_BATCH,
@@ -12,7 +11,8 @@ import {
   PRESETS,
   STEP_CONCURRENCY,
   VERSIONS,
-  WORKSPACE_DAILY_CAP_INR,
+  dailyCapFor,
+  costCapFor,
   type CampaignType,
   type GoalKey,
   type PresetKey,
@@ -103,11 +103,12 @@ export async function createSimulation(input: {
   const campaignType = input.campaignType ?? "prospecting";
   const mix = normaliseMix(input.mix, campaignType);
 
-  const { data: brandRow } = await db.from("brands").select("workspace_id").eq("id", input.brandId).single();
+  const { data: brandRow } = await db.from("brands").select("workspace_id, workspaces(kind)").eq("id", input.brandId).single();
   if (brandRow) {
+    const dailyCap = dailyCapFor((brandRow.workspaces as unknown as { kind: string | null } | null)?.kind);
     const { data: spent } = await db.rpc("workspace_spend_since", { ws: brandRow.workspace_id, since: new Date(Date.now() - 86_400_000).toISOString() });
-    if (Number(spent ?? 0) >= WORKSPACE_DAILY_CAP_INR)
-      throw new Error(`Daily AI spend limit reached for this workspace (₹${WORKSPACE_DAILY_CAP_INR} in 24 hours). Try again later or ask PerfX to raise it.`);
+    if (Number(spent ?? 0) >= dailyCap)
+      throw new Error(`Daily AI spend limit reached for this workspace (₹${dailyCap.toLocaleString("en-IN")} in 24 hours). Try again later or ask PerfX to raise it.`);
   }
 
   const { data: anyPersona } = await db.from("personas").select("id, is_test").eq("set_version", VERSIONS.personaSet).limit(1);
@@ -134,7 +135,7 @@ export async function createSimulation(input: {
       campaign_type: campaignType,
       target: input.target ?? {},
       audience_mix: mix,
-      cost_cap_inr: input.costCapInr ?? DEFAULT_COST_CAP_INR,
+      cost_cap_inr: input.costCapInr ?? costCapFor(input.options.length),
       created_by: input.createdBy,
       source: input.source ?? "app",
     })
@@ -755,6 +756,7 @@ export async function aggregateSimulation(simulationId: string) {
       score,
       score_low: boots[i].low,
       score_high: boots[i].high,
+      stage_ranges: boots[i].stages,
       // Without enough reaction, "chance of being #1" is noise: don't claim it
       win_chance: signal ? boots[i].winChance : null,
       confidence: signal ? confidenceLabel(boots[i].low, boots[i].high, boots[i].winChance) : "low",
@@ -769,15 +771,20 @@ export async function aggregateSimulation(simulationId: string) {
     };
   });
 
-  // Skip the why + fix notes for API, back-test and capped runs (cost and speed).
-  const skipDiagnosis = Boolean(sim?.was_capped) || sim?.source === "score_api" || sim?.source === "admin_backtest";
+  // Skip the why + fix notes for API and back-test runs (cost and speed). B12: capped runs still get them
+  // (one small call per ad, about ₹0.5 🔴), so a brand never gets a ranking without the reasons.
+  const skipDiagnosis = sim?.source === "score_api" || sim?.source === "admin_backtest";
   rows.sort((a, b) => b.score - a.score);
   const ranked = rows.map((r, i) => ({ ...r, rank: i + 1, diagnosis_status: skipDiagnosis ? "skipped" : "pending" }));
   await db.from("sim_results").delete().eq("simulation_id", simulationId);
   if (ranked.length) {
     const { error: insErr } = await db.from("sim_results").insert(ranked);
     // Before migration 0017 the two new columns don't exist: save without them rather than lose the run
-    if (insErr) await db.from("sim_results").insert(ranked.map(({ first_impression, understood_rate, ...r }) => (void first_impression, void understood_rate, r)));
+    // Before migration 0028 stage_ranges doesn't exist: save without it (stage winners then show as leaders only)
+    if (insErr) {
+      const { error: e2 } = await db.from("sim_results").insert(ranked.map(({ stage_ranges, ...r }) => (void stage_ranges, r)));
+      if (e2) await db.from("sim_results").insert(ranked.map(({ first_impression, understood_rate, stage_ranges, ...r }) => (void first_impression, void understood_rate, void stage_ranges, r)));
+    }
   }
 
   if (skipDiagnosis) await finishSimulation(simulationId);

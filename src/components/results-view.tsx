@@ -36,6 +36,8 @@ export type ResultRow = {
   by_brand_state?: Record<string, { n: number; click_rate: number }> | null;
   first_impression?: { n: number; buckets: { key: string; share: number }[]; examples: string[] } | null;
   understood_rate?: number | null;
+  /** 90% range per stage (migration 0028). Missing on older runs. */
+  stage_ranges?: Record<StageKey, { low: number; high: number }> | null;
 };
 
 /** The top two ads' 90% ranges overlap: the order between them could flip with a different group of people. */
@@ -185,6 +187,63 @@ function WhyFix({ r }: { r: ResultRow }) {
         </div>
       </div>
     </details>
+  );
+}
+
+const STAGE_WIN: Record<StageKey, { title: string; use: string }> = {
+  stop: { title: "Best hook", use: "Stops the scroll best. Strong for prospecting: cold audiences who don't know you yet." },
+  hold: { title: "Best hold", use: "Keeps people watching. Use its opening and pacing as the template for longer cuts." },
+  click: { title: "Best click", use: "Turns viewers into visitors. Good for traffic or landing-page tests." },
+  buy: { title: "Best converter", use: "Makes watchers want to buy. Strong for retargeting people who already know you." },
+};
+
+/**
+ * B15 (29 Nov 2026): the winner of each stage next to the overall winner. A stage winner is crowned only if its
+ * 90% range doesn't overlap the #2 ad on that stage; otherwise it's a tie. The overall rank stays the main answer.
+ */
+export function StageWinners({ results, labelOf, framed = false }: { results: ResultRow[]; labelOf: (id: string) => string; framed?: boolean }) {
+  if (results.length < 2 || !hasSignal(results) || !results.every((r) => r.stage_scores)) return null;
+  const overall = results[0];
+  const median = (k: StageKey) => {
+    const xs = results.map((r) => Number(r.stage_scores![k])).sort((a, b) => a - b);
+    return xs[Math.floor(xs.length / 2)];
+  };
+  const cards = STAGES.map((st) => {
+    const sorted = [...results].sort((a, b) => Number(b.stage_scores![st.key]) - Number(a.stage_scores![st.key]));
+    const [a, b] = sorted;
+    const ra = a.stage_ranges?.[st.key];
+    const rb = b.stage_ranges?.[st.key];
+    const state: "won" | "tie" | "leads" = ra && rb ? (ra.low > rb.high ? "won" : "tie") : "leads";
+    // When the stage winner isn't the overall winner, say what it's good for
+    let note: string | null = null;
+    if (state === "won" && a.option_id !== overall.option_id) {
+      note = STAGE_WIN[st.key].use;
+      if (st.key === "stop" && Number(a.stage_scores!.buy) < median("buy")) note = "Strong hook but weak buy intent: use it for prospecting, or put this opening on the overall winner.";
+      if (st.key === "buy" && Number(a.stage_scores!.stop) < median("stop")) note = "Converts well but doesn't stop the scroll: use it for retargeting, or give it a stronger first 2 seconds.";
+    }
+    return { st, a, b, state, note };
+  });
+  return (
+    <div className={framed ? "glass rounded-2xl p-5" : ""}>
+      {framed ? <h2 className="mb-4 text-[15px] font-semibold tracking-[-0.01em] text-stone-900">Stage winners</h2> : null}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map(({ st, a, b, state, note }) => (
+          <div key={st.key} className="rounded-2xl border border-line p-4">
+            <div className="eyebrow">{STAGE_WIN[st.key].title}</div>
+            <div className="mt-1 truncate text-[15px] font-semibold" title={labelOf(a.option_id)}>
+              {state === "tie" ? `Tie: ${labelOf(a.option_id)} / ${labelOf(b.option_id)}` : labelOf(a.option_id)}
+            </div>
+            <div className="mt-0.5 text-xs text-faint">
+              {st.label} {n0(a.stage_scores![st.key])} vs {n0(b.stage_scores![st.key])}
+              {state === "won" ? " · clear lead" : state === "tie" ? " · ranges overlap" : " · run again to confirm"}
+              {a.option_id === overall.option_id && state !== "tie" ? " · also the overall winner" : ""}
+            </div>
+            {note ? <p className="mt-2 text-xs leading-relaxed text-muted">{note}</p> : null}
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-faint">The overall ranking is still the main answer. A stage winner is shown only when it clearly beats the #2 ad on that stage across 400 re-draws of the audience.</p>
+    </div>
   );
 }
 

@@ -132,3 +132,31 @@ export const MAX_GENERATED_PER_RUN = 400;
 export const SHARE_LINK_DAYS = 30;
 /** Max AI spend per workspace per 24 hours across all runs (protects against a leaked API key or a runaway script). */
 export const WORKSPACE_DAILY_CAP_INR = Number(process.env.PERFX_WORKSPACE_DAILY_CAP_INR ?? 2000);
+/** B12 (29 Nov 2026): agencies run tests for many brands, so their workspace gets a higher daily cap. 🔴 */
+export const AGENCY_DAILY_CAP_INR = Number(process.env.PERFX_AGENCY_DAILY_CAP_INR ?? 5000);
+export function dailyCapFor(kind: string | null | undefined) {
+  return kind === "agency" ? AGENCY_DAILY_CAP_INR : WORKSPACE_DAILY_CAP_INR;
+}
+
+/** B12: the cost cap grows with test size: ₹40 per ad, at least ₹500, at most ₹2,000. 🔴 */
+export const COST_CAP = { perAd: 40, floor: 500, ceiling: 2000 } as const;
+export function costCapFor(nAds: number) {
+  return Math.min(COST_CAP.ceiling, Math.max(COST_CAP.floor, Math.round(COST_CAP.perAd * nAds)));
+}
+
+/** ₹ per persona call: ₹0.05 measured on text ads (18 Nov); with images / video frames assumed 1.5× until B10 measures it. 🔴 */
+export const INR_PER_CALL = { text: 0.05, media: 0.075 } as const;
+/** Why + fix note per ad (one Haiku call). 🔴 */
+export const INR_PER_DIAGNOSIS = 0.5;
+
+/** Expected AI cost of a run, shown before it starts. Auto starts at the normal size and can grow to AUTO.max. */
+export function estimateCost(nAds: number, preset: PresetKey, opts: { b2b?: boolean; media?: boolean } = {}) {
+  const p = PRESETS[preset] ?? PRESETS.quick;
+  const per = opts.media ? INR_PER_CALL.media : INR_PER_CALL.text;
+  const agents = opts.b2b ? p.agentsB2b : p.agents;
+  const low = nAds * agents * p.runs * per + nAds * INR_PER_DIAGNOSIS;
+  const maxAgents = preset === "auto" ? (opts.b2b ? AUTO.maxB2b : AUTO.max) : agents;
+  const cap = costCapFor(nAds);
+  const high = Math.min(cap, nAds * maxAgents * p.runs * per + nAds * INR_PER_DIAGNOSIS);
+  return { low: Math.min(low, cap), high, cap };
+}

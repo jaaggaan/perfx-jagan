@@ -5,7 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { RunProgress } from "@/components/run-progress";
 import { Badge, Button, Card, DemoBanner, PageHeader, Stat, date, inr, pct } from "@/components/ui";
 import { rerunBaseline } from "@/app/actions/backtest";
-import { KPIS, PASS, PREDICTOR_LABEL, kpiValue, scoreFromMeta, verdict, type AdActual, type BacktestMeta } from "@/lib/backtest";
+import { KPIS, PASS, PREDICTOR_LABEL, kpiValue, missPatterns, scoreFromMeta, verdict, type AdActual, type BacktestMeta } from "@/lib/backtest";
+import { MissPatterns } from "@/components/miss-patterns";
+import { CATEGORICAL_TAG_KEYS } from "@/lib/tags";
 
 export const maxDuration = 60; // "Run baseline again" makes several AI calls
 
@@ -34,7 +36,7 @@ export default async function BacktestPage({ params }: { params: Promise<{ id: s
   const { data: sim } = await db.from("simulations").select("*, brands(name)").eq("id", id).eq("goal", "backtest").maybeSingle();
   if (!sim) notFound();
   const [{ data: options }, { data: results }] = await Promise.all([
-    db.from("simulation_options").select("id, label, past_ad_id, past_ads(ctr, spend_inr)").eq("simulation_id", id),
+    db.from("simulation_options").select("id, label, past_ad_id, tags, past_ads(ctr, spend_inr)").eq("simulation_id", id),
     db.from("sim_results").select("*").eq("simulation_id", id).order("rank"),
   ]);
   const running = ["preparing", "running", "aggregating", "diagnosing"].includes(sim.status);
@@ -67,6 +69,8 @@ export default async function BacktestPage({ params }: { params: Promise<{ id: s
   const aiRank = meta.baseline?.avg_rank ?? {};
   const misses = score.matchups.filter((m) => m.called.perfx === "wrong" || m.called.perfx === "tie");
   const baselineState = meta.baseline?.status;
+  const tagsByPast = new Map((options ?? []).filter((o) => o.past_ad_id).map((o) => [o.past_ad_id as string, (o.tags ?? {}) as Record<string, unknown>]));
+  const patterns = missPatterns(score.matchups, tagsByPast, CATEGORICAL_TAG_KEYS, 2);
 
   return (
     <div className="space-y-6">
@@ -185,6 +189,8 @@ export default async function BacktestPage({ params }: { params: Promise<{ id: s
             )}
             <p className="mt-2 text-xs text-faint">Look for patterns before changing prompts: hook type, offer vs no offer, language, video vs image. Open an ad in Ad Creative to see its tags.</p>
           </Card>
+
+          <MissPatterns rows={patterns} minN={2} />
 
           {meta.excluded?.length ? (
             <details className="glass rounded-2xl p-5 text-sm">

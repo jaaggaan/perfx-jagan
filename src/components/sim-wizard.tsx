@@ -4,6 +4,7 @@ import { AudienceFields } from "@/components/audience-fields";
 import { Thumb } from "@/components/thumb";
 import type { Target } from "@/lib/engine/audience";
 import { PendingButton } from "@/components/button";
+import { estimateCost, PRESETS, type PresetKey } from "@/lib/config";
 
 type Goal = { key: string; label: string; desc: string };
 type SetRow = { id: string; name: string; count: number };
@@ -76,6 +77,10 @@ export function SimWizard({
   const p = presets.find((x) => x.key === preset);
   const g = goals.find((x) => x.key === goal);
   const countOk = count >= min && count <= max;
+  // B12: expected AI cost before the run. Ads from option sets are assumed to have images (the higher estimate).
+  const hasMedia = setIds.length > 0 || creativeIds.some((id) => creatives.find((c) => c.id === id)?.url);
+  const est = count > 0 && preset in PRESETS ? estimateCost(count, preset as PresetKey, { b2b: audience?.customer_type === "b2b", media: hasMedia }) : null;
+  const rupees = (x: number) => `₹${Math.max(1, Math.round(x)).toLocaleString("en-IN")}`;
 
   return (
     <form action={action} className="flex flex-wrap items-start gap-6">
@@ -333,6 +338,13 @@ export function SimWizard({
           <div className="mt-1 text-[15px]">{preset === "deep" ? "About 10–15 minutes" : "About 5–8 minutes"}</div>
           <p className="mt-1 text-xs text-faint">Runs in the background. Come back any time.</p>
         </div>
+        {est ? (
+          <div>
+            <div className="eyebrow">Expected AI cost</div>
+            <div className="mt-1 text-[15px]">{Math.round(est.low) === Math.round(est.high) ? `≈ ${rupees(est.low)}` : `${rupees(est.low)}–${rupees(est.high)}`}</div>
+            <p className="mt-1 text-xs text-faint">Stops at {rupees(est.cap)} ({count} ads × ₹40, min ₹500, max ₹2,000) and reports what it has. Estimate 🔴</p>
+          </div>
+        ) : null}
       </aside>
     </form>
   );
