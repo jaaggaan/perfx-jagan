@@ -11,6 +11,8 @@ import { DEFAULT_COST_CAP_INR, GOALS, OPTIONS_MAX, OPTIONS_MIN, PRESETS } from "
 
 type SP = Promise<Record<string, string | undefined>>;
 
+export const maxDuration = 60; // starting a run may auto-tag untagged ads first
+
 const GOAL_DESC: Record<string, string> = {
   pick_winner: "Rank your ads and find the one to back with budget.",
   test_angle: "Which message or hook pulls the most attention.",
@@ -41,6 +43,9 @@ export default async function NewSimulation({ searchParams }: { searchParams: SP
     <div className="space-y-6">
       <PageHeader eyebrow="Simulations" title="New simulation" subtitle={hypothesis ? `Testing the idea: ${hypothesis.text}` : "Six quick steps. Your audience reacts in a few minutes."} />
       <DemoBanner />
+      {sp.error ? (
+        <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Couldn&apos;t start.</strong> {sp.error}</p>
+      ) : null}
       <SimWizard
         action={startSimulation}
         goals={Object.entries(GOALS)

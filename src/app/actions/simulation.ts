@@ -13,16 +13,21 @@ import { targetFromForm } from "@/lib/target-form";
 import { CAMPAIGN_TYPES, SHARE_LINK_DAYS, DEFAULT_COST_CAP_INR, COST_CAP, costCapFor, OPTIONS_MAX, OPTIONS_MIN, PRESETS, type CampaignType, type GoalKey, type PresetKey } from "@/lib/config";
 import type { Target } from "@/lib/engine/audience";
 
+/** Sends the person back to the wizard with a plain reason instead of a server-error screen. */
+function wizardProblem(message: string): never {
+  redirect(`/simulations/new?error=${encodeURIComponent(message.slice(0, 400))}`);
+}
+
 export async function startSimulation(formData: FormData) {
   const ctx = await requireBrand();
   assertCan(ctx, "run_simulations");
-  if (!ctx.hasConsent) throw new Error("Give data consent on the Brand page before running simulations.");
+  if (!ctx.hasConsent) wizardProblem("Give data consent on the Brand page before running simulations.");
   const supabase = await createClient();
 
   const goal = String(formData.get("goal") ?? "pick_winner") as GoalKey;
-  if (goal === "backtest") throw new Error("Back-tests run from the Admin area.");
+  if (goal === "backtest") wizardProblem("Back-tests run from the Admin area.");
   const preset = String(formData.get("preset") ?? "quick") as PresetKey;
-  if (!(preset in PRESETS)) throw new Error("Invalid preset");
+  if (!(preset in PRESETS)) wizardProblem("Invalid preset");
 
   const setIds = formData.getAll("set_id").map(String);
   const creativeIds = formData.getAll("creative_id").map(String);
@@ -77,17 +82,30 @@ export async function startSimulation(formData: FormData) {
     }
   }
   if (options.length < OPTIONS_MIN || options.length > OPTIONS_MAX)
-    throw new Error(`A simulation compares ${OPTIONS_MIN} to ${OPTIONS_MAX} options; you picked ${options.length}.`);
+    wizardProblem(`A simulation compares ${OPTIONS_MIN} to ${OPTIONS_MAX} options; you picked ${options.length}.`);
+  // Tag untagged ads now instead of refusing (29 Nov 2026)
+  const untagged = options.filter((o) => o.creative_id && !o.description && !Object.keys(o.tags ?? {}).length);
+  if (untagged.length) {
+    const { autoTagCreative } = await import("@/lib/engine/tagging");
+    const done = await Promise.all(untagged.map((o) => autoTagCreative(o.creative_id!).catch(() => null)));
+    untagged.forEach((o, i) => {
+      const d = done[i];
+      if (d) {
+        o.tags = { ...d.tags, ...(o.tags ?? {}) };
+        o.description = o.description || d.description || null;
+      }
+    });
+  }
   const missing = options.filter((o) => !o.description && !Object.keys(o.tags ?? {}).length);
   if (missing.length)
-    throw new Error(`These options have no description or tags, so the audience can't "see" them: ${missing.map((m) => m.label).join(", ")}. Add a description or run auto-tag.`);
+    wizardProblem(`These options have no description or tags, so the audience can't "see" them: ${missing.map((m) => m.label).join(", ")}. Auto-tag failed for them just now: open each in Ad Creative and press Re-run auto-tag to see why, or add a short description.`);
 
   const campaignType = String(formData.get("campaign_type") ?? "prospecting") as CampaignType;
-  if (!(campaignType in CAMPAIGN_TYPES)) throw new Error("Invalid campaign type");
+  if (!(campaignType in CAMPAIGN_TYPES)) wizardProblem("Invalid campaign type");
   const target: Target = targetFromForm(formData);
   const hasCompetitor = options.some((o) => (o.tags as Record<string, unknown> | undefined)?.competitor === true);
   const ownCount = options.length - options.filter((o) => (o.tags as Record<string, unknown> | undefined)?.competitor === true).length;
-  if (hasCompetitor && ownCount < 1) throw new Error("Add at least one of your own ads to benchmark against the competitor's.");
+  if (hasCompetitor && ownCount < 1) wizardProblem("Add at least one of your own ads to benchmark against the competitor's.");
   // Fair benchmark (default when competitor ads are in the test): everyone is new to both brands
   const fair = hasCompetitor && formData.get("benchmark_fair") === "1";
   const mix = fair
@@ -95,7 +113,9 @@ export async function startSimulation(formData: FormData) {
     : { cold: Number(formData.get("mix_cold") ?? 0) / 100, warm: Number(formData.get("mix_warm") ?? 0) / 100, past_buyer: Number(formData.get("mix_past_buyer") ?? 0) / 100 };
 
   const capRaw = Number(formData.get("cost_cap_inr"));
-  const simId = await createSimulation({
+  let simId: string;
+  try {
+    simId = await createSimulation({
     brandId: ctx.brand.id,
     name: String(formData.get("name") ?? "").trim() || `Simulation ${new Date().toLocaleDateString("en-IN")}`,
     goal,
@@ -114,6 +134,9 @@ export async function startSimulation(formData: FormData) {
     },
     options,
   });
+  } catch (e) {
+    wizardProblem(e instanceof Error ? e.message : "Couldn't start the simulation.");
+  }
 
   const hypothesisId = String(formData.get("hypothesis_id") ?? "");
   if (hypothesisId) await supabase.from("hypotheses").update({ status: "simulated" }).eq("id", hypothesisId).eq("brand_id", ctx.brand.id);
