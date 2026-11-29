@@ -118,7 +118,7 @@ export default async function DetailedReport({ params }: { params: Promise<{ id:
           <Tile label="People" value={String(d.people)} hint={`${d.reactions.toLocaleString("en-IN")} reactions`} />
           <Tile label="Ads tested" value={String(results.length)} />
           <Tile label="Winner" value={labelOf(top.option_id)} small />
-          <Tile label="Would click the winner" value={`${counts(top).clicked} of ${counts(top).n}`} hint={pct1(Number(top.click_rate))} />
+          <Tile label="Firm yes to clicking (winner)" value={`${counts(top).clicked} of ${counts(top).n}`} hint={pct1(Number(top.click_rate))} />
           <Tile label="How sure" value={top.win_chance === null ? "Not enough" : pct(Number(top.win_chance))} hint="winner wins this share of 400 re-runs" />
         </div>
         <ul className="mt-5 space-y-2">

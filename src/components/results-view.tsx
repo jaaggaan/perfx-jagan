@@ -81,7 +81,7 @@ export function ScoringNote({ goal, internal = false }: { goal: string; internal
       comes from what each simulated viewer said, in their own words, about buying. The overall score combines the stages the way a real funnel does,
       tuned to this goal. Every ad is shown to the same people from your target audience, and everyone counts equally. Range shows how much the score
       moves if we re-draw the audience; confidence comes from how tight that range is (it tells you the result is steady, not that it will
-      come true on Meta). When the top two ads&apos; ranges overlap, we say it is too close to call. &ldquo;First impression&rdquo; is what simulated viewers say
+      come true on Meta). If the top ad comes out first in fewer than 80% of 400 re-draws of the audience, we say it is too close to call. Stage scores are average chances (e.g. Click 9 = people put their chance of clicking at about 9 in 100), so they can be above zero even when nobody gave a firm yes. &ldquo;First impression&rdquo; is what simulated viewers say
       caught their eye first: a guide, not eye-tracking. These are simulated rankings, not live results.
       {internal ? (
         <span className="mt-1 block font-mono text-[11px] text-stone-400">

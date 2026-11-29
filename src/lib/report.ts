@@ -44,8 +44,14 @@ export function takeaways(results: ResultRow[], labelOf: (id: string) => string,
   const last = results[results.length - 1];
   const t = counts(top);
 
-  // 1. Winner and margin
-  if (second) {
+  // 1. Winner and margin. With no firm "yes, I'd click" answers (common for B2B), the ranking comes from the
+  // 0–100 chances, so say that instead of "0 of 100 would click", which reads like the test failed.
+  if (second && t.clicked === 0) {
+    out.push({
+      tone: "good",
+      text: `${labelOf(top.option_id)} won on overall score (${Math.round(Number(top.score))}/100 vs ${Math.round(Number(second.score))}). Nobody gave a firm yes to clicking any ad, so the ranking comes from how likely people said they were to stop, keep watching and click.`,
+    });
+  } else if (second) {
     const s = counts(second);
     const ratio = s.clicked ? t.clicked / s.clicked : null;
     out.push({
