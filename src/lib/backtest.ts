@@ -37,7 +37,10 @@ export const PASS = { pairwise: 0.6, overPlainAi: 0.05, minPairs: 100, minSets: 
 export type AdActual = {
   pastAdId: string;
   adName: string;
+  /** Ad set (the ad's own group). */
   group: string;
+  /** Campaign name, if the export had it (for "compare within campaign"). */
+  campaign?: string | null;
   impressions: number;
   clicks: number;
   spend: number;
@@ -69,7 +72,7 @@ export function mergeRows(
     const key = `${group}␟${r.ad_name.trim().toLowerCase()}`;
     const cur =
       by.get(key) ??
-      { pastAdId: r.id, adName: r.ad_name.trim(), group, impressions: 0, clicks: 0, spend: 0, results: 0, roas: null, ctr: null, cpa: null, roasSpend: 0, roasWeight: 0, ctrOnly: null };
+      { pastAdId: r.id, adName: r.ad_name.trim(), group, campaign: r.campaign_name?.trim() || null, impressions: 0, clicks: 0, spend: 0, results: 0, roas: null, ctr: null, cpa: null, roasSpend: 0, roasWeight: 0, ctrOnly: null };
     const imp = num(r.impressions);
     const clk = num(r.clicks);
     const spend = num(r.spend_inr);
@@ -92,6 +95,19 @@ export function mergeRows(
     roas: roasWeight > 0 ? roasSpend / roasWeight : null,
     cpa: a.results > 0 ? a.spend / a.results : null,
   }));
+}
+
+/**
+ * How ads are paired. "adset" (default): only ads in the same ad set, which ran to the same audience and budget.
+ * "campaign": ads in the same campaign, even across ad sets (29 Nov 2026, founder). Weaker: each ad set can
+ * have its own audience and budget, so these back-tests are labelled "cross-ad-set" and kept out of the main score.
+ */
+export type Grouping = "adset" | "campaign";
+export const GROUPINGS: Record<Grouping, string> = { adset: "Same ad set (strict)", campaign: "Same campaign (cross-ad-set, weaker)" };
+
+/** The comparison group for an ad under a grouping. Without a campaign name, an ad stays in its ad set. */
+export function compareGroup(a: AdActual, grouping: Grouping) {
+  return grouping === "campaign" && a.campaign ? `${a.campaign} (campaign)` : a.group;
 }
 
 export function groupOf(r: { adset_name: string | null; campaign_name: string | null }) {
@@ -326,6 +342,8 @@ export function verdict(s: BacktestScore, opts: { brands?: number } = {}) {
 export type BacktestMeta = {
   version: 1;
   kpi: Kpi;
+  /** Missing = "adset" (back-tests before 29 Nov 2026, 10 am). */
+  grouping?: Grouping;
   /** ad set → past-ad ids (eligible ads only) */
   groups: Record<string, string[]>;
   /** Real results snapshot at start (merged rows), keyed by past-ad id. Never shown to the audience. */
@@ -407,4 +425,8 @@ export function missPatterns(matchups: Matchup[], tagsByPast: Map<string, Record
     .filter((r) => r.n >= minN)
     .map((r) => ({ ...r, accuracy: r.right / r.n }))
     .sort((a, b) => a.accuracy - b.accuracy || b.n - a.n);
+}
+
+export function groupingOf(meta: BacktestMeta | null | undefined): Grouping {
+  return meta?.grouping === "campaign" ? "campaign" : "adset";
 }

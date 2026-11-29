@@ -6,7 +6,7 @@ import { startBacktestV2 } from "@/app/actions/backtest";
 import { UploadCreative } from "@/components/upload-creative";
 import { Badge, Button, Card, Field, date, inr } from "@/components/ui";
 import { loadBacktestAds } from "@/lib/backtest-data";
-import { KPIS, MIN_DELIVERY, ineligibleReason, kpiValue, scoreFromMeta, type BacktestMeta, type Kpi } from "@/lib/backtest";
+import { GROUPINGS, KPIS, MIN_DELIVERY, compareGroup, groupingOf, ineligibleReason, kpiValue, scoreFromMeta, type BacktestMeta, type Grouping, type Kpi } from "@/lib/backtest";
 import { CAMPAIGN_TYPES, OPTIONS_MAX, PRESETS } from "@/lib/config";
 
 function levelText(levels: string | undefined) {
@@ -33,15 +33,20 @@ export async function BacktestWorkbench({ ctx, sp }: { ctx: AppContext; sp: Reco
 
   const db = createAdminClient();
   const kpi: Kpi = sp.kpi && sp.kpi in KPIS ? (sp.kpi as Kpi) : "ctr";
+  const grouping: Grouping = sp.grouping === "campaign" ? "campaign" : "adset";
   const [ads, { count: creativeCount }, { data: tests }] = await Promise.all([
     loadBacktestAds(brand.id),
     db.from("creatives").select("id", { count: "exact", head: true }).eq("brand_id", brand.id).neq("status", "competitor"),
     db.from("simulations").select("id, name, status, created_at, backtest").eq("brand_id", brand.id).eq("goal", "backtest").order("created_at", { ascending: false }),
   ]);
 
-  // Group by ad set; work out what can be scored
+  // Group by ad set (or campaign); work out what can be scored
+  const hasCampaign = ads.some((a) => a.campaign);
   const groups = new Map<string, (typeof ads[number] & { why: string | null })[]>();
-  for (const a of ads) groups.set(a.group, [...(groups.get(a.group) ?? []), { ...a, why: ineligibleReason(a, kpi, Boolean(a.creativeId)) }]);
+  for (const a of ads) {
+    const key = compareGroup(a, grouping);
+    groups.set(key, [...(groups.get(key) ?? []), { ...a, why: ineligibleReason(a, kpi, Boolean(a.creativeId)) }]);
+  }
   const groupList = [...groups.entries()]
     .map(([name, list]) => ({ name, list: list.sort((x, y) => (kpiValue(y, kpi) ?? -1) - (kpiValue(x, kpi) ?? -1)), ok: list.filter((a) => !a.why) }))
     .sort((a, b) => b.ok.length - a.ok.length || a.name.localeCompare(b.name));
@@ -130,12 +135,22 @@ export async function BacktestWorkbench({ ctx, sp }: { ctx: AppContext; sp: Reco
             <select name="kpi" defaultValue={kpi} className="input h-9 py-0 text-sm">
               {Object.entries(KPIS).map(([k, v]) => <option key={k} value={k}>Score on {v.label}</option>)}
             </select>
+            <select name="grouping" defaultValue={grouping} className="input h-9 py-0 text-sm" aria-label="Compare ads within">
+              {Object.entries(GROUPINGS).map(([k, v]) => <option key={k} value={k}>Compare within: {v}</option>)}
+            </select>
             <Button variant="secondary">Apply</Button>
           </form>
         }
       >
+        {grouping === "campaign" ? (
+          <p className="mb-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-amber-900">
+            <strong>Cross-ad-set mode.</strong> Ads in the same campaign are compared even if they were in different ad sets. Each ad set can have its own audience, budget and dates, so a winner here may be the audience, not the creative.
+            These back-tests are labelled &quot;cross-ad-set&quot; and kept out of the main accuracy score.
+            {!hasCampaign ? <strong> This export has no &quot;Campaign name&quot; column, so ads stay in their ad sets: export again with that column.</strong> : null}
+          </p>
+        ) : null}
         <p className="mb-4 text-[13px] leading-relaxed text-muted">
-          Only ads in the <strong>same ad set</strong> are compared (they ran against each other). An ad counts if it has a creative and enough delivery
+          Only ads in the <strong>same {grouping === "campaign" ? "campaign" : "ad set"}</strong> are compared{grouping === "campaign" ? "" : " (they ran against each other)"}. An ad counts if it has a creative and enough delivery
           ({kpi === "ctr" ? `${MIN_DELIVERY.impressions.toLocaleString("en-IN")}+ impressions and ${MIN_DELIVERY.clicks}+ clicks` : `${MIN_DELIVERY.results}+ results`} 🔴). The simulated audience never sees these numbers.
         </p>
         {!ads.length ? (
@@ -144,6 +159,7 @@ export async function BacktestWorkbench({ ctx, sp }: { ctx: AppContext; sp: Reco
           <form action={startBacktestV2} className="space-y-5">
             <input type="hidden" name="brand_id" value={brand.id} />
             <input type="hidden" name="kpi" value={kpi} />
+            <input type="hidden" name="grouping" value={grouping} />
             <div className="space-y-4">
               {groupList.map((g) => {
                 const can = g.ok.length >= 2;
@@ -171,7 +187,7 @@ export async function BacktestWorkbench({ ctx, sp }: { ctx: AppContext; sp: Reco
                         <tbody>
                           {g.list.map((a) => (
                             <tr key={a.pastAdId}>
-                              <td className="max-w-[16rem] truncate">{a.adName}</td>
+                              <td className="max-w-[16rem] truncate">{a.adName}{grouping === "campaign" ? <div className="truncate text-xs text-faint">ad set: {a.group}</div> : null}</td>
                               <td>{a.creativeId ? <Badge tone="green">matched</Badge> : <Badge tone="amber">missing</Badge>}</td>
                               <td className="text-right tabular-nums">{a.impressions.toLocaleString("en-IN")}</td>
                               <td className="text-right tabular-nums">{a.clicks.toLocaleString("en-IN")}</td>
@@ -225,7 +241,7 @@ export async function BacktestWorkbench({ ctx, sp }: { ctx: AppContext; sp: Reco
             <tbody>
               {scored.map(({ t, px, ai }) => (
                 <tr key={t.id}>
-                  <td><Link href={`/admin/backtest/${t.id}`} className="text-indigo-700 hover:underline">{t.name}</Link></td>
+                  <td><Link href={`/admin/backtest/${t.id}`} className="text-indigo-700 hover:underline">{t.name}</Link> {groupingOf(t.backtest as BacktestMeta | null) === "campaign" ? <Badge tone="amber">cross-ad-set</Badge> : null}</td>
                   <td><Badge tone={t.status === "done" ? "green" : t.status === "failed" ? "red" : "indigo"}>{t.status}</Badge></td>
                   <td className="text-right tabular-nums">{px ? px.scored : "–"}</td>
                   <td className="text-right tabular-nums font-semibold">{fmt(px?.pairwise)}</td>

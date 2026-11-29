@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { RunProgress } from "@/components/run-progress";
 import { Badge, Button, Card, DemoBanner, PageHeader, Stat, date, inr, pct } from "@/components/ui";
 import { rerunBaseline } from "@/app/actions/backtest";
-import { KPIS, PASS, PREDICTOR_LABEL, kpiValue, missPatterns, scoreFromMeta, verdict, type AdActual, type BacktestMeta } from "@/lib/backtest";
+import { KPIS, PASS, PREDICTOR_LABEL, groupingOf, kpiValue, missPatterns, scoreFromMeta, verdict, type AdActual, type BacktestMeta } from "@/lib/backtest";
 import { MissPatterns } from "@/components/miss-patterns";
 import { CATEGORICAL_TAG_KEYS } from "@/lib/tags";
 
@@ -80,6 +80,11 @@ export default async function BacktestPage({ params }: { params: Promise<{ id: s
         subtitle={`${brandName} · scored on ${kpi.label} · ${score.groups.length} ad sets · ${Object.keys(meta.actual).length} ads · predictions locked ${date(meta.locked_at)}`}
       />
       {sim.is_demo ? <DemoBanner>This back-test ran on fictional test personas, so it checks the pipeline, not accuracy.</DemoBanner> : null}
+      {groupingOf(meta) === "campaign" ? (
+        <p className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>Cross-ad-set back-test.</strong> Ads were compared within each campaign, across ad sets that may have had different audiences, budgets and dates. Read it as a weaker signal; it isn&apos;t counted in the main accuracy score.
+        </p>
+      ) : null}
       {progress}
 
       {!running ? (
@@ -151,7 +156,7 @@ export default async function BacktestPage({ params }: { params: Promise<{ id: s
                         return (
                           <tr key={pid}>
                             <td className="tabular-nums">#{i + 1}</td>
-                            <td className="max-w-[16rem] truncate">{a?.adName}</td>
+                            <td className="max-w-[16rem] truncate">{a?.adName}{groupingOf(meta) === "campaign" ? <div className="truncate text-xs text-faint">ad set: {a?.group}</div> : null}</td>
                             <td className="text-right tabular-nums">{showKpi(a)}</td>
                             <td className="text-right tabular-nums text-muted">{a?.impressions.toLocaleString("en-IN")}</td>
                             <td className="text-right tabular-nums">{pr ? <>#{pr} {pr === 1 ? <Badge tone={g.topPick.perfx?.hit ? "green" : "red"}>pick</Badge> : null}</> : "–"}</td>

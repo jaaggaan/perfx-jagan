@@ -8,7 +8,7 @@ import { createSimulation, type NewOption } from "@/lib/engine/run";
 import { runBaseline } from "@/lib/engine/baseline";
 import { brandTarget } from "@/lib/icp";
 import { CAMPAIGN_TYPES, OPTIONS_MAX, PRESETS, type CampaignType, type PresetKey } from "@/lib/config";
-import { KPIS, ineligibleReason, type BacktestMeta, type Kpi } from "@/lib/backtest";
+import { GROUPINGS, KPIS, compareGroup, ineligibleReason, type BacktestMeta, type Grouping, type Kpi } from "@/lib/backtest";
 import { loadBacktestAds } from "@/lib/backtest-data";
 
 const BACK = "/admin?tab=backtest";
@@ -38,6 +38,8 @@ export async function startBacktestV2(formData: FormData) {
   if (!(preset in PRESETS)) problem("Unknown preset.");
   const campaignType = String(formData.get("campaign_type") ?? "prospecting") as CampaignType;
   if (!(campaignType in CAMPAIGN_TYPES)) problem("Unknown campaign type.");
+  const grouping = String(formData.get("grouping") ?? "adset") as Grouping;
+  if (!(grouping in GROUPINGS)) problem("Unknown grouping.");
   const chosen = new Set(formData.getAll("group").map(String));
   if (!chosen.size) problem("Tick at least one ad set.");
 
@@ -45,10 +47,11 @@ export async function startBacktestV2(formData: FormData) {
   const groups: Record<string, string[]> = {};
   const excluded: NonNullable<BacktestMeta["excluded"]> = [];
   for (const a of ads) {
-    if (!chosen.has(a.group)) continue;
+    const g = compareGroup(a, grouping);
+    if (!chosen.has(g)) continue;
     const why = ineligibleReason(a, kpi, Boolean(a.creativeId));
-    if (why) excluded.push({ adName: a.adName, group: a.group, reason: why });
-    else (groups[a.group] ??= []).push(a.pastAdId);
+    if (why) excluded.push({ adName: a.adName, group: g, reason: why });
+    else (groups[g] ??= []).push(a.pastAdId);
   }
   for (const [g, ids] of Object.entries(groups))
     if (ids.length < 2) {
@@ -77,14 +80,14 @@ export async function startBacktestV2(formData: FormData) {
   const actual: BacktestMeta["actual"] = {};
   for (const a of ads)
     if (ids.includes(a.pastAdId))
-      actual[a.pastAdId] = { pastAdId: a.pastAdId, adName: a.adName, group: a.group, impressions: a.impressions, clicks: a.clicks, spend: a.spend, results: a.results, roas: a.roas, ctr: a.ctr, cpa: a.cpa };
+      actual[a.pastAdId] = { pastAdId: a.pastAdId, adName: a.adName, group: a.group, campaign: a.campaign ?? null, impressions: a.impressions, clicks: a.clicks, spend: a.spend, results: a.results, roas: a.roas, ctr: a.ctr, cpa: a.cpa };
 
   const capRaw = Number(formData.get("cost_cap_inr"));
   let simId: string;
   try {
     simId = await createSimulation({
       brandId,
-      name: String(formData.get("name") ?? "").trim() || `Back-test · ${brand.name} · ${new Date().toLocaleDateString("en-IN")}`,
+      name: String(formData.get("name") ?? "").trim() || `Back-test · ${brand.name}${grouping === "campaign" ? " · cross-ad-set" : ""} · ${new Date().toLocaleDateString("en-IN")}`,
       goal: "backtest",
       preset,
       costCapInr: capRaw > 0 ? Math.min(capRaw, 2000) : 1000,
@@ -98,7 +101,7 @@ export async function startBacktestV2(formData: FormData) {
   } catch (e) {
     problem(e instanceof Error ? e.message : "Couldn't start the back-test.");
   }
-  const meta: BacktestMeta = { version: 1, kpi, groups, actual, brand_picks: brandPicks, excluded, locked_at: new Date().toISOString(), baseline: { status: "running" } };
+  const meta: BacktestMeta = { version: 1, kpi, grouping, groups, actual, brand_picks: brandPicks, excluded, locked_at: new Date().toISOString(), baseline: { status: "running" } };
   await db.from("simulations").update({ backtest: meta }).eq("id", simId);
   after(() => runBaseline(simId));
   redirect(`/admin/backtest/${simId}`);

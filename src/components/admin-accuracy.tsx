@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Badge, Card, date } from "@/components/ui";
-import { PASS, PREDICTOR_LABEL, combineScores, missPatterns, scoreFromMeta, type BacktestMeta } from "@/lib/backtest";
+import { PASS, PREDICTOR_LABEL, combineScores, groupingOf, missPatterns, scoreFromMeta, type BacktestMeta } from "@/lib/backtest";
 import { MissPatterns } from "@/components/miss-patterns";
 import { CATEGORICAL_TAG_KEYS } from "@/lib/tags";
 
@@ -45,13 +45,16 @@ export async function AdminAccuracy() {
     .map((s) => ({
       key: s.id,
       brand: s.brand_id as string,
+      cross: groupingOf(s.backtest as BacktestMeta) === "campaign",
       score: scoreFromMeta(
         s.backtest as BacktestMeta,
         (options ?? []).filter((o) => o.simulation_id === s.id).map((o) => ({ id: o.id, past_ad_id: (o as { past_ad_id?: string | null }).past_ad_id ?? null })),
         (results ?? []).filter((r) => r.simulation_id === s.id),
       ),
     }));
-  const pooled = combineScores(v2Scores);
+  // Cross-ad-set back-tests (compared within campaign) are a weaker test: shown on their own line, never in the main score
+  const pooled = combineScores(v2Scores.filter((x) => !x.cross));
+  const pooledCross = combineScores(v2Scores.filter((x) => x.cross));
   const v2Ids = new Set(v2Scores.map((x) => x.key));
   const pooledTags = new Map(
     (options ?? [])
@@ -59,7 +62,7 @@ export async function AdminAccuracy() {
       .map((o) => [(o as { past_ad_id: string }).past_ad_id, ((o as { tags?: unknown }).tags ?? {}) as Record<string, unknown>]),
   );
   const pooledPatterns = missPatterns(pooled.matchups, pooledTags, CATEGORICAL_TAG_KEYS, 5);
-  const pooledBrands = new Set(v2Scores.filter((x) => x.score.totalPairs > 0).map((x) => x.brand)).size;
+  const pooledBrands = new Set(v2Scores.filter((x) => !x.cross && x.score.totalPairs > 0).map((x) => x.brand)).size;
   const optById = new Map((options ?? []).map((o) => [o.id, o]));
   const resBySim = new Map<string, NonNullable<typeof results>>();
   for (const r of results ?? []) resBySim.set(r.simulation_id, [...(resBySim.get(r.simulation_id) ?? []), r]);
@@ -151,6 +154,12 @@ export async function AdminAccuracy() {
         ) : (
           <p className="text-sm text-muted">No scored matchups yet. Run a back-test from the Back-test tab.</p>
         )}
+        {pooledCross.totalPairs ? (
+              <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Cross-ad-set back-tests (not in the numbers above): PerfX {fmt(pooledCross.byPredictor.perfx.pairwise)} of {pooledCross.byPredictor.perfx.scored} matchups · plain AI {fmt(pooledCross.byPredictor.plain_ai.pairwise)}.
+              </p>
+            ) : null}
+
       </Card>
 
       {pooled.totalPairs ? <MissPatterns rows={pooledPatterns} minN={5} pooled /> : null}
