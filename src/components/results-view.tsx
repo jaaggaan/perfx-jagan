@@ -40,10 +40,20 @@ export type ResultRow = {
   stage_ranges?: Record<StageKey, { low: number; high: number }> | null;
 };
 
-/** The top two ads' 90% ranges overlap: the order between them could flip with a different group of people. */
+/** 🔴 #1 must come out on top in at least this share of the 400 audience re-draws to be called a winner. */
+export const WIN_CALL = 0.8;
+
+/**
+ * Could the order between #1 and #2 flip with a different group of people?
+ * 29 Nov 2026: decided by how often #1 wins the re-draws (a head-to-head test), not by whether the two ads'
+ * own ranges touch. Touching ranges are too strict: #1 can win 96% of re-draws while its range still meets #2's.
+ * Range overlap is only the fallback for older runs without a win chance.
+ */
 export function tooCloseToCall(results: ResultRow[]) {
   const [a, b] = results;
-  if (!a || !b || a.score_low === null || b.score_high === null) return false;
+  if (!a || !b) return false;
+  if (a.win_chance !== null && a.win_chance !== undefined) return Number(a.win_chance) < WIN_CALL;
+  if (a.score_low === null || b.score_high === null) return false;
   return Number(b.score_high) >= Number(a.score_low);
 }
 
@@ -279,7 +289,7 @@ export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { r
     <div className="space-y-4">
     {close ? (
       <p role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        <strong>Too close to call between #1 and #2.</strong> Their score ranges overlap, so a different group of people could flip the order. Test both live,
+        <strong>Too close to call between #1 and #2.</strong> #1 came out on top in fewer than {Math.round(WIN_CALL * 100)}% of re-draws of the audience, so a different group of people could flip the order. Test both live,
         or re-run with more people.
       </p>
     ) : null}
