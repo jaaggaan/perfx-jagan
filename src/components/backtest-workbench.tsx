@@ -4,6 +4,7 @@ import type { AppContext } from "@/lib/context";
 import { importPastAds, rematchPastAds } from "@/app/actions/brand";
 import { startBacktestV2 } from "@/app/actions/backtest";
 import { UploadCreative } from "@/components/upload-creative";
+import { BacktestGuide } from "@/components/backtest-guide";
 import { Badge, Button, Card, Field, date, inr } from "@/components/ui";
 import { loadBacktestAds } from "@/lib/backtest-data";
 import { GROUPINGS, KPIS, MIN_DELIVERY, compareGroup, groupingOf, ineligibleReason, kpiValue, scoreFromMeta, type BacktestMeta, type Grouping, type Kpi } from "@/lib/backtest";
@@ -97,6 +98,8 @@ export async function BacktestWorkbench({ ctx, sp }: { ctx: AppContext; sp: Reco
           <Badge>{ads.length} ads with results · {matched} matched</Badge>
         </div>
       </div>
+
+      <BacktestGuide open={!ads.length} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="1 · Upload the creatives">
