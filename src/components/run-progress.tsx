@@ -79,7 +79,8 @@ export function RunProgress({ simulationId, initial, internal = false, goal }: {
     };
   }, [simulationId]);
 
-  const pctDone = p.totalCalls ? Math.round((p.doneCalls / p.totalCalls) * 100) : 0;
+  // Auto runs add people mid-run, so the total can move: never show more than 100%
+  const pctDone = p.totalCalls ? Math.min(100, Math.round((p.doneCalls / Math.max(p.totalCalls, p.doneCalls)) * 100)) : 0;
   const stages = [
     { key: "preparing", label: "Building your audience" },
     { key: "running", label: "People reacting to ads" },

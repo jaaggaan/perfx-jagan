@@ -620,6 +620,10 @@ async function growAutoSample(sim: any): Promise<boolean> {
 
   const panel = panelKey(sim.brand_id, target, sim.campaign_type);
   const add = balancedPick(fresh, target, step, panel);
+  // Claim this growth step (29 Nov 2026): the open page and the background runner can both reach here at once.
+  // Only the step that moves agents_per_run from `current` adds people; the other just keeps the run going.
+  const { data: claimed } = await db.from("simulations").update({ agents_per_run: current + add.length }).eq("id", sim.id).eq("agents_per_run", current).select("id");
+  if (!claimed?.length) return true;
   const states = assignBrandStates(add, sim.audience_mix as Mix, `${panel}:auto:${current}`);
   await db.from("sim_audience").insert(states.map((st) => ({ simulation_id: sim.id, ...st })));
   const jobs = [];
@@ -629,11 +633,11 @@ async function growAutoSample(sim: any): Promise<boolean> {
     const { error } = await db.from("sim_jobs").insert(jobs.slice(i, i + 500));
     if (error) throw error;
   }
+  const { data: freshSim } = await db.from("simulations").select("total_calls").eq("id", sim.id).single();
   await db
     .from("simulations")
     .update({
-      total_calls: Number(sim.total_calls) + jobs.length,
-      agents_per_run: current + add.length,
+      total_calls: Number(freshSim?.total_calls ?? sim.total_calls) + jobs.length,
       error: `Auto: the top ad won ${Math.round(topWin * 100)}% of re-draws with ${current} people, so ${add.length} more were added.`,
     })
     .eq("id", sim.id);
