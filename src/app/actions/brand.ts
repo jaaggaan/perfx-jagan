@@ -178,9 +178,12 @@ async function readRows(file: File): Promise<Record<string, unknown>[]> {
 }
 
 /** Sends the person back to the import screen with a plain-language reason instead of an error page. */
-function importProblem(message: string): never {
-  redirect("/brand?tab=data&import_error=" + encodeURIComponent(message.slice(0, 400)));
+function importProblem(message: string, back = "/brand?tab=data"): never {
+  redirect(back + "&import_error=" + encodeURIComponent(message.slice(0, 400)));
 }
+
+/** Only known screens can be returned to after an import (the admin back-test workbench uploads here too). */
+const IMPORT_RETURN = new Set(["/brand?tab=data", "/admin?tab=backtest"]);
 
 /**
  * Takes whatever the brand has: one or many Meta exports, CSV or Excel, at ad, ad-set or campaign level,
@@ -190,12 +193,21 @@ function importProblem(message: string): never {
 export async function importPastAds(formData: FormData) {
   const ctx = await requireBrand();
   assertCan(ctx, "upload_past_ads");
-  if (!ctx.hasConsent) importProblem("Give data consent on the Profile tab before uploading past ads.");
+  const backRaw = String(formData.get("return_to") ?? "");
+  const back = IMPORT_RETURN.has(backRaw) ? backRaw : "/brand?tab=data";
+  const fail: (m: string) => never = (m) => importProblem(m, back);
+  if (!ctx.hasConsent) fail("Give data consent on the Brand → Consent tab before uploading past ads.");
   const files = formData.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
-  if (!files.length) importProblem("Choose one or more files to import.");
+  if (!files.length) fail("Choose one or more files to import.");
   const windowMonths = Number(formData.get("window_months") ?? 24) || 24;
 
   const supabase = await createClient();
+  // "Replace": clear earlier file uploads first, so the same ads aren't counted twice (Meta-synced rows stay)
+  if (formData.get("replace") === "1") {
+    assertCan(ctx, "delete_data");
+    await supabase.from("past_ads").delete().eq("brand_id", ctx.brand.id).eq("source", "file");
+    await supabase.from("past_ad_imports").delete().eq("brand_id", ctx.brand.id).eq("source", "file");
+  }
   const { data: creatives } = await supabase.from("creatives").select("id, name").eq("brand_id", ctx.brand.id);
   const byName = new Map((creatives ?? []).map((c) => [c.name.trim().toLowerCase(), c.id]));
   const cutoff = new Date();
@@ -273,20 +285,21 @@ export async function importPastAds(formData: FormData) {
       })
       .select("id")
       .single();
-    if (error || !imp) importProblem(`${file.name} couldn't be saved. Try again.`);
+    if (error || !imp) fail(`${file.name} couldn't be saved. Try again.`);
     for (let i = 0; i < rows.length; i += 500) {
       const { error: e } = await supabase.from("past_ads").insert(rows.slice(i, i + 500).map((r) => ({ ...r, import_id: imp.id })));
-      if (e) importProblem(`${file.name}: some rows couldn't be saved (${i} of ${rows.length} imported).`);
+      if (e) fail(`${file.name}: some rows couldn't be saved (${i} of ${rows.length} imported).`);
     }
     total += rows.length;
     levelCount[level] = (levelCount[level] ?? 0) + rows.length;
   }
 
-  if (!total) importProblem(skipped.length ? `Nothing could be read: ${skipped.join("; ")}.` : "No rows found in the files.");
+  if (!total) fail(skipped.length ? `Nothing could be read: ${skipped.join("; ")}.` : "No rows found in the files.");
   revalidatePath("/brand");
-  const q = new URLSearchParams({ tab: "data", imported: String(total), levels: Object.entries(levelCount).map(([k, v]) => `${k}:${v}`).join(",") });
+  revalidatePath("/admin");
+  const q = new URLSearchParams({ tab: back.includes("backtest") ? "backtest" : "data", imported: String(total), levels: Object.entries(levelCount).map(([k, v]) => `${k}:${v}`).join(",") });
   if (skipped.length) q.set("skipped", skipped.join("; "));
-  redirect("/brand?" + q.toString());
+  redirect(back.split("?")[0] + "?" + q.toString());
 }
 
 /** Re-runs the ad-name match after new creatives are uploaded. */
@@ -304,4 +317,5 @@ export async function rematchPastAds() {
     if (cid) await supabase.from("past_ads").update({ creative_id: cid }).eq("id", ad.id);
   }
   revalidatePath("/brand");
+  revalidatePath("/admin");
 }

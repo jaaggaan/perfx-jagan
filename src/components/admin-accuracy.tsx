@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Badge, Card, date } from "@/components/ui";
+import { PASS, PREDICTOR_LABEL, combineScores, scoreFromMeta, type BacktestMeta } from "@/lib/backtest";
 
 /**
  * PerfX team only: how accurate are we? Two kinds of proof, kept apart:
@@ -29,11 +30,27 @@ export async function AdminAccuracy() {
   const [{ data: sims }, { data: results }, { data: options }, { data: ledger }, { data: brands }] = await Promise.all([
     db.from("simulations").select("id, name, brand_id, goal, status, created_at, blind_pick_option_id, is_demo").in("status", ["done", "capped"]),
     db.from("sim_results").select("simulation_id, option_id, rank, score, win_chance, click_rate"),
-    db.from("simulation_options").select("id, simulation_id, label, past_ads(ctr)"),
+    db.from("simulation_options").select("id, simulation_id, label, past_ad_id, past_ads(ctr)"),
     db.from("ledger_entries").select("simulation_id, option_id, predicted, band_low, band_high, actual_ctr, status, is_demo"),
     db.from("brands").select("id, name"),
   ]);
   const brandName = new Map((brands ?? []).map((b) => [b.id, b.name]));
+
+  // Back-test v2 (29 Nov 2026): matchups pooled across every brand. Separate query: works before migration 0027.
+  const { data: v2 } = await db.from("simulations").select("id, brand_id, backtest").eq("goal", "backtest").in("status", ["done", "capped"]);
+  const v2Scores = (v2 ?? [])
+    .filter((s) => (s.backtest as BacktestMeta | null)?.groups)
+    .map((s) => ({
+      key: s.id,
+      brand: s.brand_id as string,
+      score: scoreFromMeta(
+        s.backtest as BacktestMeta,
+        (options ?? []).filter((o) => o.simulation_id === s.id).map((o) => ({ id: o.id, past_ad_id: (o as { past_ad_id?: string | null }).past_ad_id ?? null })),
+        (results ?? []).filter((r) => r.simulation_id === s.id),
+      ),
+    }));
+  const pooled = combineScores(v2Scores);
+  const pooledBrands = new Set(v2Scores.filter((x) => x.score.totalPairs > 0).map((x) => x.brand)).size;
   const optById = new Map((options ?? []).map((o) => [o.id, o]));
   const resBySim = new Map<string, NonNullable<typeof results>>();
   for (const r of results ?? []) resBySim.set(r.simulation_id, [...(resBySim.get(r.simulation_id) ?? []), r]);
@@ -108,6 +125,24 @@ export async function AdminAccuracy() {
       <p className="rounded-2xl border border-line px-4 py-3 text-sm text-muted">
         PerfX team only. Brands never see this page. The bar to beat: pick the real winner more often than chance, more often than the brand&apos;s own pick, and be right more often when we say we&apos;re sure.
       </p>
+
+      <Card title="Matchups called right · all back-tests, all brands">
+        {pooled.totalPairs ? (
+          <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {(["perfx", "plain_ai"] as const).map((k) => {
+                const p = pooled.byPredictor[k];
+                return <K key={k} label={PREDICTOR_LABEL[k]} value={fmt(p.pairwise)} hint={p.scored ? `${p.right} of ${p.scored} · 95% range ${fmt(p.low)}–${fmt(p.high)}` : "not run"} good={k === "perfx" && (p.low ?? 0) > 0.5 && (p.pairwise ?? 0) >= PASS.pairwise} />;
+              })}
+              <K label="Our #1 was the real #1" value={pooled.byPredictor.perfx.topSets ? `${pooled.byPredictor.perfx.topHits} of ${pooled.byPredictor.perfx.topSets}` : "–"} hint={`random ${fmt(pooled.randomTop)}`} />
+              <K label="Progress to proof" value={`${pooled.totalPairs} / ${PASS.minPairs}`} hint={`matchups · ${pooled.groups.length}/${PASS.minSets} ad sets · ${pooledBrands}/${PASS.minBrands} brands`} />
+            </div>
+            <p className="mt-3 text-xs text-faint">Pass bar: PerfX ≥ {PASS.pairwise * 100}% with the low end of its range above 50%, and {PASS.overPlainAi * 100}+ points above plain AI, on {PASS.minPairs}+ matchups from {PASS.minSets}+ ad sets across {PASS.minBrands}+ brands. An ad set used in two back-tests counts twice.</p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">No scored matchups yet. Run a back-test from the Back-test tab.</p>
+        )}
+      </Card>
 
       <div>
         <div className="eyebrow mb-2">Back-tests (past ads, real results hidden from the simulation)</div>
