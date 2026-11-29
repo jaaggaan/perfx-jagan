@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generatePersonasAction, startBacktest } from "@/app/actions/admin";
+import { generatePersonasAction } from "@/app/actions/admin";
+import { BacktestWorkbench } from "@/components/backtest-workbench";
 import { SOURCES as SKELETON_SOURCES, SKELETON_VERSION } from "@/lib/personas/skeleton";
 import { EnrichButton } from "@/components/enrich-button";
 import { LoiDecision } from "@/components/loi-decision";
@@ -10,7 +11,7 @@ import { revokeAccess, restoreAccess } from "@/app/actions/access";
 import { buildDemoAction, deleteDemoAction, finishDemoAction, openDemoAction } from "@/app/actions/demo";
 import { findDemo } from "@/lib/demo-workspace";
 import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
-import { Badge, Button, Card, Field, PageHeader, Tabs, date, inr } from "@/components/ui";
+import { Badge, Button, Card, PageHeader, Tabs, date, inr } from "@/components/ui";
 import { AdminOverview } from "@/components/admin-overview";
 import { AdminAccuracy } from "@/components/admin-accuracy";
 import { MODELS, PRESETS, VERSIONS, PERSONA_BATCH_SIZE, DEFAULT_COST_CAP_INR, COST_CAP, WORKSPACE_DAILY_CAP_INR, AGENCY_DAILY_CAP_INR } from "@/lib/config";
@@ -63,57 +64,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
     );
   }
 
-  if (tab === "backtest") {
-    const { data: brands } = await db.from("brands").select("id, name").order("name");
-    const brandId = sp.brand ?? brands?.[0]?.id;
-    const { data: ads } = brandId
-      ? await db.from("past_ads").select("id, ad_name, ctr, spend_inr, creative_id").eq("brand_id", brandId).not("creative_id", "is", null).not("ctr", "is", null).order("spend_inr", { ascending: false })
-      : { data: [] };
-    const { data: tests } = await db.from("simulations").select("id, name, status, created_at, brands(name)").eq("goal", "backtest").order("created_at", { ascending: false });
-    body = (
-      <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <Card title="New back-test">
-          <form className="mb-4 flex items-end gap-2">
-            <input type="hidden" name="tab" value="backtest" />
-            <Field label="Brand">
-              <select name="brand" defaultValue={brandId} className="input">
-                {(brands ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-            </Field>
-            <Button variant="secondary">Load ads</Button>
-          </form>
-          {brandId ? (
-            <form action={startBacktest} className="space-y-3">
-              <input type="hidden" name="brand_id" value={brandId} />
-              <Field label="Name"><input name="name" className="input" /></Field>
-              <p className="text-xs text-stone-500">Past ads with a matched creative and a CTR. Pick 2–30. Real results stay hidden from the simulation.</p>
-              <div className="max-h-72 overflow-y-auto rounded-xl border border-line p-3 text-sm">
-                {(ads ?? []).map((a) => (
-                  <label key={a.id} className="flex items-center gap-2">
-                    <input type="checkbox" name="past_ad_id" value={a.id} defaultChecked /> {a.ad_name} <span className="text-stone-400">· {inr(a.spend_inr)}</span>
-                  </label>
-                ))}
-                {!ads?.length ? <p className="text-stone-400">No eligible ads for this brand.</p> : null}
-              </div>
-              <Field label="Preset">
-                <select name="preset" className="input">
-                  {Object.entries(PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
-                </select>
-              </Field>
-              <Button>Run back-test</Button>
-            </form>
-          ) : null}
-        </Card>
-        <Card title="Back-tests">
-          <ul className="space-y-2 text-sm">
-            {(tests ?? []).map((t) => (
-              <li key={t.id}><Link href={`/admin/backtest/${t.id}`} className="text-indigo-700">{t.name}</Link> · {(t.brands as unknown as { name: string } | null)?.name} · <Badge>{t.status}</Badge> · {date(t.created_at)}</li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-    );
-  }
+  if (tab === "backtest") body = <BacktestWorkbench ctx={ctx} sp={sp} />;
 
   if (tab === "personas") {
     const { data: personas } = await db.from("personas").select("*").eq("set_version", VERSIONS.personaSet).order("code");
