@@ -18,8 +18,9 @@ const TAG_GROUPS = [...new Set(TAG_FIELDS.map((f) => f.group))];
 
 export const maxDuration = 60; // writing variations is one AI call
 
-export default async function CreativeDetail({ params }: { params: Promise<{ id: string }> }) {
+export default async function CreativeDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
+  const sp = await searchParams;
   const ctx = await requireBrand();
   const supabase = await createClient();
   const { data: c } = await supabase.from("creatives").select("*").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
@@ -46,6 +47,11 @@ export default async function CreativeDetail({ params }: { params: Promise<{ id:
           </>
         }
       />
+      {sp.tag_error ? (
+        <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>Auto-tag didn&apos;t work.</strong> {sp.tag_error} Try again in a minute; if it keeps failing, add a short description under the tags and save, so the audience can still read the ad.
+        </p>
+      ) : null}
       <div className="grid gap-6 md:grid-cols-[280px_1fr]">
         <div className="glass h-fit rounded-2xl p-3">
           {c.kind === "video" && c.file_path && urls.get(c.file_path) ? (

@@ -69,8 +69,21 @@ export async function startBacktestV2(formData: FormData) {
     const c = cById.get(a.creativeId!)!;
     return { label: a.adName, creative_id: c.id, description: c.description, headline: c.headline, primary_text: c.primary_text, offer: c.offer, language: c.language, format: c.kind, tags: c.tags ?? {}, past_ad_id: id };
   });
+  // Tag any untagged ads now (in parallel) instead of sending the user to do it by hand
+  const untagged = options.filter((o) => !o.description && !Object.keys(o.tags ?? {}).length);
+  if (untagged.length) {
+    const { autoTagCreative } = await import("@/lib/engine/tagging");
+    const done = await Promise.all(untagged.map((o) => autoTagCreative(o.creative_id!).catch(() => null)));
+    untagged.forEach((o, i) => {
+      const d = done[i];
+      if (d) {
+        o.tags = d.tags;
+        o.description = o.description || d.description || null;
+      }
+    });
+  }
   const noSee = options.filter((o) => !o.description && !Object.keys(o.tags ?? {}).length);
-  if (noSee.length) problem(`These ads have no description or tags yet, so the audience can't "see" them: ${noSee.map((o) => o.label).join(", ")}. Open each in Ad Creative and run auto-tag.`);
+  if (noSee.length) problem(`These ads have no description or tags yet, so the audience can't "see" them: ${noSee.map((o) => o.label).join(", ")}. Auto-tag failed for them just now: open each in Ad Creative and press Re-run auto-tag to see why.`);
 
   const brandPicks: Record<string, string> = {};
   for (const g of Object.keys(groups)) {

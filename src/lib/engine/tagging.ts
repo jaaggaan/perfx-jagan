@@ -27,8 +27,23 @@ ${media.note ? `${media.note}\n` : "No image or frames available: tag from the w
 Tag this ad. Return the JSON only.`,
   });
 
-  const res = await callClaude({ model: MODELS.tagging, system: TAGGING_SYSTEM, content, maxTokens: 1200 });
-  const raw = extractJson<Record<string, unknown>>(res.text);
+  // 29 Nov 2026: tagging failed for some uploads (cut-off JSON, or an image the model refused).
+  // Now: more room for the answer, one retry, then a text-only try without the image.
+  const textOnly = content.filter((b) => b.type === "text");
+  let raw: Record<string, unknown> | null = null;
+  let costInr = 0;
+  let lastError: unknown = null;
+  for (const attempt of [content, content, textOnly]) {
+    try {
+      const res = await callClaude({ model: MODELS.tagging, system: TAGGING_SYSTEM, content: attempt, maxTokens: 2500 });
+      costInr += res.costInr;
+      raw = extractJson<Record<string, unknown>>(res.text);
+      break;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  if (!raw) throw new Error(`Auto-tag failed: ${lastError instanceof Error ? lastError.message.slice(0, 200) : "no usable answer from the model"}`);
   const description = typeof raw.description === "string" ? raw.description : "";
   const fresh: Record<string, unknown> = {};
   for (const k of TAG_KEYS) if (raw[k] !== undefined && raw[k] !== null) fresh[k] = String(raw[k]).slice(0, 200);
@@ -39,5 +54,5 @@ Tag this ad. Return the JSON only.`,
     .from("creatives")
     .update({ tags, tags_source: "auto", description: c.description || description })
     .eq("id", creativeId);
-  return { tags, description, costInr: res.costInr };
+  return { tags, description, costInr };
 }

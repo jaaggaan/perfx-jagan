@@ -149,8 +149,16 @@ export async function autoTag(formData: FormData) {
   const supabase = await createClient();
   const { data } = await supabase.from("creatives").select("id").eq("id", id).eq("brand_id", ctx.brand.id).maybeSingle();
   if (!data) throw new Error("Not found");
-  await autoTagCreative(id);
+  // Show a plain reason on the page instead of a server-error screen
+  let problem: string | null = null;
+  try {
+    await autoTagCreative(id);
+  } catch (e) {
+    problem = e instanceof Error ? e.message : "Auto-tag failed.";
+  }
   revalidatePath(`/creative/${id}`);
+  revalidatePath("/creative");
+  if (problem) redirect(`/creative/${id}?tag_error=${encodeURIComponent(problem.slice(0, 300))}`);
 }
 
 export async function deleteCreative(formData: FormData) {
