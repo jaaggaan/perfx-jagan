@@ -9,6 +9,11 @@ import { loadBacktestAds } from "@/lib/backtest-data";
 import { KPIS, MIN_DELIVERY, ineligibleReason, kpiValue, scoreFromMeta, type BacktestMeta, type Kpi } from "@/lib/backtest";
 import { CAMPAIGN_TYPES, OPTIONS_MAX, PRESETS } from "@/lib/config";
 
+function levelText(levels: string | undefined) {
+  const names: Record<string, string> = { ad: "ad", adset: "ad set", campaign: "campaign" };
+  return (levels ?? "").split(",").filter(Boolean).map((x) => { const [l, n] = x.split(":"); return `${n} ${names[l] ?? l}-level`; }).join(", ") || "level unknown";
+}
+
 /** ₹ per AI call with images/frames: ₹0.05 measured on text ads × 1.5 for images 🔴 (B10 still to measure). */
 const INR_PER_CALL = 0.075;
 
@@ -64,7 +69,16 @@ export async function BacktestWorkbench({ ctx, sp }: { ctx: AppContext; sp: Reco
     <div className="space-y-6">
       {sp.bt_error ? <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Couldn&apos;t start.</strong> {sp.bt_error}</p> : null}
       {sp.import_error ? <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Import didn&apos;t work.</strong> {sp.import_error}</p> : null}
-      {sp.imported ? <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Imported {Number(sp.imported).toLocaleString("en-IN")} rows{sp.skipped ? ` · skipped: ${sp.skipped}` : ""}.</p> : null}
+      {sp.imported ? (
+        /ad:/.test(sp.levels ?? "") ? (
+          <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Imported {Number(sp.imported).toLocaleString("en-IN")} rows ({levelText(sp.levels)}){sp.skipped ? ` · skipped: ${sp.skipped}` : ""}.</p>
+        ) : (
+          <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <strong>Imported {Number(sp.imported).toLocaleString("en-IN")} rows, but none are single ads</strong> ({levelText(sp.levels)}). The file has no &quot;Ad name&quot; column, so it can&apos;t be back-tested.
+            Export again from Ads Manager&apos;s <strong>Ads</strong> tab (not Campaigns or Ad sets), with the &quot;Ad set name&quot; column, and import that file with &quot;Replace earlier uploads&quot; ticked.
+          </p>
+        )
+      ) : null}
 
       <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4">
         <div>
@@ -94,7 +108,7 @@ export async function BacktestWorkbench({ ctx, sp }: { ctx: AppContext; sp: Reco
             <p className="text-[13px] leading-relaxed text-muted">
               Ads Manager export at <strong>ad level</strong> (CSV or Excel). Needed: ad name, ad set name, impressions, link clicks. For ROAS / CPA also: amount spent, results or purchases, ROAS. Day-by-day rows are added up per ad.
             </p>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="replace" value="1" defaultChecked={ads.length > 0} /> Replace earlier uploads for this brand (otherwise the same ads count twice)</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="replace" value="1" defaultChecked /> Replace earlier uploads for this brand (otherwise the same ads count twice)</label>
             <Field label="Only ads that started in the last">
               <select name="window_months" defaultValue="24" className="input"><option value="6">6 months</option><option value="12">12 months</option><option value="24">24 months</option><option value="60">5 years</option></select>
             </Field>
