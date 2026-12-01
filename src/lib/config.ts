@@ -26,7 +26,7 @@ export function costInr(model: string, inputTokens: number, outputTokens: number
 
 /** Version tags stored on every run (gym-ready: runs stay comparable over time). */
 export const VERSIONS = {
-  engine: "engine-0.6", // 0.6 (18 Nov 2026): 0–100 chances per stage (scoring 0.3); Deep = 2 answers per person, averaged. 0.5 (18 Nov 2026): audience sees ad images / video frames; stage questions (noticed first, understood, doubt). 0.4: audience targeting, campaign types, repeat views
+  engine: "engine-0.7", // 0.7 (1 Dec 2026): the audience is told the brand's products and price range (read from its website or typed in). 0.6 (18 Nov 2026): 0–100 chances per stage (scoring 0.3); Deep = 2 answers per person, averaged. 0.5 (18 Nov 2026): audience sees ad images / video frames; stage questions (noticed first, understood, doubt). 0.4: audience targeting, campaign types, repeat views
   reactionPrompt: "react-0.7",
   diagnosisPrompt: "diag-0.2",
   askPrompt: "ask-0.1",

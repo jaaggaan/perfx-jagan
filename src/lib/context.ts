@@ -18,6 +18,9 @@ export type Brand = {
   category: string | null;
   brand_stage: string | null;
   products: { name: string; price: number | null }[];
+  /** One line learnt from the brand's website (migration 0030). */
+  about?: string | null;
+  site_meta?: { url?: string; source?: string; fetched_at?: string; count?: number; price_range?: { min: number; max: number; median: number } | null; error?: string } | null;
   aov_inr: number | null;
   cod_share_pct: number | null;
   target_cities: string | null;

@@ -8,6 +8,7 @@ import { brandConnection, metaConfigured } from "@/lib/meta/graph";
 import { listAccountsAndPages } from "@/lib/meta/lists";
 import { saveMetaAccount, disconnectMeta, syncFromMeta } from "@/app/actions/meta";
 import { SubmitButton } from "@/components/submit-button";
+import { FetchSiteButton } from "@/components/fetch-site-button";
 import { can } from "@/lib/permissions";
 import { CustomerTab } from "./customer";
 import { addCompetitor, removeCompetitor, updateCompetitor } from "@/app/actions/competitors";
@@ -17,7 +18,7 @@ type SP = Promise<Record<string, string | undefined>>;
 
 const TIERS = ["Tier 1", "Tier 2", "Tier 3"];
 
-export const maxDuration = 60; // pulling ads from Meta makes many API calls
+export const maxDuration = 60; // pulling ads from Meta / reading the brand website makes many calls
 
 export default async function BrandPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -98,7 +99,9 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
           <span className="ml-auto"><Badge tone={healthVerdict.tone}>{healthVerdict.text}</Badge></span>
         </section>
       )}
-      {sp.saved ? <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved.</p> : null}
+      {sp.saved ? <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved.{sp.site_reading ? " Reading your website for products and prices in the background: refresh this page in about 30 seconds." : ""}</p> : null}
+      {sp.site_ok ? <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Read the website: found {sp.site_total} products, added {sp.site_ok} new ones below. Check the list and prices, then save.</p> : null}
+      {sp.site_error ? <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Couldn&apos;t read the website.</strong> {sp.site_error}</p> : null}
       {sp.imported ? (
         <p role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {sp.synced ? "Pulled from Meta: " : "Imported "}
@@ -201,7 +204,8 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
           <fieldset disabled={!canEdit} className="contents">
           {b ? <input type="hidden" name="id" value={b.id} /> : null}
           <Field label="Brand name *"><input name="name" required defaultValue={b?.name ?? ""} className="input" /></Field>
-          <Field label="Website"><input name="website" defaultValue={b?.website ?? ""} className="input" placeholder="https://" /></Field>
+          <input type="hidden" name="prev_website" value={b?.website ?? ""} />
+          <Field label="Website" hint="We read it to learn your products and prices"><input name="website" defaultValue={b?.website ?? ""} className="input" placeholder="https://" /></Field>
           <Field label="Category"><input name="category" defaultValue={b?.category ?? ""} className="input" placeholder="e.g. Skincare, Snacks, Apparel" /></Field>
           <Field label="Brand stage">
             <select name="brand_stage" defaultValue={b?.brand_stage ?? ""} className="input">
@@ -211,9 +215,22 @@ export default async function BrandPage({ searchParams }: { searchParams: SP }) 
             </select>
           </Field>
           <div className="col-span-2">
-            <Field label="Products and prices" hint="One per line: Product name - price">
-              <textarea name="products" rows={3} className="input" defaultValue={(b?.products ?? []).map((p) => `${p.name}${p.price ? ` - ${p.price}` : ""}`).join("\n")} />
-            </Field>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="label !mb-0">Products and prices <span className="font-normal text-faint">· one per line: Product name - price</span></span>
+              {canEdit ? <FetchSiteButton hasProducts={Boolean(b?.products?.length)} /> : null}
+            </div>
+            <textarea name="products" rows={Math.min(10, Math.max(3, b?.products?.length ?? 0))} className="input" defaultValue={(b?.products ?? []).map((p) => `${p.name}${p.price ? ` - ${p.price}` : ""}`).join("\n")} />
+            {b?.about || b?.site_meta?.fetched_at ? (
+              <div className="mt-2 rounded-xl border border-line bg-stone-50 px-3 py-2 text-[13px] leading-relaxed text-muted">
+                {b?.about ? <p><span className="font-semibold text-fg">From your website:</span> {b.about}</p> : null}
+                {b?.site_meta?.fetched_at && !b.site_meta.error ? (
+                  <p className="text-faint">
+                    {b.site_meta.count} products read{b.site_meta.price_range ? ` · prices ₹${b.site_meta.price_range.min.toLocaleString("en-IN")}–₹${b.site_meta.price_range.max.toLocaleString("en-IN")}, most around ₹${b.site_meta.price_range.median.toLocaleString("en-IN")}` : ""} · {date(b.site_meta.fetched_at)}. The simulated audience sees these products and prices.
+                  </p>
+                ) : null}
+                {b?.site_meta?.error ? <p className="text-amber-800">Last website read failed: {b.site_meta.error}</p> : null}
+              </div>
+            ) : null}
           </div>
           <Field label="Average order value (₹)"><input name="aov_inr" defaultValue={b?.aov_inr ?? ""} className="input" /></Field>
           <Field label="COD share of orders (%)"><input name="cod_share_pct" defaultValue={b?.cod_share_pct ?? ""} className="input" /></Field>

@@ -1,4 +1,5 @@
 import "server-only";
+import { productsNote } from "@/lib/site-products";
 import { MIN_STOPS } from "@/lib/signal";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -350,7 +351,7 @@ const ACTIVE = ["preparing", "running", "diagnosing"];
  */
 export async function stepSimulation(simulationId: string) {
   const db = createAdminClient();
-  const { data: sim } = await db.from("simulations").select("*, brands(name, category, brand_stage, aov_inr, cod_share_pct)").eq("id", simulationId).single();
+  const { data: sim } = await db.from("simulations").select("*, brands(name, category, brand_stage, aov_inr, cod_share_pct, products)").eq("id", simulationId).single();
   if (!sim) throw new Error("Simulation not found");
   if (!ACTIVE.includes(sim.status)) return progress(sim);
   if (sim.status === "preparing") {
@@ -395,13 +396,15 @@ export async function stepSimulation(simulationId: string) {
     return progress(fresh);
   }
 
-  const brand = sim.brands as { name: string; category: string | null; brand_stage: string | null; aov_inr: number | null; cod_share_pct: number | null } | null;
+  const brand = sim.brands as { name: string; category: string | null; brand_stage: string | null; aov_inr: number | null; cod_share_pct: number | null; products: { name: string; price: number | null }[] | null } | null;
+  const aovNote = brand?.aov_inr ? `Typical order value about ₹${brand.aov_inr}.${brand.cod_share_pct ? ` About ${brand.cod_share_pct}% of orders are COD.` : ""}` : "";
+  const priceNote = [productsNote(brand?.products), aovNote].filter(Boolean).join(" ") || undefined;
   const ctx: SimContext = {
     ...(sim.context as SimContext),
     brand_name: brand?.name,
     category: brand?.category ?? undefined,
     brand_familiarity: (sim.context as SimContext)?.brand_familiarity ?? (brand?.brand_stage === "known" ? "known brand" : "new / little-known brand"),
-    price_note: brand?.aov_inr ? `Typical order value about ₹${brand.aov_inr}.${brand.cod_share_pct ? ` About ${brand.cod_share_pct}% of orders are COD.` : ""}` : undefined,
+    price_note: priceNote,
   };
 
   const optionIds = [...new Set(jobs.map((j) => j.option_id))];

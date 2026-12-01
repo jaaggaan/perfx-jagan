@@ -2,12 +2,42 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import Papa from "papaparse";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BRAND_COOKIE, getContext, requireBrand } from "@/lib/context";
 import { CONSENT_TEXT, CONSENT_VERSION } from "@/lib/config";
 import { assertCan } from "@/lib/permissions";
+import { fetchBrandSite, type SiteProduct } from "@/lib/site-products";
+
+type Product = { name: string; price: number | null };
+
+/** Manual products stay first; site products are added if the name isn't there yet. Max 40. */
+function mergeProducts(manual: Product[], site: SiteProduct[]) {
+  const have = new Set(manual.map((p) => p.name.toLowerCase()));
+  return [...manual, ...site.filter((p) => !have.has(p.name.toLowerCase()))].slice(0, 40);
+}
+
+/** Reads the brand's website and saves products, category (if empty) and a one-line about. Returns a status for the page. */
+async function readBrandSite(brandId: string, website: string): Promise<{ ok: true; added: number; total: number } | { ok: false; error: string }> {
+  const db = createAdminClient();
+  const { data: brand } = await db.from("brands").select("products, category").eq("id", brandId).single();
+  const manual = ((brand?.products as Product[] | null) ?? []);
+  try {
+    const r = await fetchBrandSite(website);
+    const products = mergeProducts(manual, r.products);
+    const meta = { url: r.url, source: r.source, fetched_at: new Date().toISOString(), count: r.products.length, price_range: r.priceRange, cost_inr: Math.round(r.costInr * 100) / 100 };
+    const base = { products, ...(brand?.category ? {} : { category: r.category }) };
+    const { error } = await db.from("brands").update({ ...base, about: r.about, site_meta: meta }).eq("id", brandId);
+    if (error) await db.from("brands").update(base).eq("id", brandId); // migration 0030 not run yet: save products anyway
+    return { ok: true, added: products.length - manual.length, total: r.products.length };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Couldn't read the website.";
+    await db.from("brands").update({ site_meta: { url: website, fetched_at: new Date().toISOString(), error: msg } }).eq("id", brandId);
+    return { ok: false, error: msg };
+  }
+}
 
 const num = (v: FormDataEntryValue | null) => {
   const s = String(v ?? "").replace(/[₹,%\s]/g, "");
@@ -79,6 +109,19 @@ export async function saveBrand(formData: FormData) {
       await supabase.from("brand_consents").insert({ brand_id: brandId, consent_version: CONSENT_VERSION, consent_text: CONSENT_TEXT, accepted_by: ctx.userId });
   }
   revalidatePath("/", "layout");
+
+  // "Fetch from website" button: read the site now and come back with the result.
+  if (formData.get("fetch_site") && row.website) {
+    const r = await readBrandSite(brandId, row.website);
+    revalidatePath("/", "layout");
+    redirect(r.ok ? `/brand?tab=profile&site_ok=${r.added}&site_total=${r.total}` : `/brand?tab=profile&site_error=${encodeURIComponent(r.error)}`);
+  }
+  if (formData.get("fetch_site")) redirect(`/brand?tab=profile&site_error=${encodeURIComponent("Add the brand's website first, then fetch.")}`);
+  // New brand (or new website) with no products yet: read the site in the background.
+  if (row.website && !products.length && (!id || formData.get("prev_website") !== row.website)) {
+    after(() => readBrandSite(brandId, row.website!));
+    redirect("/brand?saved=1&site_reading=1");
+  }
   redirect("/brand?saved=1");
 }
 
