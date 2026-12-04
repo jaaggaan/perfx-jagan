@@ -138,3 +138,47 @@ export function parseIncomeMonth(text: string | null | undefined): number | null
   const unit = (m[2] ?? "").toLowerCase();
   return Math.round(unit.startsWith("l") ? n * 100000 : unit === "k" ? n * 1000 : n);
 }
+
+/* ───────── Industry pool: real estate (RE question set, on top of the 48) ───────── */
+
+/**
+ * Fixed real-estate facts come from the skeleton (re-skeleton.ts: segment, consideration set, budget, funding, stage…).
+ * These are the answers the LLM writes for each person, consistent with those facts. No buy-probability field:
+ * as in the general pool, chances only come from the simulation (the persona's reaction to each ad).
+ */
+export const RE_GROUPS: PersonaGroup[] = [
+  {
+    key: "re_choice",
+    label: "Real estate: choosing",
+    fields: [
+      { key: "re_must_haves", label: "Must-haves", question: "Your top 3 must-haves in the property?", example: "Metro within 2 km, good school nearby, clubhouse" },
+      { key: "re_deal_breakers", label: "Deal-breakers", question: "What kills the deal for you?", example: "Delayed possession record, no OC, hidden charges" },
+      { key: "re_trust_signals", label: "Trust signals", question: "What makes you trust a project or developer?", example: "RERA number on the ad, listed developer, bank-approved" },
+      { key: "re_other_places", label: "Places outside your list", question: "How would you react to a project in a city you are not considering?", example: "Ignore it unless it's an investment at a much lower price" },
+      { key: "re_vastu_importance", label: "Vastu", question: "How much do Vastu and direction matter?", example: "High: east-facing entrance is a must" },
+    ],
+  },
+  {
+    key: "re_process",
+    label: "Real estate: deciding",
+    fields: [
+      { key: "re_decision_unit", label: "Who decides", question: "Who decides, and who influences the decision?", example: "Husband and wife jointly; father gives part of the down payment" },
+      { key: "re_influence", label: "Your say", question: "How much say do you have, and what's your stance right now?", example: "Sceptical, needs convincing on the builder; about 40% say" },
+      { key: "re_market_view", label: "Market view", question: "What do you think of the property market right now?", example: "Prices are too high; waiting for a correction" },
+      { key: "re_risk_appetite", label: "Risk appetite", question: "Low, medium or high risk appetite, and what that means for you?", example: "High: fine with a pre-launch from a newer developer" },
+      { key: "re_triggers_to_buy", label: "Triggers", question: "What would make you buy sooner?", example: "Home-loan rate cut; parents offering down-payment help" },
+    ],
+  },
+  {
+    key: "re_ads",
+    label: "Real estate: ads and enquiry",
+    fields: [
+      { key: "re_enquiry_channel", label: "Enquiry channel", question: "How do you prefer to enquire after seeing an ad?", example: "WhatsApp first, call only after shortlisting" },
+      { key: "re_site_visit", label: "Site visits", question: "How do you do site visits?", example: "Weekends with family; wants a cab pickup" },
+      { key: "re_ad_hooks", label: "Hooks that work", question: "Which ad hooks make you stop and click?", example: "All-inclusive price, possession date, real walkthrough video" },
+      { key: "re_lead_form_attitude", label: "Lead forms", question: "Would you fill in your name and number on a property ad? When?", example: "Only if the price is shown; hates 10 calls a day" },
+    ],
+  },
+];
+export const RE_PROFILE_KEYS = RE_GROUPS.flatMap((g) => g.fields.map((f) => f.key));
+export const RE_QUESTION_SET_VERSION = "re-qs-1";

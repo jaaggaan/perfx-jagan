@@ -126,7 +126,7 @@ export async function createSimulation(input: {
       status: "preparing",
       is_demo: anyPersona.some((p) => p.is_test),
       engine_version: VERSIONS.engine,
-      prompt_version: VERSIONS.reactionPrompt,
+      prompt_version: input.target?.industry ? `${VERSIONS.reactionPrompt}+${VERSIONS.rePool}` : VERSIONS.reactionPrompt,
       scoring_version: SCORING_VERSION,
       persona_set_version: VERSIONS.personaSet,
       model: MODELS.reactions,
@@ -166,7 +166,7 @@ export async function createSimulation(input: {
   return sim.id as string;
 }
 
-const AUDIENCE_COLS = "id, code, age, gender, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status";
+const AUDIENCE_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status, industry_pool";
 
 /** Remembers which segments brands ask for, so the nightly agent builds them ahead. */
 async function noteDemand(target: Target, weight = 1) {

@@ -7,6 +7,7 @@
  * surveys. Every persona stores its skeleton + SKELETON_VERSION so we can re-weight later.
  */
 import type { Target } from "@/lib/engine/audience";
+import { RE_POOL, livesIn, sampleReSkeleton, type ReFacts } from "./re-skeleton";
 
 export const SKELETON_VERSION = "skel-1.2-meta";
 
@@ -184,7 +185,8 @@ export type Skeleton = {
   persona_type: "b2c" | "b2b";
   gender: "F" | "M";
   age: number;
-  tier: Tier;
+  /** Tier 1/2/3/Rural, or "Overseas" for NRIs in the real-estate pool. */
+  tier: Tier | "Overseas";
   city: string;
   state: string;
   languages: string;
@@ -195,6 +197,8 @@ export type Skeleton = {
   role?: string;
   company_size?: string;
   industry?: string;
+  // Industry pool (real estate): fixed buying facts, see re-skeleton.ts
+  re?: ReFacts;
 };
 
 export function ageBand(age: number) {
@@ -237,11 +241,16 @@ function sampleWork(rnd: () => number, gender: "F" | "M", age: number, income: n
 }
 
 /** Samples one person's fixed facts inside the target, from the sourced tables. `cell` forces a gap cell. */
-export function sampleSkeleton(target: Target, rnd: () => number, cell?: { gender?: "F" | "M"; band?: [number, number]; tier?: Tier }): Skeleton {
+export function sampleSkeleton(target: Target, rnd: () => number, cell?: { gender?: "F" | "M"; band?: [number, number]; tier?: string }): Skeleton {
+  // Industry pool: people in the market for property, sampled from real-estate demand data (re-skeleton.ts)
+  if (target.industry === RE_POOL) return { persona_type: "b2c", ...sampleReSkeleton(target, rnd, cell) };
   const type = target.customer_type === "b2b" ? "b2b" : "b2c";
   const allowed = (target.genders?.length ? target.genders : ["F", "M"]).filter((g): g is "F" | "M" => g === "F" || g === "M");
-  const tiers = (target.tiers?.length ? target.tiers : TIERS) as Tier[];
-  const tier = cell?.tier ?? pick(rnd, tiers.map((t) => [t, TIER_MIX[t]] as [Tier, number]));
+  let tiers = (target.tiers?.length ? target.tiers : TIERS) as Tier[];
+  // Meta location targeting (where people live): only tiers that have a matching city
+  const locFits = (t: Tier) => CITIES[t].some(([c]) => livesIn({ city: c.city, state: c.state, tier: t }, target.locations ?? []));
+  if (target.locations?.length && tiers.some(locFits)) tiers = tiers.filter(locFits);
+  const tier = cell?.tier && (tiers as string[]).includes(cell.tier) ? (cell.tier as Tier) : pick(rnd, tiers.map((t) => [t, TIER_MIX[t]] as [Tier, number]));
   let gender: "F" | "M";
   let age: number;
   if (type === "b2c") {
@@ -259,6 +268,10 @@ export function sampleSkeleton(target: Target, rnd: () => number, cell?: { gende
     age = sampleAge(rnd, tier, target.age_min ?? 22, target.age_max ?? 65, cell?.band);
   }
   let pool = CITIES[tier];
+  if (target.locations?.length) {
+    const fits = pool.filter(([c]) => livesIn({ city: c.city, state: c.state, tier }, target.locations!));
+    if (fits.length) pool = fits;
+  }
   if (target.languages?.length) {
     const wanted = target.languages.map((l) => l.toLowerCase());
     const fits = pool.filter(([c]) => wanted.some((l) => c.langs.toLowerCase().includes(l)));
@@ -305,7 +318,7 @@ export function pickCell(rnd: () => number, cells: ReturnType<typeof gapCells>) 
 
 /* ───────── One method: the real data mix decides both who we build and who sees the ads ───────── */
 
-const BAND_RANGE: Record<string, [number, number]> = { "18-24": [18, 24], "25-34": [25, 34], "35-44": [35, 44], "45-54": [45, 54], "55+": [55, 65] };
+const BAND_RANGE: Record<string, [number, number]> = { "18-24": [18, 24], "25-34": [25, 34], "35-44": [35, 44], "45-54": [45, 54], "55+": [55, 75] };
 
 export function cellOf(p: { tier: string | null; gender: string | null; age: number | null }) {
   return `${p.tier ?? "?"}|${p.gender ?? "?"}|${p.age ? ageBand(p.age) : "?"}`;
@@ -329,14 +342,14 @@ export function buildCells(target: Target, existing: { tier: string | null; gend
   const have = new Map<string, number>();
   for (const p of existing) have.set(cellOf(p), (have.get(cellOf(p)) ?? 0) + 1);
   const total = existing.length + count;
-  const plan: { tier: Tier; gender: "F" | "M"; band: [number, number] }[] = [];
+  const plan: { tier: string; gender: "F" | "M"; band: [number, number] }[] = [];
   const deficit = new Map([...mix].map(([k, share]) => [k, Math.max(0, share * total - (have.get(k) ?? 0))]));
   for (let i = 0; i < count; i++) {
     const [k] = [...deficit].sort((a, b) => b[1] - a[1])[0] ?? [];
     if (!k) break;
     deficit.set(k, (deficit.get(k) ?? 0) - 1);
     const [tier, gender, band] = k.split("|");
-    plan.push({ tier: tier as Tier, gender: gender as "F" | "M", band: BAND_RANGE[band] ?? [18, 65] });
+    plan.push({ tier, gender: gender as "F" | "M", band: BAND_RANGE[band] ?? [18, 65] });
   }
   return plan;
 }

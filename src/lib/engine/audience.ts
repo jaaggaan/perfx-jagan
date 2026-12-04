@@ -7,6 +7,7 @@
  */
 import { CAMPAIGN_TYPES, type CampaignType } from "@/lib/config";
 import { META_INTERESTS, parseIncomeMonth } from "@/lib/personas/schema";
+import { RE_POOL, livesIn } from "@/lib/personas/re-skeleton";
 
 export type Target = {
   age_min?: number;
@@ -21,6 +22,16 @@ export type Target = {
   roles?: string[];
   company_sizes?: string[];
   industries?: string[];
+  /**
+   * Industry pool. "real_estate" = people in the market for property (the audience Meta delivers real-estate
+   * ads to). Unset = the general consumer / business pool. Pools never mix.
+   */
+  industry?: typeof RE_POOL;
+  /**
+   * Meta location targeting: where people LIVE (city, state, "India", or a country / "NRI" for people abroad).
+   * Never where they want to buy: in the real-estate pool that is a soft consideration set the persona reacts with.
+   */
+  locations?: string[];
   /** The brand's own words, kept for the persona builder's context. */
   description?: string;
 };
@@ -28,6 +39,9 @@ export type Target = {
 export type AudiencePersona = {
   id: string;
   code: string;
+  city?: string | null;
+  state?: string | null;
+  industry_pool?: string | null;
   age: number | null;
   gender: string | null;
   tier: string | null;
@@ -44,6 +58,8 @@ export type BrandState = "cold" | "warm" | "past_buyer";
 
 export function describeTarget(t: Target) {
   const parts: string[] = [];
+  if (t.industry === RE_POOL) parts.push("in the market for property");
+  if (t.locations?.length) parts.push(`living in ${t.locations.join(" / ")}`);
   if (t.age_min || t.age_max) parts.push(`age ${t.age_min ?? 18}–${t.age_max ?? 65}`);
   if (t.genders?.length) parts.push(t.genders.map((g) => (g === "F" ? "women" : g === "M" ? "men" : g)).join(" + "));
   if (t.tiers?.length) parts.push(t.tiers.join(", "));
@@ -62,6 +78,8 @@ export function describeTarget(t: Target) {
 export function matchesTarget(p: AudiencePersona, t: Target) {
   if (p.pool_status === "rejected" || p.pool_status === "archived") return false; // one method: only data-built people are used
   if ((p.persona_type ?? "b2c") !== (t.customer_type ?? "b2c")) return false;
+  if ((p.industry_pool ?? null) !== (t.industry ?? null)) return false; // industry pools never mix with the general pool
+  if (t.locations?.length && !livesIn(p, t.locations)) return false; // Meta location = where they live
   if (t.customer_type === "b2b") {
     const prof = (p.profile ?? {}) as Record<string, unknown>;
     const has = (want: string[] | undefined, v: unknown) => !want?.length || want.some((w) => String(v ?? "").toLowerCase().includes(w.toLowerCase()));

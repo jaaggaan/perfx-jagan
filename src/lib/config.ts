@@ -36,6 +36,8 @@ export const VERSIONS = {
   taggingPrompt: "tag-1.1",
   enrichPrompt: "enrich-0.1",
   generatePrompt: "gen-0.1",
+  // Real-estate pool (4 Dec 2026): builder RE question set + "property:" lines in personaLine for RE personas only
+  rePool: "re-0.1",
   personaSet: process.env.PERFX_PERSONA_SET ?? "test-v2",
 } as const;
 

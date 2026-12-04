@@ -6,11 +6,13 @@ import { callClaudeStructured } from "@/lib/engine/claude";
 import { questionSetSpec } from "@/lib/engine/prompts";
 import { embedTexts, embeddingsEnabled } from "@/lib/engine/embed";
 import { describeTarget, type Target } from "@/lib/engine/audience";
-import { META_INTERESTS, PERSONA_GROUPS, PROFILE_KEYS, QUESTION_SET_VERSION } from "./schema";
+import { META_INTERESTS, PERSONA_GROUPS, PROFILE_KEYS, QUESTION_SET_VERSION, RE_GROUPS, RE_PROFILE_KEYS, RE_QUESTION_SET_VERSION } from "./schema";
+import { RE_POOL, RE_SKELETON_VERSION } from "./re-skeleton";
 import { CHANNEL, SKELETON_VERSION, buildCells, rngFrom, sampleSkeleton, segmentKey, type Skeleton } from "./skeleton";
 import { matchesTarget, type AudiencePersona } from "@/lib/engine/audience";
 
 const SPEC = questionSetSpec(PERSONA_GROUPS);
+const RE_SPEC = questionSetSpec(RE_GROUPS);
 const B2B_KEYS = ["role", "company_size", "revenue_band", "industry", "buying_process", "measured_on", "agency_attitude", "channels_used"] as const;
 /** 🔴 Two personas whose summaries are this similar count as duplicates. */
 const DUPLICATE_SIMILARITY = 0.93;
@@ -22,6 +24,12 @@ Rules:
 - Make each person specific and different from the others: habits, apps, worries, what they trust, what turns them off. Avoid stereotypes and "average Indian" answers.
 - Realistic Indian names. Never include religion, caste, health conditions, politics or sexuality.
 - Business buyers: write them as the decision-maker at work (how they buy services, what they are measured on, how they judge agencies and tools), plus their personal media habits.`;
+
+const RE_SYSTEM = `${BUILD_SYSTEM}
+- Real-estate pool: these people are in the market for property (or browsing / helping someone decide). Never change their real-estate facts (segment, places they'd consider, budget, property type, funding, stage, horizon).
+- The places they'd consider are a preference, not a rule: write how they would really react to projects elsewhere (most ignore them; investors may look if the numbers are strong; hometown ties pull).
+- Give each person their own view of the market and their own temperament. People in the same segment must NOT think alike: some are eager, some sceptical, some just looking.
+- Do not invent a probability of buying; describe the person, not an outcome.`;
 
 const str = { type: "string" };
 const SCHEMA = {
@@ -38,6 +46,7 @@ const SCHEMA = {
           trusts: str, turn_offs: str, seasonal: str, summary: { type: "string", description: "2 sentences" },
           meta_interests: { type: "array", items: { type: "string", enum: [...META_INTERESTS] } },
           profile: { type: "object", properties: Object.fromEntries(PROFILE_KEYS.map((k) => [k, { type: "string" }])), required: [...PROFILE_KEYS], description: "every question-set key (and business keys for business buyers): answer, max 15 words" },
+          re_profile: { type: "object", properties: Object.fromEntries(RE_PROFILE_KEYS.map((k) => [k, { type: "string" }])), description: "real-estate pool only: every real-estate key, max 20 words" },
         },
         required: ["ref", "name", "education", "phone", "media_habits", "shopping", "price_sensitivity", "trusts", "turn_offs", "seasonal", "summary", "meta_interests", "profile"],
       },
@@ -48,6 +57,12 @@ const SCHEMA = {
 
 function facts(s: Skeleton, i: number) {
   const base = `#${i}: ${s.gender === "F" ? "woman" : "man"}, ${s.age}, ${s.city} (${s.state}, ${s.tier}), speaks ${s.languages}, household income ₹${s.income_month_inr.toLocaleString("en-IN")}/month at 2020-21 prices (PRICE "${s.income_class}" class), ${s.occupation}`;
+  if (s.re) {
+    const r = s.re;
+    const where = s.tier === "Overseas" ? `${s.city}, ${s.state} (NRI)` : `${s.city} (${s.state}, ${s.tier})`;
+    return `#${i}: ${s.gender === "F" ? "woman" : "man"}, ${s.age}, lives in ${where}, speaks ${s.languages}, household income ₹${s.income_month_inr.toLocaleString("en-IN")}/month (2024-25 rupees), ${s.occupation}.
+  Real estate: ${r.segment} (${r.intent}); ${r.purpose}; would consider ${r.consideration_set.join(", ")} (first = most likely); ${r.home_base}; roots in ${r.origin_state}; ${r.property_type}, ${r.configuration}; budget ~₹${r.budget_inr_lakh} lakh (${r.budget_band}); ${r.funding}; prefers ${r.stage_pref}; horizon ${r.buying_horizon}; now: ${r.funnel_stage}. Choose a realistic life stage for this age, income and purpose.`;
+  }
   return s.persona_type === "b2b"
     ? `${base}. Business: ${s.role} at a ${s.company_size} company${s.industry ? ` in ${s.industry}` : " (choose a realistic industry for this city)"}.`
     : `${base}. Choose a realistic life stage (marriage, kids, household) for this age, city and income.`;
@@ -79,6 +94,12 @@ function inconsistent(s: Skeleton, p: Record<string, unknown>) {
   const prof = (p.profile ?? {}) as Record<string, unknown>;
   const filled = PROFILE_KEYS.filter((k) => prof[k] && String(prof[k]).trim().length > 1).length;
   if (filled < Math.ceil(PROFILE_KEYS.length * 0.95)) return "question set incomplete";
+  if (s.re) {
+    const rp = (p.re_profile ?? {}) as Record<string, unknown>;
+    const reFilled = RE_PROFILE_KEYS.filter((k) => rp[k] && String(rp[k]).trim().length > 1).length;
+    if (reFilled < Math.ceil(RE_PROFILE_KEYS.length * 0.95)) return "real-estate set incomplete";
+    if (/\b\d{1,3}\s?% (chance|probability|likely to buy)/.test(text)) return "invented a buy probability";
+  }
   if (s.income_month_inr < 30000 && /(luxury|designer label|iphone 1[5-9] pro|weekly shopping spree)/.test(text)) return "spending far above income";
   if (s.age < 22 && /(cmo|vice president|ceo of)/.test(text)) return "role too senior for age";
   return null;
@@ -94,13 +115,15 @@ export async function buildPersonas(target: Target, count: number, simulationId:
   const rnd = rngFrom(`${simulationId ?? "pool"}-${Date.now()}`);
 
   // Who we already have in this segment (for the gap plan and duplicate checks)
-  const { data: existing } = await db
+  const isRe = target.industry === RE_POOL;
+  let q = db
     .from("personas")
-    .select("id, code, gender, age, tier, summary, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status")
+    .select("id, code, gender, age, city, state, tier, summary, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status, industry_pool")
     .eq("set_version", VERSIONS.personaSet)
     .eq("persona_type", type)
-    .in("pool_status", ["provisional", "active"])
-    .limit(2000);
+    .in("pool_status", ["provisional", "active"]);
+  q = isRe ? q.eq("industry_pool", RE_POOL) : q.is("industry_pool", null);
+  const { data: existing } = await q.limit(2000);
   // Fill the cells where this target's pool is furthest below the real data mix
   const inTarget = ((existing ?? []) as unknown as AudiencePersona[]).filter((p) => matchesTarget(p, { ...target, customer_type: type }));
   const plan = buildCells({ ...target, customer_type: type }, inTarget, count);
@@ -116,16 +139,16 @@ export async function buildPersonas(target: Target, count: number, simulationId:
       try {
         const res = await callClaudeStructured<{ personas: Record<string, unknown>[] }>({
           model: MODELS.reactions,
-          system: BUILD_SYSTEM,
+          system: isRe ? RE_SYSTEM : BUILD_SYSTEM,
           content: `AUDIENCE: ${describeTarget(target)}${target.description ? `\nThe brand describes its customer as: "${target.description.slice(0, 400)}"` : ""}
 
 FIXED FACTS (one persona per block, keep "ref" = the block number)
 ${batch.map((s, i) => facts(s, i + 1)).join("\n")}
 
 QUESTION SET (fill every key in "profile")
-${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(", ")}` : ""}`,
+${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(", ")}` : ""}${isRe ? `\n\nREAL-ESTATE QUESTION SET (fill every key in "re_profile")\n${RE_SPEC}` : ""}`,
           schema: SCHEMA as unknown as Parameters<typeof callClaudeStructured>[0]["schema"],
-          maxTokens: 2600 * batch.length,
+          maxTokens: (isRe ? 3400 : 2600) * batch.length,
         });
         cost += res.costInr;
         for (const p of res.data.personas ?? []) {
@@ -165,8 +188,12 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
     const keys: readonly string[] = type === "b2b" ? [...PROFILE_KEYS, ...B2B_KEYS] : PROFILE_KEYS;
     const profile = Object.fromEntries(keys.map((k) => [k, prof[k] === undefined || prof[k] === null ? null : String(prof[k]).slice(0, 200)]));
     if (type === "b2b") Object.assign(profile, { role: s.role, company_size: s.company_size, revenue_band: s.company_size, industry: s.industry ?? profile.industry });
+    const rp = (p.re_profile ?? {}) as Record<string, unknown>;
+    const industryProfile = s.re ? { ...s.re, ...Object.fromEntries(RE_PROFILE_KEYS.map((k) => [k, rp[k] === undefined || rp[k] === null ? null : String(rp[k]).slice(0, 240)])), question_set_version: RE_QUESTION_SET_VERSION } : null;
     return {
-      code: `TG-${randomBytes(4).toString("hex").toUpperCase()}`,
+      code: `${s.re ? "RE" : "TG"}-${randomBytes(4).toString("hex").toUpperCase()}`,
+      industry_pool: s.re ? RE_POOL : null,
+      industry_profile: industryProfile,
       set_version: VERSIONS.personaSet,
       is_test: true,
       name: t("name"),
@@ -177,7 +204,7 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
       tier: s.tier,
       languages: s.languages,
       occupation: s.occupation,
-      income: `₹${Math.round(s.income_month_inr / 1000)}K`,
+      income: s.re && s.income_month_inr >= 100000 ? `₹${(s.income_month_inr / 100000).toFixed(1).replace(/\.0$/, "")}L` : `₹${Math.round(s.income_month_inr / 1000)}K`,
       income_month_inr: s.income_month_inr,
       education: t("education"),
       phone: t("phone"),
@@ -192,12 +219,12 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
       profile,
       question_set_version: QUESTION_SET_VERSION,
       enriched_at: new Date().toISOString(),
-      generated_for: { target, prompt_version: VERSIONS.generatePrompt, model: MODELS.reactions, skeleton_version: SKELETON_VERSION, channel: CHANNEL },
+      generated_for: { target, prompt_version: VERSIONS.generatePrompt, model: MODELS.reactions, skeleton_version: s.re ? RE_SKELETON_VERSION : SKELETON_VERSION, channel: CHANNEL },
       created_by_simulation: simulationId,
       origin: "generated",
       pool_status: "provisional",
       persona_type: type,
-      segment_key: segmentKey({ persona_type: type, gender: s.gender, age: s.age, tier: s.tier }),
+      segment_key: (s.re ? "re|" : "") + segmentKey({ persona_type: type, gender: s.gender, age: s.age, tier: s.tier }),
       skeleton: s,
     };
   });

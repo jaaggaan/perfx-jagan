@@ -4,6 +4,9 @@ import { GENERATE_BATCH, GENERATE_CALLS_PER_STEP, PRESETS, VERSIONS } from "@/li
 import { matchesTarget, type AudiencePersona, type Target } from "@/lib/engine/audience";
 import { buildPersonas } from "./builder";
 
+/** Starter size for an industry pool (founder, 4 Dec 2026: at least 1,000 real-estate people). */
+const RE_SEED_SIZE = 1000;
+
 /** 🔴 Night window (IST) and a per-night ceiling so the agent can't run up cost. */
 const WINDOW_IST = [1, 6]; // 1am–6am
 const MAX_PER_NIGHT = 600;
@@ -30,8 +33,9 @@ export async function nightlyTopUpTick() {
     if (!night && !String(d.segment_key).startsWith("seed:")) continue;
     if (d.last_topped_up_at && Date.now() - new Date(d.last_topped_up_at).getTime() < 20 * 3600_000) continue;
     const target = d.target as Target;
-    const want = target.customer_type === "b2b" ? PRESETS.deep.agentsB2b : PRESETS.deep.agents;
-    const { data: pool } = await db.from("personas").select("id, code, age, gender, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status").eq("set_version", VERSIONS.personaSet).eq("persona_type", target.customer_type ?? "b2c").in("pool_status", ["provisional", "active"]).limit(5000);
+    // Industry seed (e.g. "seed:re-open") builds the whole starter pool; other segments a Deep run's worth
+    const want = target.industry && String(d.segment_key).startsWith("seed:") ? RE_SEED_SIZE : target.customer_type === "b2b" ? PRESETS.deep.agentsB2b : PRESETS.deep.agents;
+    const { data: pool } = await db.from("personas").select("id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status, industry_pool").eq("set_version", VERSIONS.personaSet).eq("persona_type", target.customer_type ?? "b2c").in("pool_status", ["provisional", "active"]).limit(5000);
     const have = ((pool ?? []) as AudiencePersona[]).filter((p) => matchesTarget(p, target)).length;
     if (have >= want) {
       await db.from("segment_demand").update({ last_topped_up_at: new Date().toISOString() }).eq("segment_key", d.segment_key);

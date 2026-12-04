@@ -25,6 +25,8 @@ export type PersonaForPrompt = {
   summary: string | null;
   profile?: Record<string, unknown> | null;
   meta_interests?: string[] | null;
+  /** Industry pool facts + answers (real estate: segment, places they'd consider, budget, views…). */
+  industry_profile?: Record<string, unknown> | null;
 };
 
 export type OptionForPrompt = {
@@ -116,6 +118,14 @@ export function personaLine(p: PersonaForPrompt) {
     lines.push(`profile: ${keys.map((k) => `${k.replace(/_/g, " ")}: ${String(prof[k])}`).join("; ")}`);
   }
   if (p.meta_interests?.length) lines.push(`feed interest categories: ${p.meta_interests.join(", ")}`);
+  const ip = p.industry_profile;
+  if (ip && Object.keys(ip).length) {
+    // Real-estate pool (re-prompt-0.1): only these people get this line; general-pool prompts are unchanged
+    const set = Array.isArray(ip.consideration_set) ? (ip.consideration_set as string[]).join(", ") : "";
+    lines.push(`property: ${ip.segment ?? ""} (${ip.intent ?? ""}); ${ip.purpose ?? ""}; would consider ${set} — other places only if the ad gives a real reason; ${ip.property_type ?? ""}, ${ip.configuration ?? ""}; budget ~₹${ip.budget_inr_lakh ?? "?"} lakh; ${ip.funding ?? ""}; prefers ${ip.stage_pref ?? ""}; horizon ${ip.buying_horizon ?? ""}; now: ${ip.funnel_stage ?? ""}`);
+    const ans = Object.entries(ip).filter(([k, v]) => k.startsWith("re_") && v);
+    if (ans.length) lines.push(`property views: ${ans.map(([k, v]) => `${k.slice(3).replace(/_/g, " ")}: ${String(v)}`).join("; ")}`);
+  }
   return lines.join("\n  ");
 }
 

@@ -4,6 +4,7 @@ import { CAMPAIGN_TYPES, type CampaignType } from "@/lib/config";
 import { META_INTERESTS } from "@/lib/personas/schema";
 import { B2B_INDUSTRIES, B2B_SIZES } from "@/lib/personas/skeleton";
 import type { Target } from "@/lib/engine/audience";
+import { RE_POOL } from "@/lib/personas/re-skeleton";
 
 const pct = (x: number) => Math.round(x * 100);
 
@@ -124,6 +125,21 @@ export function TargetFields({ defaults, note }: { defaults?: Target; note?: str
               {["Tier 1", "Tier 2", "Tier 3", "Rural"].map((t) => <label key={t} className="flex items-center gap-1"><input type="checkbox" name="tier" value={t} defaultChecked={d.tiers?.includes(t)} /> {t.replace("Tier ", "T")}</label>)}
             </div>
           </div>
+        </div>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {kind === "b2c" ? (
+            <label className="block text-sm">
+              <span className="text-xs text-stone-500">Audience pool</span>
+              <select name="audience_pool" defaultValue={d.industry ?? ""} className="input">
+                <option value="">General consumers</option>
+                <option value={RE_POOL}>Real estate: people in the market for property</option>
+              </select>
+            </label>
+          ) : null}
+          <label className="block text-sm">
+            <span className="text-xs text-stone-500">Where they live (Meta location; comma-separated, blank = all India)</span>
+            <input name="locations" defaultValue={d.locations?.join(", ")} placeholder="e.g. Jharkhand, Bengaluru, UAE, NRI" className="input" />
+          </label>
         </div>
         {kind === "b2b" ? (
           <div className="mt-3 grid gap-3 md:grid-cols-3">

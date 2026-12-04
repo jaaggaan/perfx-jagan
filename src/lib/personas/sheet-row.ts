@@ -1,4 +1,4 @@
-import { BASE_KEYS, PERSONA_FIELDS } from "./schema";
+import { BASE_KEYS, PERSONA_FIELDS, RE_PROFILE_KEYS } from "./schema";
 
 /** Extra columns added after "source" (new in Nov 2026); the first 70 match the master sheet exactly. */
 const EXTRA = ["persona_type", "origin", "pool_status", "segment_key", "role", "company_size", "revenue_band", "buying_process", "measured_on", "agency_attitude", "channels_used", "added_at", "built_for", "data_version"] as const;
@@ -33,4 +33,17 @@ export function sheetRow(r: Record<string, unknown>): string[] {
     (r.generated_for as { channel?: string } | null)?.channel ?? "",
     (r.generated_for as { skeleton_version?: string } | null)?.skeleton_version ?? "",
   ].map(cell);
+}
+
+/** Real-estate pool: same columns as the general pool, then the fixed real-estate facts and the RE answers. */
+const RE_FACT_KEYS = ["segment", "intent", "consideration_set", "home_base", "origin_state", "nri_country", "purpose", "property_type", "configuration", "budget_band", "budget_inr_lakh", "stage_pref", "funding", "buying_horizon", "funnel_stage"] as const;
+/** Business-buyer columns stay out of the real-estate tab (all RE people are consumers). */
+const B2B_ONLY = new Set(["role", "company_size", "revenue_band", "buying_process", "measured_on", "agency_attitude", "channels_used"]);
+const RE_KEEP = SHEET_HEADER.map((h, i) => (B2B_ONLY.has(h) ? -1 : i)).filter((i) => i >= 0);
+export const RE_SHEET_HEADER = [...RE_KEEP.map((i) => SHEET_HEADER[i]), ...RE_FACT_KEYS.map((k) => `re_${k}`), ...RE_PROFILE_KEYS];
+
+export function reSheetRow(r: Record<string, unknown>): string[] {
+  const ip = (r.industry_profile ?? {}) as Record<string, unknown>;
+  const base = sheetRow(r);
+  return [...RE_KEEP.map((i) => base[i]), ...[...RE_FACT_KEYS, ...RE_PROFILE_KEYS].map((k) => cell(ip[k]))];
 }
