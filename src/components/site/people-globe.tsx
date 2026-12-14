@@ -33,8 +33,8 @@ const PEOPLE = [
   ["Gopal", 39, "Raipur", "clicked"],
 ] as const;
 
-const COLORS = ["#8b7bff", "#3ddcff", "#b6f36a"];
-const REACT_COLOR: Record<string, string> = { stopped: "#3ddcff", clicked: "#8b7bff", "would buy": "#b6f36a" }; // same as the app: stop = cyan, click = violet, buy = lime
+const COLORS = ["#a83900", "#014ae5", "#006b5f"];
+const REACT_COLOR: Record<string, string> = { stopped: "#014ae5", clicked: "#a83900", "would buy": "#006b5f" }; // same as the app: stop = blue, click = orange, buy = teal
 
 type Pt = { x: number; y: number; z: number };
 type Link = { a: number; b: number; born: number };
@@ -121,14 +121,14 @@ export function PeopleGlobe({ className = "", dots = 900, people = 22, speed = 1
       ctx.clearRect(0, 0, W, H);
       // halo
       const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.25);
-      g.addColorStop(0, "rgba(123,104,245,0.10)");
-      g.addColorStop(1, "rgba(123,104,245,0)");
+      g.addColorStop(0, "rgba(1,74,229,0.08)");
+      g.addColorStop(1, "rgba(1,74,229,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
       // rim
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(139,123,255,0.18)";
+      ctx.strokeStyle = "rgba(1,74,229,0.18)";
       ctx.lineWidth = 1;
       ctx.stroke();
 
@@ -137,7 +137,7 @@ export function PeopleGlobe({ className = "", dots = 900, people = 22, speed = 1
         const q = proj(p);
         const f = (q.z + 1) / 2;
         ctx.globalAlpha = 0.06 + f * f * 0.5;
-        ctx.fillStyle = q.z > 0 ? "#c9c3ff" : "#5d6170";
+        ctx.fillStyle = q.z > 0 ? "#5a5b84" : "#c3c2f2";
         ctx.beginPath();
         ctx.arc(q.sx, q.sy, 0.6 + f * 0.9, 0, Math.PI * 2);
         ctx.fill();
@@ -203,7 +203,7 @@ export function PeopleGlobe({ className = "", dots = 900, people = 22, speed = 1
         const col = COLORS[i % 3];
         const r = (active.has(i) ? 9 : 6.5) * (0.6 + 0.5 * f);
         ctx.globalAlpha = 0.35 + 0.65 * f;
-        ctx.fillStyle = "#0b0c13";
+        ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = col;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -244,8 +244,8 @@ export function PeopleGlobe({ className = "", dots = 900, people = 22, speed = 1
           if (x + w > W - 4) x = q.sx - w - 14;
           if (y < 4) y = q.sy + 12;
           ctx.globalAlpha = a;
-          ctx.fillStyle = "rgba(12,13,20,0.92)";
-          ctx.strokeStyle = "rgba(255,255,255,0.14)";
+          ctx.fillStyle = "rgba(255,255,255,0.96)";
+          ctx.strokeStyle = "#c3c2f2";
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.roundRect(x, y, w, h, 8);
@@ -253,7 +253,7 @@ export function PeopleGlobe({ className = "", dots = 900, people = 22, speed = 1
           ctx.stroke();
           ctx.textAlign = "left";
           ctx.textBaseline = "alphabetic";
-          ctx.fillStyle = "#e9e8f3";
+          ctx.fillStyle = "#2a2b51";
           ctx.fillText(l1, x + 11, y + 16);
           ctx.fillStyle = REACT_COLOR[react];
           ctx.beginPath();

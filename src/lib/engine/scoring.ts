@@ -20,7 +20,7 @@ export type StageKey = "stop" | "hold" | "click" | "buy";
 export type StageScores = Record<StageKey, number>; // 0..100
 export const STAGE_KEYS: StageKey[] = ["stop", "hold", "click", "buy"];
 
-export const SCORING_VERSION = "score-0.3";
+export const SCORING_VERSION = "score-0.4"; // 0.4 (8 Dec 2026): buy stage falls back to the 0–100 buy chance before yes/no answers
 
 /** DRAFT goal weights (🔴 Claude's proposal, 15 Nov 2026 — for founder review). Each row sums to 1. */
 export const GOAL_WEIGHTS: Record<string, Record<StageKey, number>> = {
@@ -162,11 +162,17 @@ export type ScoredReaction = {
   p_stop?: number | null;
   p_hold?: number | null;
   p_click?: number | null;
+  /** 0..1 chance to buy (or submit the lead form) IF they tapped (react-0.8). Null on older runs. */
+  p_buy?: number | null;
 };
 
-const hasChances = (r: ScoredReaction) => [r.p_stop, r.p_hold, r.p_click].every((x) => x !== null && x !== undefined && Number.isFinite(Number(x)));
+const isNum = (x: unknown) => x !== null && x !== undefined && Number.isFinite(Number(x));
+const hasChances = (r: ScoredReaction) => [r.p_stop, r.p_hold, r.p_click].every(isNum);
 
-export function stageScores(rs: ScoredReaction[], weighted = false): { scores: StageScores; buySource: "ssr" | "ladder" } {
+/** Where the buy stage came from: SSR text matching, the 0–100 buy chance (score-0.4), or yes/no answers. */
+export type BuySource = "ssr" | "chance" | "ladder";
+
+export function stageScores(rs: ScoredReaction[], weighted = false): { scores: StageScores; buySource: BuySource } {
   const wt = (r: ScoredReaction) => (weighted ? Math.max(0, Number(r.w ?? 1)) : 1);
   const sum = (xs: ScoredReaction[]) => xs.reduce((s, r) => s + wt(r), 0);
   const all = sum(rs);
@@ -176,11 +182,24 @@ export function stageScores(rs: ScoredReaction[], weighted = false): { scores: S
   const withIntent = watched.filter((r) => r.intent_score !== null && r.intent_score !== undefined);
 
   let buy: number;
-  let buySource: "ssr" | "ladder";
+  let buySource: BuySource;
   if (withIntent.length) {
     const den = sum(withIntent);
     buy = den ? withIntent.reduce((s, r) => s + wt(r) * Number(r.intent_score), 0) / den : 0;
     buySource = "ssr";
+  } else if (rs.some((r) => hasChances(r) && isNum(r.p_buy))) {
+    // score-0.4 fallback when SSR is unavailable: expected buyers per expected clicker, from people's chances
+    // (the yes/no ladder below gave ~0 because almost nobody "bought" outright; sensitivity test, 29 Nov 2026).
+    // Uses the reactions that carry a buy chance (a run can mix replies with and without one).
+    let eClick = 0, eBuy = 0;
+    for (const r of rs) {
+      if (!hasChances(r) || !isNum(r.p_buy)) continue;
+      const c = wt(r) * Number(r.p_stop) * Number(r.p_hold) * Number(r.p_click);
+      eClick += c;
+      eBuy += c * Number(r.p_buy);
+    }
+    buy = eClick ? eBuy / eClick : 0;
+    buySource = "chance";
   } else {
     // Fallback when the text-similarity step was unavailable: share of clickers who bought.
     const den = sum(clicked);
@@ -317,6 +336,7 @@ export function collapseByPerson<T extends ScoredReaction & { persona_id: string
       p_stop: mean((r) => r.p_stop),
       p_hold: mean((r) => r.p_hold),
       p_click: mean((r) => r.p_click),
+      p_buy: mean((r) => r.p_buy),
     });
   }
   return out;

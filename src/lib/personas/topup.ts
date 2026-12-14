@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { GENERATE_BATCH, GENERATE_CALLS_PER_STEP, PRESETS, VERSIONS } from "@/lib/config";
+import { GENERATE_BATCH, GENERATE_CALLS_PER_STEP, GENERATION_ON, PRESETS, VERSIONS } from "@/lib/config";
+import { SECTOR_RELEVANT_SHARE, isSector, isSectorRelevant } from "./sectors";
 import { matchesTarget, type AudiencePersona, type Target } from "@/lib/engine/audience";
 import { buildPersonas } from "./builder";
 
@@ -29,6 +30,7 @@ function istHour() {
  */
 export async function nightlyTopUpTick() {
   if (TOPUP_OFF) return { skipped: "top-up switched off (PERFX_TOPUP_OFF)" };
+  if (!GENERATION_ON) return { skipped: "persona generation off (PERFX_GENERATE)" };
   const h = istHour();
   const db = createAdminClient();
   // "seed:" rows build the starter pool straight away; everything else waits for the night window
@@ -49,7 +51,7 @@ export async function nightlyTopUpTick() {
     const target = d.target as Target;
     // Industry seed (e.g. "seed:re-open") builds the whole starter pool; other segments a Deep run's worth
     const isIndustrySeed = Boolean(target.industry) && String(d.segment_key).startsWith("seed:");
-    const want = isIndustrySeed ? RE_SEED_SIZE : target.customer_type === "b2b" ? PRESETS.deep.agentsB2b : PRESETS.deep.agents;
+    let want = isIndustrySeed ? RE_SEED_SIZE : target.customer_type === "b2b" ? PRESETS.deep.agentsB2b : PRESETS.deep.agents;
     let have: number;
     if (isIndustrySeed) {
       // Count the industry pool in the database. Loading a mixed batch and counting in code
@@ -58,11 +60,15 @@ export async function nightlyTopUpTick() {
       if (error) continue; // can't count = don't build
       have = count ?? 0;
     } else {
-      let q = db.from("personas").select("id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status, industry_pool").eq("set_version", VERSIONS.personaSet).eq("persona_type", target.customer_type ?? "b2c").in("pool_status", ["provisional", "active"]);
+      let q = db.from("personas").select("id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, profile, shopping, summary, relevant_sectors, persona_type, pool_status, industry_pool").eq("set_version", VERSIONS.personaSet).eq("persona_type", target.customer_type ?? "b2c").in("pool_status", ["provisional", "active"]);
       q = target.industry ? q.eq("industry_pool", target.industry) : q.is("industry_pool", null);
       const { data: pool, error } = await q.limit(1000);
       if (error) continue;
-      have = ((pool ?? []) as AudiencePersona[]).filter((p) => matchesTarget(p, target)).length;
+      const inTarget = ((pool ?? []) as AudiencePersona[]).filter((p) => matchesTarget(p, target));
+      // Sector segments: count the people relevant to the sector, and want the sector share of a Deep run
+      const sector = isSector(target.sector) ? target.sector : null;
+      have = sector ? inTarget.filter((p) => isSectorRelevant(p, sector)).length : inTarget.length;
+      if (sector) want = Math.round(want * SECTOR_RELEVANT_SHARE);
     }
     if (have >= want) {
       await db.from("segment_demand").update({ last_topped_up_at: new Date().toISOString() }).eq("segment_key", d.segment_key);

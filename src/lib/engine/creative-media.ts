@@ -70,12 +70,38 @@ export async function loadCreativeMedia(c: CreativeRow): Promise<CreativeMedia> 
   return { blocks: [], note: null, transcript };
 }
 
+/**
+ * Per-server-instance cache of loaded media (8 Dec 2026). Every step used to re-download and re-encode the same
+ * images from storage; a run has ~50 steps. The key includes the file path, frames and transcript, so an edited
+ * creative is read again. Failed loads (no blocks) are not cached, so a transient storage error retries next step.
+ */
+const MEDIA_TTL_MS = 10 * 60_000;
+const MEDIA_CACHE_MAX = 60;
+const mediaCache = new Map<string, { at: number; media: CreativeMedia }>();
+
+function mediaKey(c: CreativeRow) {
+  return [c.id, c.kind, c.file_path ?? "", JSON.stringify(c.frames ?? []), c.transcript ?? ""].join("|");
+}
+
 /** Loads media for several creatives at once (one storage read per file, shared by every persona call in a step). */
 export async function loadMediaFor(creativeIds: string[]) {
   const out = new Map<string, CreativeMedia>();
   const ids = [...new Set(creativeIds.filter(Boolean))];
   if (!ids.length) return out;
-  const { data } = await createAdminClient().from("creatives").select("*").in("id", ids);
-  await Promise.all(((data ?? []) as CreativeRow[]).map(async (c) => out.set(c.id, await loadCreativeMedia(c))));
+  const { data } = await createAdminClient().from("creatives").select("*").in("id", ids); // "*": frames / transcript may not exist before migration 0017
+  const now = Date.now();
+  await Promise.all(
+    ((data ?? []) as CreativeRow[]).map(async (c) => {
+      const key = mediaKey(c);
+      const hit = mediaCache.get(key);
+      if (hit && now - hit.at < MEDIA_TTL_MS) return out.set(c.id, hit.media);
+      const media = await loadCreativeMedia(c);
+      if (media.blocks.length) {
+        if (mediaCache.size >= MEDIA_CACHE_MAX) mediaCache.delete(mediaCache.keys().next().value as string); // oldest first
+        mediaCache.set(key, { at: now, media });
+      }
+      out.set(c.id, media);
+    }),
+  );
   return out;
 }

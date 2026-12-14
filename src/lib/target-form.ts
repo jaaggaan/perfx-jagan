@@ -1,6 +1,7 @@
 import { META_INTERESTS } from "@/lib/personas/schema";
 import type { Target } from "@/lib/engine/audience";
 import { RE_POOL } from "@/lib/personas/re-skeleton";
+import { isSector } from "@/lib/personas/sectors";
 
 /** Reads the ideal-customer fields (TargetFields) from a form. */
 export function targetFromForm(formData: FormData): Target {
@@ -11,8 +12,18 @@ export function targetFromForm(formData: FormData): Target {
   const list = (k: string, max = 10) => formData.getAll(k).map(String).filter(Boolean).slice(0, max);
   return {
     customer_type: formData.get("customer_type") === "b2b" ? "b2b" : "b2c",
-    // Industry pool (B2C only): people in the market for property
-    industry: formData.get("customer_type") !== "b2b" && formData.get("audience_pool") === RE_POOL ? RE_POOL : undefined,
+    // One "Industry" dropdown (B2C only) picks either the real-estate pool, a sector within the general pool,
+    // "none" of those, or "auto" (detect from the ad; may resolve to either). See resolveIndustry/resolveSector.
+    industry: (() => {
+      if (formData.get("customer_type") === "b2b") return undefined;
+      const v = String(formData.get("industry_type") ?? "auto");
+      return v === "auto" ? "auto" : v === RE_POOL ? RE_POOL : "none";
+    })(),
+    sector: (() => {
+      if (formData.get("customer_type") === "b2b") return undefined;
+      const v = String(formData.get("industry_type") ?? "auto");
+      return v === "auto" ? "auto" : isSector(v) ? v : "none";
+    })(),
     // Meta location targeting = where people live (city, state, "India", a country or "NRI")
     locations: String(formData.get("locations") ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 12),
     age_min: num("age_min"),

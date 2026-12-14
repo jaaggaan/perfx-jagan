@@ -12,6 +12,10 @@ export const MODELS = {
   tagging: process.env.PERFX_TAGGING_MODEL ?? "claude-haiku-5-5",
   diagnosis: process.env.PERFX_DIAGNOSIS_MODEL ?? "claude-haiku-5-5",
   ask: process.env.PERFX_ASK_MODEL ?? "claude-haiku-5-5",
+  /** Ad card: written once per ad, so a stronger vision model is worth it (about ₹1–2 per ad). */
+  adCard: process.env.PERFX_ADCARD_MODEL ?? "claude-sonnet-5-5",
+  /** Nature cards: one short card per person, written once. */
+  nature: process.env.PERFX_NATURE_MODEL ?? "claude-haiku-5-5",
 } as const;
 
 export const PRICES_USD_PER_MTOK: Record<string, { input: number; output: number }> = {
@@ -26,8 +30,8 @@ export function costInr(model: string, inputTokens: number, outputTokens: number
 
 /** Version tags stored on every run (gym-ready: runs stay comparable over time). */
 export const VERSIONS = {
-  engine: "engine-0.7", // 0.7 (1 Dec 2026): the audience is told the brand's products and price range (read from its website or typed in). 0.6 (18 Nov 2026): 0–100 chances per stage (scoring 0.3); Deep = 2 answers per person, averaged. 0.5 (18 Nov 2026): audience sees ad images / video frames; stage questions (noticed first, understood, doubt). 0.4: audience targeting, campaign types, repeat views
-  reactionPrompt: "react-0.7",
+  engine: "engine-0.9", // 0.9 (9 Dec 2026): hybrid engine (ad card + nature cards, 8 people per call for the card group, 10% anchors see the image, drift check), certainty floor (Quick/Deep add people until the winner wins ≥50% of re-draws). 0.8: 0.8 (8 Dec 2026): click / cart / buy outcomes drawn (seeded) from each person's stated chances instead of the model's yes/no; parallel step workers, sector layer (sector pick, sector answers, sector build), origin-scoped cron. 0.7 (1 Dec 2026): the audience is told the brand's products and price range (read from its website or typed in). 0.6 (18 Nov 2026): 0–100 chances per stage (scoring 0.3); Deep = 2 answers per person, averaged. 0.5 (18 Nov 2026): audience sees ad images / video frames; stage questions (noticed first, understood, doubt). 0.4: audience targeting, campaign types, repeat views
+  reactionPrompt: "react-0.9", // 0.9 (9 Dec 2026): card variant (ad described in words, several people per call, judged independently). 0.8: 0.8 (8 Dec 2026): adds buy_chance (0–100, IF they tapped), the buy-stage fallback when SSR embeddings are unavailable; when the image is attached, the tagger's judgement tags (clutter, contrast, hook…) are no longer shown to the persona
   diagnosisPrompt: "diag-0.2",
   askPrompt: "ask-0.1",
   copyPrompt: "copy-0.1",
@@ -38,6 +42,9 @@ export const VERSIONS = {
   generatePrompt: "gen-0.1",
   // Real-estate pool (4 Dec 2026): builder RE question set + "property:" lines in personaLine for RE personas only
   rePool: "re-0.1",
+  // Hybrid engine (9 Dec 2026): ad described once (ad card), person described once (nature card)
+  adCard: "adcard-0.1",
+  nature: "nature-0.1",
   personaSet: process.env.PERFX_PERSONA_SET ?? "test-v2",
 } as const;
 
@@ -57,14 +64,40 @@ export const AUTO = { step: 200, stepB2b: 100, max: 1000, maxB2b: 500, winTarget
 
 /** Personas per AI call. 1 = each persona judged alone (more independent, ~2× cost vs 10 per call). Decided 15 Nov 2026. */
 export const PERSONA_BATCH_SIZE = 1;
+
+/**
+ * Hybrid engine (9 Dec 2026). Most people react to the ad card (a written description of the ad made once) in
+ * batches of CARD_BATCH_SIZE; a seeded ANCHOR_SHARE still see the real image one at a time (the old path), and
+ * the two groups are compared per ad (drift check). Set PERFX_HYBRID=off to go back to image-per-person. 🔴
+ */
+export const HYBRID_ON = process.env.PERFX_HYBRID !== "off";
+export const ANCHOR_SHARE = Number(process.env.PERFX_ANCHOR_SHARE ?? 0.1);
+export const CARD_BATCH_SIZE = Number(process.env.PERFX_CARD_BATCH ?? 8);
+/** Card vs anchor: relative gap on a stage above which an ad is flagged as drifting. 🔴 starting value */
+export const DRIFT_TOLERANCE = 0.3;
+/** Quick / Deep: add people until the winner wins at least this share of re-draws (or the cap is hit). */
+export const MIN_WIN_CHANCE = 0.5;
 export const DEFAULT_COST_CAP_INR = 500;
 /** Minimum ads per simulation. Was 10; lowered to 2 on 16 Nov 2026 so small A/B tests (2–3 ads) can run. Flagged for founder review. */
 export const OPTIONS_MIN = 2;
 /** Follow-up questions to the audience per simulation. */
 export const MAX_QUESTIONS_PER_SIM = 5;
 export const OPTIONS_MAX = 30;
-/** How many LLM calls one /step request runs in parallel. */
+/**
+ * How many LLM calls one /step request runs in parallel. The open run page runs several /step requests at once
+ * (NEXT_PUBLIC_PERFX_STEP_WORKERS, default 4), so up to workers × this many calls are in flight: keep that
+ * within the Anthropic account's rate limit (429s are retried, but they slow the run down).
+ */
 export const STEP_CONCURRENCY = Number(process.env.PERFX_STEP_CONCURRENCY ?? 20);
+
+/**
+ * Which deployment started a run ("prod" unless PERFX_RUN_ORIGIN is set, e.g. "local" in .env.local).
+ * Stored on the run; the background cron only steps runs with its own origin, because local dev and
+ * production share one database but may run different code (8 Dec 2026).
+ */
+export function runOrigin() {
+  return process.env.PERFX_RUN_ORIGIN?.trim() || "prod";
+}
 
 export const GOALS = {
   pick_winner: "Pick the winner",
@@ -129,6 +162,12 @@ export type CampaignType = keyof typeof CAMPAIGN_TYPES;
 export const GENERATE_BATCH = 3; // personas per generate call (keeps each call well under the 60 s function limit)
 export const GENERATE_CALLS_PER_STEP = 12;
 export const MAX_GENERATED_PER_RUN = 400;
+/**
+ * Founder, 10 Dec 2026: no new personas for now — runs use the people we already have. A run whose exact audience
+ * is short takes the rest from the general pool instead of building, and the nightly top-up stays idle.
+ * Set PERFX_GENERATE=on to build again.
+ */
+export const GENERATION_ON = process.env.PERFX_GENERATE === "on";
 
 /** Security limits (15 Nov 2026, Claude's call — flagged for review). */
 export const SHARE_LINK_DAYS = 30;
@@ -148,16 +187,27 @@ export function costCapFor(nAds: number) {
 
 /** ₹ per persona call: ₹0.05 measured on text ads (18 Nov); with images / video frames assumed 1.5× until B10 measures it. 🔴 */
 export const INR_PER_CALL = { text: 0.05, media: 0.075 } as const;
+/** Hybrid engine: one card-group reaction (8 people share the system prompt and ad card). 🔴 estimate, measure on sim_jobs */
+export const INR_PER_CARD_REACTION = 0.025;
+
+/** Average ₹ per person per ad: anchors cost like before, the card group much less. */
+function perReaction(media: boolean | undefined) {
+  const old = media ? INR_PER_CALL.media : INR_PER_CALL.text;
+  return HYBRID_ON ? ANCHOR_SHARE * old + (1 - ANCHOR_SHARE) * INR_PER_CARD_REACTION : old;
+}
 /** Why + fix note per ad (one Haiku call). 🔴 */
 export const INR_PER_DIAGNOSIS = 0.5;
+/** Ad card: one stronger vision call per ad, once (reused across runs). 🔴 */
+export const INR_PER_AD_CARD = 1.5;
 
 /** Expected AI cost of a run, shown before it starts. Auto starts at the normal size and can grow to AUTO.max. */
 export function estimateCost(nAds: number, preset: PresetKey, opts: { b2b?: boolean; media?: boolean } = {}) {
   const p = PRESETS[preset] ?? PRESETS.quick;
-  const per = opts.media ? INR_PER_CALL.media : INR_PER_CALL.text;
+  const per = perReaction(opts.media);
   const agents = opts.b2b ? p.agentsB2b : p.agents;
-  const low = nAds * agents * p.runs * per + nAds * INR_PER_DIAGNOSIS;
-  const maxAgents = preset === "auto" ? (opts.b2b ? AUTO.maxB2b : AUTO.max) : agents;
+  const low = nAds * agents * p.runs * per + nAds * INR_PER_DIAGNOSIS + nAds * INR_PER_AD_CARD;
+  // Auto grows to its max; Quick / Deep can also add people until the winner wins at least half the re-draws
+  const maxAgents = opts.b2b ? AUTO.maxB2b : AUTO.max;
   const cap = costCapFor(nAds);
   const high = Math.min(cap, nAds * maxAgents * p.runs * per + nAds * INR_PER_DIAGNOSIS);
   return { low: Math.min(low, cap), high, cap };

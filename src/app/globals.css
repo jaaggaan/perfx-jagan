@@ -1,16 +1,27 @@
 @import "tailwindcss";
 
 /*
- * PerfX themes. The app is dark only: <html> always has data-theme="dark". The light
- * palette under :root is the base the dark block overrides.
+ * PerfX themes. Since 9 Dec 2026 everything uses the Stitch theme: <html> has data-theme="stitch"
+ * (website, sign-in and app). The light palette under :root is the base; the dark block is kept for
+ * any panel that opts back in with data-theme="dark".
  * Every colour utility (stone / indigo / emerald / amber / red scales, plus the PerfX
  * tokens below) reads a CSS variable, so one class works in both themes.
  */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Per theme: the website uses Geist, the app theme ("stitch") Hanken Grotesk / Outfit / JetBrains Mono */
+  --font-sans: var(--f-sans);
+  --font-mono: var(--f-mono);
+  --font-display: var(--f-display);
+
+  /* Reaction states, same meaning everywhere (swarm, counters, quotes): stopped / clicked / would buy */
+  --color-stop: var(--c-stop);
+  --color-stop-soft: var(--c-stop-soft);
+  --color-click: var(--c-click);
+  --color-click-soft: var(--c-click-soft);
+  --color-buy: var(--c-buy);
+  --color-buy-soft: var(--c-buy-soft);
 
   --color-ground: var(--c-ground);
   --color-panel: var(--c-panel);
@@ -79,6 +90,15 @@
 /* ---------- Light (default) ---------- */
 :root {
   color-scheme: light;
+  --f-sans: var(--font-geist-sans);
+  --f-mono: var(--font-geist-mono);
+  --f-display: var(--font-geist-sans);
+  --c-stop: #0e7490;
+  --c-stop-soft: rgb(14 165 198 / 0.12);
+  --c-click: #5b47d6;
+  --c-click-soft: rgb(109 90 230 / 0.12);
+  --c-buy: #4d7c0f;
+  --c-buy-soft: rgb(101 163 13 / 0.12);
   --logo-x: #6d5ae6;
   --c-ground: #f6f6f9;
   --c-panel: #ffffff;
@@ -161,6 +181,12 @@
 /* ---------- Dark ---------- */
 [data-theme="dark"] {
   color-scheme: dark;
+  --c-stop: #7fe7ff;
+  --c-stop-soft: rgb(61 220 255 / 0.12);
+  --c-click: #b4a9ff;
+  --c-click-soft: rgb(139 123 255 / 0.14);
+  --c-buy: #cff79a;
+  --c-buy-soft: rgb(182 243 106 / 0.12);
   --logo-x: #a99cff;
   --c-ground: #06070a;
   --c-panel: #0d0f15;
@@ -237,6 +263,135 @@
   --s-stop: #3ddcff;
   --s-click: #8b7bff;
   --s-buy: #b6f36a;
+}
+
+/* ---------- App theme: Stitch (light, 9 Dec 2026) ----------
+ * Set on <html> (src/app/layout.tsx). Same tokens as above, so every page picks it up: lavender ground,
+ * white cards, blue primary (#014AE5), orange for clicks, teal for "would buy".
+ */
+[data-theme="stitch"] {
+  color-scheme: light;
+  --f-sans: var(--font-hanken), var(--font-geist-sans), sans-serif;
+  --f-mono: var(--font-jetbrains), var(--font-geist-mono), monospace;
+  --f-display: var(--font-outfit), var(--font-geist-sans), sans-serif;
+  --logo-x: #014ae5;
+  --c-ground: #f8f5ff;
+  --c-panel: #ffffff;
+  --c-sidebar: #f2efff;
+  --c-surface: #ffffff;
+  --c-line: #dbd9ff;
+  --c-line-strong: #c3c2f2;
+  --c-fg: #2a2b51;
+  --c-muted: #42436b;
+  --c-faint: #5a5b84;
+  --c-ink: #ffffff;
+
+  --c-cyan: #014ae5;
+  --c-violet: #0039b5;
+  --c-lime: #006b5f;
+  --c-cyan-ink: #014ae5;
+  --c-violet-ink: #0039b5;
+  --c-lime-ink: #006b5f;
+
+  --c-stop: #014ae5;
+  --c-stop-soft: #dce1ff;
+  --c-click: #a83900;
+  --c-click-soft: #ffdbcf;
+  --c-buy: #006b5f;
+  --c-buy-soft: #8df5e4;
+
+  --c-stone-50: #f7f5ff;
+  --c-stone-100: #f2efff;
+  --c-stone-200: #e8e6ff;
+  --c-stone-300: #dbd9ff;
+  --c-stone-400: #5a5b84;
+  --c-stone-500: #4e4f78;
+  --c-stone-600: #42436b;
+  --c-stone-700: #36375e;
+  --c-stone-800: #2f3057;
+  --c-stone-900: #2a2b51;
+
+  --c-indigo-50: #eef0ff;
+  --c-indigo-100: #dce1ff;
+  --c-indigo-200: #c3ccff;
+  --c-indigo-300: #9db0ff;
+  --c-indigo-400: #6f8bff;
+  --c-indigo-500: #2f63f0;
+  --c-indigo-600: #014ae5;
+  --c-indigo-700: #0039b5;
+  --c-indigo-900: #001551;
+
+  --c-emerald-50: #e3fbf6;
+  --c-emerald-300: #8df5e4;
+  --c-emerald-500: #00897a;
+  --c-emerald-600: #006b5f;
+  --c-emerald-700: #006b5f;
+  --c-emerald-800: #00524a;
+  --c-emerald-900: #00201c;
+
+  --c-amber-50: #fff1eb;
+  --c-amber-100: #ffdbcf;
+  --c-amber-300: #ffb599;
+  --c-amber-700: #a83900;
+  --c-amber-800: #8a2f00;
+  --c-amber-900: #380d00;
+
+  --c-red-50: #fff0f1;
+  --c-red-200: #ffdadc;
+  --c-red-400: #e0506f;
+  --c-red-600: #b41340;
+  --c-red-700: #b41340;
+  --c-red-800: #8e0f33;
+
+  --glass-bg: #ffffff;
+  --glass-border: #c3c2f2;
+  --glass-shadow: none;
+  --aurora-a: transparent;
+  --aurora-b: transparent;
+  --primary-a: #014ae5;
+  --primary-b: #014ae5;
+  --primary-fg: #ffffff;
+
+  --s-wait: #c3c2f2;
+  --s-past: #9c9dc4;
+  --s-stop: #014ae5;
+  --s-click: #a83900;
+  --s-buy: #006b5f;
+
+  background: var(--c-ground);
+  color: var(--c-fg);
+  font-family: var(--f-sans);
+}
+[data-theme="stitch"] :where(h1, h2, h3) {
+  font-family: var(--f-display);
+}
+[data-theme="stitch"] .btn-primary {
+  box-shadow: none;
+  transition: background-color 100ms ease-out;
+}
+[data-theme="stitch"] .btn-primary:hover {
+  filter: none;
+  background: #0039b5;
+}
+[data-theme="stitch"] .glass.lift::before {
+  background: #014ae5;
+}
+[data-theme="stitch"] .glass.lift:hover {
+  box-shadow: 0 12px 28px -20px rgb(1 74 229 / 0.45);
+}
+[data-theme="stitch"] .eyebrow {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.3px;
+  text-transform: none;
+  font-weight: 600;
+  color: var(--c-faint);
+}
+[data-theme="stitch"] .input {
+  border-radius: 8px;
+}
+[data-theme="stitch"] ::selection {
+  background: #dce1ff;
 }
 
 body {

@@ -2,25 +2,48 @@ import Link from "next/link";
 import { PersonaSwarm } from "@/components/persona-swarm";
 import type { ReactNode } from "react";
 
-export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, eyebrow, titleAside }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode; titleAside?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         {eyebrow ? <div className="eyebrow mb-2">{eyebrow}</div> : null}
-        <h1 className="text-3xl font-semibold tracking-[-0.03em] text-stone-900">{title}</h1>
-        {subtitle ? <div className="mt-2 text-[15px] text-stone-500">{subtitle}</div> : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-[28px] font-semibold leading-[34px] tracking-[-0.25px] text-fg">{title}</h1>
+          {titleAside}
+        </div>
+        {subtitle ? <div className="mt-1.5 text-sm text-muted">{subtitle}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
   );
 }
 
+/** A trail of links (e.g. "Simulations / Acme / Run 01"). Pass as PageHeader's `eyebrow`. The last crumb is plain text. */
+export function Breadcrumbs({ trail }: { trail: { label: string; href?: string }[] }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {trail.map((c, i) => (
+        <span key={i} className="inline-flex items-center gap-1.5">
+          {i > 0 ? <span className="text-faint">/</span> : null}
+          {c.href ? (
+            <Link href={c.href} className="text-indigo-600 hover:underline">
+              {c.label}
+            </Link>
+          ) : (
+            <span>{c.label}</span>
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function Card({ title, children, actions, className = "" }: { title?: ReactNode; children: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <section className={`glass rounded-2xl ${className}`}>
+    <section className={`glass rounded-xl ${className}`}>
       {title ? (
         <div className="flex items-center justify-between gap-3 px-5 pt-5">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-stone-900">{title}</h2>
+          <h2 className="font-display text-lg font-semibold text-fg">{title}</h2>
           {actions}
         </div>
       ) : null}
@@ -37,7 +60,7 @@ export function ReportButton({ simulationId, size = "md", label = "Detailed repo
   return (
     <Link
       href={`/simulations/${simulationId}/report`}
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl transition ${buttonStyles.report} ${size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm"}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg transition-colors duration-100 ${buttonStyles.report} ${size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm"}`}
     >
       <svg viewBox="0 0 24 24" width={size === "sm" ? 13 : 15} height={size === "sm" ? 13 : 15} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
       {label}
@@ -47,7 +70,7 @@ export function ReportButton({ simulationId, size = "md", label = "Detailed repo
 
 export function LinkButton({ href, children, variant = "primary" }: { href: string; children: ReactNode; variant?: keyof typeof buttonStyles }) {
   return (
-    <Link href={href} className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm transition ${buttonStyles[variant]}`}>
+    <Link href={href} className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${buttonStyles[variant]}`}>
       {children}
     </Link>
   );
@@ -77,8 +100,8 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 
 export function DemoBanner({ children }: { children?: ReactNode }) {
   return (
-    <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-sky-400/30 bg-sky-400/5 px-4 py-3 text-sm text-muted">
-      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sky-400" aria-hidden="true" />
+    <div role="status" className="mb-4 flex items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-100 px-4 py-3 text-sm text-indigo-900">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" className="mt-px shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
       <span>{children ?? "Simulated predictions, still being checked against live results. Use them to shortlist ads, then confirm the winner with a small live test."}</span>
     </div>
   );
@@ -100,7 +123,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="glass lift rounded-2xl p-5">
+    <div className="glass lift rounded-xl p-5">
       <div className="eyebrow">{label}</div>
       <div className="mt-2 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-stone-900">{value}</div>
       {hint ? <div className="mt-1.5 text-xs text-stone-400">{hint}</div> : null}
@@ -155,7 +178,7 @@ export function BarList({ rows, max, format }: { rows: { label: ReactNode; value
             <span className="ml-auto font-mono">{format ? format(r.value) : r.value}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-stone-200">
-            <div className={`h-full rounded-full ${i === 0 ? "bg-gradient-to-r from-violet to-lime" : "bg-gradient-to-r from-cyan to-violet"}`} style={{ width: `${Math.max(3, (r.value / top) * 100)}%` }} />
+            <div className={`h-full rounded-full ${i === 0 ? "bg-indigo-600" : "bg-indigo-300"}`} style={{ width: `${Math.max(3, (r.value / top) * 100)}%` }} />
           </div>
         </li>
       ))}

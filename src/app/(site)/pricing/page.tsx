@@ -40,11 +40,11 @@ export default function PricingPage() {
   return (
     <>
       <section className="mx-auto max-w-6xl px-5 pb-4 pt-16 text-center">
-        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
+        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#014ae5]">
           Pricing
         </span>
         <h1 data-hero className="mx-auto mt-4 max-w-3xl text-[40px] font-semibold leading-[1.05] tracking-[-0.028em] md:text-[54px]">
-          Pay for <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">winners.</span>
+          Pay for <span className="text-indigo-600">winners.</span>
         </h1>
         <p data-hero className="mx-auto mt-5 max-w-2xl text-[17px] leading-relaxed text-muted">
           Invite-only early access. We set each plan up with you.

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Badge, Card, date } from "@/components/ui";
-import { PASS, PREDICTOR_LABEL, combineScores, groupingOf, missPatterns, scoreFromMeta, type BacktestMeta } from "@/lib/backtest";
+import { ACCURACY_GOAL, PASS, PREDICTOR_LABEL, combineScores, groupingOf, missPatterns, scoreFromMeta, type BacktestMeta } from "@/lib/backtest";
 import { MissPatterns } from "@/components/miss-patterns";
 import { CATEGORICAL_TAG_KEYS } from "@/lib/tags";
 
@@ -149,7 +149,7 @@ export async function AdminAccuracy() {
               <K label="Our #1 was the real #1" value={pooled.byPredictor.perfx.topSets ? `${pooled.byPredictor.perfx.topHits} of ${pooled.byPredictor.perfx.topSets}` : "–"} hint={`random ${fmt(pooled.randomTop)}`} />
               <K label="Progress to proof" value={`${pooled.totalPairs} / ${PASS.minPairs}`} hint={`matchups · ${pooled.groups.length}/${PASS.minSets} ad sets · ${pooledBrands}/${PASS.minBrands} brands`} />
             </div>
-            <p className="mt-3 text-xs text-faint">Pass bar: PerfX ≥ {PASS.pairwise * 100}% with the low end of its range above 50%, and {PASS.overPlainAi * 100}+ points above plain AI, on {PASS.minPairs}+ matchups from {PASS.minSets}+ ad sets across {PASS.minBrands}+ brands. An ad set used in two back-tests counts twice.</p>
+            <p className="mt-3 text-xs text-faint"><strong>Goal: {ACCURACY_GOAL * 100}% of matchups right.</strong> Pass bar: PerfX ≥ {PASS.pairwise * 100}% with the low end of its range above 50%, and {PASS.overPlainAi * 100}+ points above plain AI, on {PASS.minPairs}+ matchups from {PASS.minSets}+ ad sets across {PASS.minBrands}+ brands. An ad set used in two back-tests counts twice.</p>
           </>
         ) : (
           <p className="text-sm text-muted">No scored matchups yet. Run a back-test from the Back-test tab.</p>

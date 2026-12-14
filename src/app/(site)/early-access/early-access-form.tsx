@@ -34,7 +34,7 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
           Your email is confirmed and your letter of intent is signed. {backtest ? "We'll reply soon to set up the back-test on your previous ads." : "We'll be in touch."}
           {state.emailed ? " A copy of your letter is in your inbox." : ""}
         </p>
-        <Link href="/" className="mt-5 inline-block text-[14px] font-medium text-[#a99cff]">
+        <Link href="/" className="mt-5 inline-block text-[14px] font-medium text-[#014ae5]">
           ← Back to the site
         </Link>
       </div>
@@ -66,7 +66,7 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
           <span className="label">Work email</span>
           <div className="flex gap-2">
             <input name="email" type="email" required maxLength={200} autoComplete="email" placeholder="you@brand.com" value={f.email} onChange={on("email")} className="input h-11" aria-label="Work email" />
-            <button type="button" onClick={sendCode} disabled={sending || !f.email.includes("@")} className="h-11 shrink-0 rounded-xl border border-[#a99cff]/60 px-3 text-[13px] font-medium text-[#c9c1ff] hover:bg-[#a99cff]/10 disabled:opacity-50">
+            <button type="button" onClick={sendCode} disabled={sending || !f.email.includes("@")} className="h-11 shrink-0 rounded-xl border border-[#014ae5]/60 px-3 text-[13px] font-medium text-[#0039b5] hover:bg-[#014ae5]/10 disabled:opacity-50">
               {sending ? "Sending…" : sentTo ? "Resend" : "Send code"}
             </button>
           </div>
@@ -82,7 +82,7 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
         <label className="sm:col-span-2">
           <span className="label">6-digit code (press Send code next to your email)</span>
           <input name="code" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" placeholder="123456" className="input h-11 tracking-[0.3em] placeholder:tracking-normal" />
-          {codeMsg ? <span className={`mt-1 block text-[12.5px] ${codeMsg.ok ? "text-[#b6f36a]" : "text-red-400"}`}>{codeMsg.text}</span> : null}
+          {codeMsg ? <span className={`mt-1 block text-[12.5px] ${codeMsg.ok ? "text-[#006b5f]" : "text-red-600"}`}>{codeMsg.text}</span> : null}
           {sentTo && f.email.trim().toLowerCase() !== sentTo ? <span className="mt-1 block text-[12.5px] text-amber-300">You changed your email. Press Send code again.</span> : null}
         </label>
         <label className="sm:col-span-2">
@@ -166,13 +166,13 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
 
       <div>
         <span className="label">Your letter of intent (non-binding; pricing is discussed separately)</span>
-        <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-black/30 p-4 font-sans text-[13px] leading-relaxed text-muted">{preview}</pre>
+        <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-stone-100 p-4 font-sans text-[13px] leading-relaxed text-muted">{preview}</pre>
       </div>
 
       <div className="flex flex-col gap-3">
         {CONSENTS.filter((c) => !c.backtestOnly || backtest).map((c) => (
           <label key={c.key} className="flex items-start gap-3 text-[13.5px] leading-snug text-muted">
-            <input type="checkbox" name={`consent_${c.key}`} required={c.required} className="mt-0.5 h-4 w-4 shrink-0 accent-[#a99cff]" />
+            <input type="checkbox" name={`consent_${c.key}`} required={c.required} className="mt-0.5 h-4 w-4 shrink-0 accent-[#014ae5]" />
             <span>
               {c.key === "authorised"
                 ? freelancer
@@ -201,7 +201,7 @@ export function EarlyAccessForm({ initialBacktest }: { initialBacktest: boolean 
 
       {/* Honeypot, hidden from people */}
       <input name="url_confirm" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
-      {state?.error ? <p className="text-sm text-red-400">{state.error}</p> : null}
+      {state?.error ? <p className="text-sm text-red-600">{state.error}</p> : null}
       <button disabled={pending} className="btn-primary h-12 rounded-xl text-[15px] font-semibold disabled:opacity-60">
         {pending ? "Sending…" : "Sign up for early access"}
       </button>

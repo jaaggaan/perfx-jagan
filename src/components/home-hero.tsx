@@ -5,8 +5,7 @@ import gsap from "gsap";
 import { PersonaSwarm } from "@/components/persona-swarm";
 
 /**
- * Home hero: an always-dark "simulation stage" with the persona swarm reacting on loop.
- * data-theme="dark" on the panel makes everything inside use the dark palette, even in light mode.
+ * Home hero: the "simulation stage" with the persona swarm reacting on loop (Stitch theme: white card, soft glows).
  */
 export function HomeHero({ brand, people, canRun, live }: { brand: string; people: number; canRun: boolean; live?: { id: string; name: string; pct: number } | null }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -22,35 +21,35 @@ export function HomeHero({ brand, people, canRun, live }: { brand: string; peopl
   }, []);
 
   return (
-    <section ref={ref} data-theme="dark" className="relative overflow-hidden rounded-3xl border border-line bg-[#07080c] text-fg shadow-[0_30px_80px_-40px_rgba(60,40,160,0.6)]">
-      <div data-orb className="pointer-events-none absolute -left-24 top-10 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(139,123,255,0.35),transparent_65%)] blur-2xl" aria-hidden="true" />
-      <div data-orb className="pointer-events-none absolute -right-10 -top-20 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgba(61,220,255,0.22),transparent_65%)] blur-2xl" aria-hidden="true" />
-      <div data-orb className="pointer-events-none absolute bottom-[-120px] right-1/3 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(182,243,106,0.14),transparent_65%)] blur-2xl" aria-hidden="true" />
+    <section ref={ref} className="relative overflow-hidden rounded-xl border border-line-strong bg-white text-fg">
+      <div data-orb className="pointer-events-none absolute -left-24 top-10 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(1,74,229,0.12),transparent_65%)] blur-2xl" aria-hidden="true" />
+      <div data-orb className="pointer-events-none absolute -right-10 -top-20 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgba(0,107,95,0.10),transparent_65%)] blur-2xl" aria-hidden="true" />
+      <div data-orb className="pointer-events-none absolute bottom-[-120px] right-1/3 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(168,57,0,0.06),transparent_65%)] blur-2xl" aria-hidden="true" />
 
       <div className="relative grid min-h-[360px] items-center gap-6 p-8 lg:grid-cols-[1.05fr_1fr] lg:p-10">
         <div className="flex flex-col gap-5">
-          <span data-rise className="eyebrow text-cyan-ink">
+          <span data-rise className="eyebrow">
             {brand} · simulated Indian audience
           </span>
-          <h2 data-rise className="max-w-xl text-4xl font-semibold leading-[1.05] tracking-[-0.035em] md:text-[44px]">
-            Know which ad wins <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">before you spend.</span>
+          <h2 data-rise className="max-w-xl font-display text-4xl font-bold leading-[1.08] tracking-[-0.5px] md:text-[44px]">
+            Know which ad wins <span className="text-indigo-600">before you spend.</span>
           </h2>
-          <p data-rise className="max-w-lg text-[15px] leading-relaxed text-muted">
+          <p data-rise className="max-w-lg text-base leading-relaxed text-muted">
             {people ? `${people.toLocaleString("en-IN")} simulated shoppers` : "Simulated shoppers"} scroll a real-looking feed, stop, watch, click and tell you why. You get a ranked report in minutes.
           </p>
           <div data-rise className="flex flex-wrap gap-3">
             {canRun ? (
-              <Link href="/simulations/new" className="btn-primary inline-flex h-11 items-center rounded-xl px-5 text-sm font-semibold">
+              <Link href="/simulations/new" className="btn-primary inline-flex h-11 items-center rounded-lg px-5 text-sm font-semibold">
                 Test new ads
               </Link>
             ) : null}
             {live ? (
-              <Link href={`/simulations/${live.id}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong px-5 text-sm hover:bg-stone-100">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-cyan shadow-[0_0_10px_var(--c-cyan)]" aria-hidden="true" />
+              <Link href={`/simulations/${live.id}`} className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-strong bg-white px-5 text-sm font-semibold hover:bg-stone-100">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-600" aria-hidden="true" />
                 Watch “{live.name}” · {live.pct}%
               </Link>
             ) : (
-              <Link href="/discovery" className="inline-flex h-11 items-center rounded-xl border border-line-strong px-5 text-sm hover:bg-stone-100">
+              <Link href="/discovery" className="inline-flex h-11 items-center rounded-lg border border-line-strong bg-white px-5 text-sm font-semibold hover:bg-stone-100">
                 See who you sell to
               </Link>
             )}

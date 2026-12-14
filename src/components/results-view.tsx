@@ -2,6 +2,7 @@ import { Thumb } from "@/components/thumb";
 import { Badge, pct } from "@/components/ui";
 import { weightsFor, type StageKey } from "@/lib/engine/scoring";
 import { describeTarget, type Target } from "@/lib/engine/audience";
+import { SECTORS, isSector } from "@/lib/personas/sectors";
 import { CAMPAIGN_TYPES } from "@/lib/config";
 import { hasSignal } from "@/lib/signal";
 
@@ -19,7 +20,7 @@ export type ResultRow = {
   win_chance: number | null;
   confidence: "high" | "medium" | "low" | null;
   stage_scores: Record<StageKey, number> | null;
-  buy_source: "ssr" | "ladder" | null;
+  buy_source: "ssr" | "chance" | "ladder" | null;
   intent_dist: number[] | null;
   stop_rate: number;
   watch_rate: number;
@@ -42,6 +43,8 @@ export type ResultRow = {
 
 /** 🔴 #1 must come out on top in at least this share of the 400 audience re-draws to be called a winner. */
 export const WIN_CALL = 0.8;
+/** Same as MIN_WIN_CHANCE in config.ts (kept here so this client file doesn't import server settings). */
+const MIN_WIN_CHANCE = 0.5;
 
 /**
  * Could the order between #1 and #2 flip with a different group of people?
@@ -78,6 +81,12 @@ export function scoreText(x: number | null | undefined) {
   return v < 20 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v).toString();
 }
 const n0 = scoreText;
+/** A neighbouring ad shows the same score ("12.8" and "12.8")? Then show two decimals so the order is visible. */
+function tieAwareScore(x: number | null | undefined, neighbours: (number | null | undefined)[]) {
+  const s = scoreText(x);
+  if (s === "–" || !neighbours.some((n) => n !== null && n !== undefined && scoreText(n) === s)) return s;
+  return Number(x).toFixed(2);
+}
 
 export function ScoringNote({ goal, internal = false }: { goal: string; internal?: boolean }) {
   const w = weightsFor(goal);
@@ -122,6 +131,7 @@ function StageBars({ s, goal, buySource }: { s: Record<StageKey, number> | null;
         );
       })}
       {buySource === "ladder" ? <p className="text-[10px] text-amber-700">Buy intent estimated from yes/no answers for this run.</p> : null}
+      {buySource === "chance" ? <p className="text-[10px] text-amber-700">Buy intent estimated from each viewer&apos;s stated chance to buy, not their own words.</p> : null}
     </div>
   );
 }
@@ -289,19 +299,53 @@ export function PickComparison({ results, labelOf, blindPickId, blindPickSkipped
   );
 }
 
+/** One-line verdict on who's ahead — shown above the findings list and anywhere else a quick summary helps. */
+export function pickSummaryText(results: ResultRow[], labelOf: (id: string) => string): string {
+  const top = results[0];
+  if (!top) return "No results yet.";
+  if (!hasSignal(results)) return "No clear winner yet — too few people reacted to call it.";
+  if (tooCloseToCall(results)) return results[1] ? `Too close to call between ${labelOf(top.option_id)} and ${labelOf(results[1].option_id)}.` : "Too close to call.";
+  const gap = results[1] ? Math.round(Number(top.score) - Number(results[1].score)) : null;
+  const winShare = top.win_chance !== null && top.win_chance !== undefined ? Math.round(Number(top.win_chance) * 100) : null;
+  return `${labelOf(top.option_id)} leads${gap !== null ? `, ${gap} points ahead of #2` : ""}${winShare !== null ? ` — wins ${winShare}% of re-runs` : ""}.`;
+}
+
+/** A single finding: which ad, the one-line verdict, and its stage bars. The Aaru-style summary unit — RankedGrid below it has the full detail. */
+export function FindingCard({ r, goal, labelOf }: { r: ResultRow; goal: string; labelOf: (id: string) => string }) {
+  const title = r.diagnosis?.verdict || r.top_reasons?.[0]?.text || `Ranked #${r.rank} of this run.`;
+  return (
+    <div className="rounded-xl border border-line bg-white p-4">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="font-mono text-xs text-faint">#{r.rank}</span>
+        <span className="text-sm font-semibold text-fg">{labelOf(r.option_id)}</span>
+      </div>
+      <p className="mb-3 text-sm leading-snug text-muted">{title}</p>
+      <StageBars s={r.stage_scores} goal={goal} buySource={r.buy_source} />
+    </div>
+  );
+}
+
 export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { results: ResultRow[]; goal: string; labelOf: (id: string) => string; thumbOf: (id: string) => ThumbInfo; blindPickId: string | null }) {
   const close = tooCloseToCall(results);
+  // Certainty floor (9 Dec 2026): runs add people until #1 wins at least half the re-draws. Still below that
+  // means the ads genuinely perform about the same for this audience: say so instead of crowning a winner.
+  const level = close && results[0]?.win_chance !== null && results[0]?.win_chance !== undefined && Number(results[0].win_chance) < MIN_WIN_CHANCE;
   return (
     <div className="space-y-4">
-    {close ? (
+    {level ? (
+      <p role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <strong>These ads perform about the same for this audience.</strong> Even after adding people, #1 came out on top in only {Math.round(Number(results[0].win_chance) * 100)}% of re-draws. Pick on other grounds (cost, brand fit), or test the top ads live.
+      </p>
+    ) : close ? (
       <p role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <strong>Too close to call between #1 and #2.</strong> #1 came out on top in fewer than {Math.round(WIN_CALL * 100)}% of re-draws of the audience, so a different group of people could flip the order. Test both live,
         or re-run with more people.
       </p>
     ) : null}
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 print:grid-cols-3">
-      {results.map((r) => {
+      {results.map((r, i) => {
         const t = thumbOf(r.option_id);
+        const shown = tieAwareScore(r.score, [results[i - 1]?.score, results[i + 1]?.score]);
         return (
           <div key={r.id} className={`break-inside-avoid rounded-2xl border p-4 ${r.rank === 1 ? "border-indigo-400 bg-indigo-50 shadow-[0_12px_40px_-18px_rgba(123,104,245,0.7)]" : "border-line bg-white"}`}>
             <div className="mb-3 flex items-center justify-between">
@@ -318,12 +362,12 @@ export function RankedGrid({ results, goal, labelOf, thumbOf, blindPickId }: { r
             <div className="relative">
               <Thumb url={t.url} kind={t.kind} name={t.name} />
               <div className="absolute right-2 top-2 rounded-full bg-ground/80 px-2.5 py-1 text-sm font-semibold tabular-nums shadow backdrop-blur" title="Overall score (0–100)">
-                {n0(r.score)}
+                {shown}
               </div>
             </div>
             <div className="mt-3 line-clamp-2 text-sm font-medium">{labelOf(r.option_id)}</div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-3xl font-semibold tracking-[-0.03em]">{n0(r.score)}</span>
+              <span className="text-3xl font-semibold tracking-[-0.03em]">{shown}</span>
               <span className="text-xs text-faint" title="Overall score from 0 to 100: stopping, watching, clicking and buying, weighted by the test's goal">/100 · range {n0(r.score_low)}–{n0(r.score_high)}</span>
               {r.win_chance ? <span className="ml-auto whitespace-nowrap text-xs text-indigo-700" title="How often this ad came first when we re-ran the result 400 times">wins {pct(r.win_chance, 0)} of re-runs</span> : null}
             </div>
@@ -422,7 +466,7 @@ const QUALITY: Record<string, { label: string; note: string }> = {
   new_audience: { label: "New audience · directional", note: "This audience was built mostly for this run. Treat results as directional until checked against real results." },
 };
 
-export function AudienceSummary({ sim, internal = false }: { internal?: boolean; sim: { campaign_type: string | null; target: Record<string, unknown> | null; audience_mix: Record<string, number> | null; agents_per_run: number; sample_size: number | null; matched_count: number | null; generated_count: number | null; audience_quality?: string | null } }) {
+export function AudienceSummary({ sim, internal = false }: { internal?: boolean; sim: { campaign_type: string | null; target: Record<string, unknown> | null; audience_mix: Record<string, number> | null; agents_per_run: number; sample_size: number | null; matched_count: number | null; generated_count: number | null; audience_quality?: string | null; context?: { sector_mix?: { sector: string; relevant: number; total: number }; card_drift?: { tolerance: number; anchor_n: number; card_n: number; same_top: boolean | null; per_ad: { option_id: string; gap: number; flagged: boolean }[] } } | null } }) {
   // Everyone is simulated, so brands don't see a matched-vs-newly-built split (founder, 18 Nov 2026). Team only.
   const q = internal && sim.audience_quality ? QUALITY[sim.audience_quality] : null;
   const mix = sim.audience_mix ?? {};
@@ -442,6 +486,20 @@ export function AudienceSummary({ sim, internal = false }: { internal?: boolean;
           <summary className="cursor-pointer select-none hover:text-fg">Details</summary>
           {q ? <p className="mt-1">{q.note}</p> : <p className="mt-1">Simulated people built from Indian population data to match your target.</p>}
           <p className="mt-1 font-mono">{sim.agents_per_run} people{internal ? ` · ${sim.generated_count ?? 0} built during this run · ${sim.matched_count ?? "–"} matched before` : ""}</p>
+          {sim.context?.sector_mix && isSector(sim.context.sector_mix.sector) ? (
+            <p className="mt-1">
+              {sim.context.sector_mix.relevant} of {sim.context.sector_mix.total} are {SECTORS[sim.context.sector_mix.sector].label.toLowerCase()} shoppers; the rest are from your wider target, as Meta also shows ads outside the category.
+            </p>
+          ) : null}
+          {internal && sim.context?.card_drift ? (
+            <p className="mt-1">
+              Team only · ad card check: {sim.context.card_drift.anchor_n}+ people saw the image, {sim.context.card_drift.card_n}+ read the card per ad.{" "}
+              {sim.context.card_drift.same_top === false ? "The two groups picked different top ads. " : sim.context.card_drift.same_top ? "Both groups picked the same top ad. " : ""}
+              {sim.context.card_drift.per_ad.filter((x) => x.flagged).length
+                ? `${sim.context.card_drift.per_ad.filter((x) => x.flagged).length} ad(s) differ by more than ${Math.round(sim.context.card_drift.tolerance * 100)}%: check their ad cards.`
+                : "No ad differs by more than the tolerance."}
+            </p>
+          ) : null}
         </details>
       </div>
     </div>

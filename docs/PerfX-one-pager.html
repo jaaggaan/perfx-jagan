@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>PerfX — Build Journey, One Pager</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #101a2e;
+    --panel-2: #0d1627;
+    --line: #22304a;
+    --text: #e8edf6;
+    --muted: #8fa0bd;
+    --accent: #ffd23f;
+    --accent2: #5fd9c5;
+    --red: #e5383b;
+    --green: #3ddc84;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: linear-gradient(180deg, #0a1120 0%, #0b1220 100%);
+    color: var(--text);
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    padding: 28px 36px 40px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--line); padding-bottom: 14px; margin-bottom: 20px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: 0.3px; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .date { color: var(--accent2); font-size: 13px; font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; margin-bottom: 18px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .card h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent2); margin: 0 0 10px; }
+  .card h3 { font-size: 13px; margin: 14px 0 6px; color: var(--text); }
+  .card p, .card li { font-size: 12.5px; line-height: 1.5; color: var(--muted); margin: 0 0 6px; }
+  .card ul { margin: 0; padding-left: 16px; }
+
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .problem, .solution {
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .problem { background: rgba(229,56,59,0.08); border: 1px solid rgba(229,56,59,0.35); color: #ffb4b4; }
+  .solution { background: rgba(61,220,132,0.08); border: 1px solid rgba(61,220,132,0.35); color: #b7f3cf; }
+  .problem b, .solution b { color: var(--text); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px; }
+
+  .diagram { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  .diagram h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent2); margin: 0 0 12px; }
+  svg { width: 100%; height: auto; display: block; }
+
+  .footer-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; text-align: center; }
+  .stat .n { font-size: 26px; font-weight: 800; color: var(--accent); }
+  .stat .l { font-size: 11px; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>PerfX — Where we started, what broke, what we fixed</h1>
+      <p>Ad-testing engine: simulate Meta's audience reacting to your ad creative before you spend on media.</p>
+    </div>
+    <div class="date">135 commits · through 9 Dec 2026</div>
+  </header>
+
+  <div class="diagram">
+    <h2>How a run works today</h2>
+    <svg viewBox="0 0 1180 300" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#5fd9c5" />
+        </marker>
+      </defs>
+      <!-- Stage boxes -->
+      <g font-family="Helvetica Neue" font-size="13" fill="#e8edf6">
+        <!-- 1 Upload -->
+        <rect x="10" y="40" width="150" height="90" rx="10" fill="#15213a" stroke="#22304a"/>
+        <text x="85" y="70" text-anchor="middle" font-weight="700">1. Ad uploaded</text>
+        <text x="85" y="90" text-anchor="middle" font-size="11" fill="#8fa0bd">Auto-tagged once</text>
+        <text x="85" y="106" text-anchor="middle" font-size="11" fill="#8fa0bd">+ "ad card" built</text>
+
+        <!-- 2 Classify -->
+        <rect x="195" y="40" width="170" height="90" rx="10" fill="#15213a" stroke="#22304a"/>
+        <text x="280" y="64" text-anchor="middle" font-weight="700">2. Auto-detect</text>
+        <text x="280" y="84" text-anchor="middle" font-size="11" fill="#8fa0bd">sector + pool from the</text>
+        <text x="280" y="100" text-anchor="middle" font-size="11" fill="#8fa0bd">ad's own text + brand</text>
+        <text x="280" y="116" text-anchor="middle" font-size="11" fill="#ffd23f">category (new, 9 Dec)</text>
+
+        <!-- 3 Match existing -->
+        <rect x="405" y="40" width="190" height="90" rx="10" fill="#15213a" stroke="#22304a"/>
+        <text x="500" y="64" text-anchor="middle" font-weight="700">3. Match existing people</text>
+        <text x="500" y="84" text-anchor="middle" font-size="11" fill="#8fa0bd">~3,060 general pool +</text>
+        <text x="500" y="100" text-anchor="middle" font-size="11" fill="#8fa0bd">~26,800 real-estate pool</text>
+        <text x="500" y="116" text-anchor="middle" font-size="11" fill="#8fa0bd">(sector-split Excel/DB)</text>
+
+        <!-- 4 Build if short -->
+        <rect x="635" y="40" width="170" height="90" rx="10" fill="#15213a" stroke="#22304a"/>
+        <text x="720" y="64" text-anchor="middle" font-weight="700">4. Build, only if short</text>
+        <text x="720" y="84" text-anchor="middle" font-size="11" fill="#8fa0bd">new synthetic people,</text>
+        <text x="720" y="100" text-anchor="middle" font-size="11" fill="#8fa0bd">capped per run / day</text>
+        <text x="720" y="116" text-anchor="middle" font-size="11" fill="#ffd23f">(fixed: was over-firing)</text>
+
+        <!-- 5 Hybrid reactions -->
+        <rect x="845" y="40" width="170" height="90" rx="10" fill="#15213a" stroke="#22304a"/>
+        <text x="930" y="64" text-anchor="middle" font-weight="700">5. Hybrid reactions</text>
+        <text x="930" y="84" text-anchor="middle" font-size="11" fill="#8fa0bd">90% read ad card +</text>
+        <text x="930" y="100" text-anchor="middle" font-size="11" fill="#8fa0bd">"nature" card, batched</text>
+        <text x="930" y="116" text-anchor="middle" font-size="11" fill="#ffd23f">10% see real image</text>
+
+        <!-- 6 Score -->
+        <rect x="1015" y="150" width="155" height="90" rx="10" fill="#15213a" stroke="#22304a"/>
+        <text x="1092" y="174" text-anchor="middle" font-weight="700">6. Score + certainty</text>
+        <text x="1092" y="194" text-anchor="middle" font-size="11" fill="#8fa0bd">grows sample until</text>
+        <text x="1092" y="210" text-anchor="middle" font-size="11" fill="#8fa0bd">winner ≥ 50% sure</text>
+        <text x="1092" y="226" text-anchor="middle" font-size="11" fill="#ffd23f">drift check: card vs real</text>
+
+        <!-- 7 Results -->
+        <rect x="845" y="150" width="150" height="90" rx="10" fill="#15213a" stroke="#22304a"/>
+        <text x="920" y="180" text-anchor="middle" font-weight="700">7. Results</text>
+        <text x="920" y="200" text-anchor="middle" font-size="11" fill="#8fa0bd">ranked ads, honest</text>
+        <text x="920" y="216" text-anchor="middle" font-size="11" fill="#8fa0bd">"too close" when unsure</text>
+      </g>
+      <!-- arrows -->
+      <path d="M160,85 L195,85" stroke="#5fd9c5" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M365,85 L405,85" stroke="#5fd9c5" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M595,85 L635,85" stroke="#5fd9c5" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M805,85 L845,85" stroke="#5fd9c5" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M930,130 L930,150" stroke="#5fd9c5" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M845,195 L995,195" stroke="#5fd9c5" stroke-width="2" marker-end="url(#arrow)"/>
+    </svg>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>From the original build → reliability</h2>
+
+      <h3>Audience realism</h3>
+      <div class="pair">
+        <div class="problem"><b>Problem</b>Only 100 hand-written test personas; no way to target a real customer base.</div>
+        <div class="solution"><b>Solution</b>48-question persona set (v2), generate/enrich on demand, campaign-type mix (cold / warm / past-buyer), Meta-style delivery weighting.</div>
+      </div>
+
+      <h3>Reliability of a run</h3>
+      <div class="pair">
+        <div class="problem"><b>Problem</b>One slow call per persona; runs could silently stall or double-count.</div>
+        <div class="solution"><b>Solution</b>Parallel batched calls, rate-limit retries, Pause / Resume / Stop-and-see-results / Cancel, cost caps per workspace per day.</div>
+      </div>
+
+      <h3>Trust in the score</h3>
+      <div class="pair">
+        <div class="problem"><b>Problem</b>No way to know if a result was actually close or just noisy.</div>
+        <div class="solution"><b>Solution</b>Back-test v2 workbench vs real Meta results, stage winners, "too close to call" decided by win-rate not raw score gaps.</div>
+      </div>
+
+      <h3>Real-estate demand</h3>
+      <div class="pair">
+        <div class="problem"><b>Problem</b>A property brand has no audience in a general consumer pool.</div>
+        <div class="solution"><b>Solution</b>Dedicated real-estate pool (~26,800 people), Meta-style location targeting, then a runaway-seed bug fixed with a DB-counted pool + 24h build cap + kill switch.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>This week — cost, speed, correct pool</h2>
+
+      <h3>Every reaction was expensive</h3>
+      <div class="pair">
+        <div class="problem"><b>Problem</b>Each person needed the full ad image (~1,600 tok) + full 48-field profile (~1,000+ tok), one call each — slow and costly at scale.</div>
+        <div class="solution"><b>Solution</b>Hybrid engine: one-time "ad card" (text description) + one-time "nature card" per person. 90% react in batches of 8 off text; 10% ("anchor") still see the real image as a drift check.</div>
+      </div>
+
+      <h3>Accuracy &amp; certainty targets</h3>
+      <div class="pair">
+        <div class="problem"><b>Problem</b>No explicit bar for "is this result good enough to act on?"</div>
+        <div class="solution"><b>Solution</b>80% pairwise-accuracy goal (back-test), 50% winner-certainty floor — Quick/Deep now auto-grow the sample like Auto until the winner is actually sure.</div>
+      </div>
+
+      <h3>Sector-organized data</h3>
+      <div class="pair">
+        <div class="problem"><b>Problem</b>One flat Excel/DB of personas, no sector lens, no adaptive-build visibility.</div>
+        <div class="solution"><b>Solution</b>Sector-split workbook (11 sectors + Real estate + General + Adaptive agents), live admin export, sector auto-pick with existing-data-first rule.</div>
+      </div>
+
+      <h3>"Building again" when data already exists</h3>
+      <div class="pair">
+        <div class="problem"><b>Problem</b>Real-estate test runs kept saying "Building 180+ more people" even with 26,800 real-estate people already in the pool.</div>
+        <div class="solution"><b>Solution</b>Two root causes fixed: (1) pool wasn't auto-detected from the ad/brand — now it is; (2) the progress UI was mislabeling one-time "nature card" setup for already-matched people as "building new people" — now it says so correctly.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-row">
+    <div class="stat"><div class="n">135</div><div class="l">commits to date</div></div>
+    <div class="stat"><div class="n">~30,000</div><div class="l">personas across pools (general + real estate)</div></div>
+    <div class="stat"><div class="n">~2.5–3×</div><div class="l">cheaper per reaction with the hybrid engine</div></div>
+    <div class="stat"><div class="n">80% / 50%</div><div class="l">accuracy goal / winner-certainty floor</div></div>
+  </div>
+
+</div>
+</body>
+</html>

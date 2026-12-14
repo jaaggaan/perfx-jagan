@@ -39,9 +39,9 @@ function Row({ items, reverse = false, hidden = false }: { items: typeof LOGOS; 
   return (
     <div className="flex w-max gap-3 motion-safe:animate-[marquee_60s_linear_infinite] hover:[animation-play-state:paused]" style={reverse ? { animationDirection: "reverse" } : undefined} aria-hidden={hidden || undefined}>
       {loop.map(([name, file], k) => (
-        <div key={`${file}-${k}`} className="flex h-20 w-48 shrink-0 items-center justify-center rounded-xl border border-line bg-white/[0.03] px-6">
+        <div key={`${file}-${k}`} className="flex h-20 w-48 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-6">
           {/* eslint-disable-next-line @next/next/no-img-element -- external static logos; next/image would need remotePatterns */}
-          <img src={LOGO_BASE + file} alt={k < items.length && !hidden ? name : ""} loading="lazy" decoding="async" className="max-h-12 max-w-full object-contain brightness-0 invert" />
+          <img src={LOGO_BASE + file} alt={k < items.length && !hidden ? name : ""} loading="lazy" decoding="async" className="max-h-12 max-w-full object-contain opacity-75 brightness-0" />
         </div>
       ))}
     </div>
@@ -53,11 +53,11 @@ export function BackedByDigimuse() {
   return (
     <section id="backed-by" className="mx-auto max-w-6xl px-5 py-14" aria-labelledby="backed-by-title">
       <div className="flex flex-col items-center text-center">
-        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#b6f36a]">Backed by</span>
+        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#006b5f]">Backed by</span>
         <h2 id="backed-by-title" className="mt-1.5">
           <a href="https://www.digimuse.in" target="_blank" rel="noopener noreferrer" className="block transition-opacity hover:opacity-80">
             {/* eslint-disable-next-line @next/next/no-img-element -- static SVG wordmark */}
-            <img src="/brand/digimuse-logo-white.svg" alt="Digimuse" width={174} height={50} className="h-10 w-auto md:h-[50px]" />
+            <img src="/brand/digimuse-logo-white.svg" alt="Digimuse" width={174} height={50} className="h-10 w-auto brightness-0 md:h-[50px]" />
           </a>
         </h2>
         <p className="mt-4 max-w-xl text-[14.5px] text-muted">Brand experience of Digimuse across 100+ brands in India and globally.</p>

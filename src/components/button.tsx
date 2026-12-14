@@ -32,7 +32,7 @@ export function Button({
       disabled={disabled || busy}
       aria-busy={busy}
       formAction={formAction}
-      className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm transition disabled:opacity-50 ${buttonStyles[variant]}`}
+      className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 disabled:opacity-50 ${buttonStyles[variant]}`}
     >
       {busy ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" /> : null}
       {children}

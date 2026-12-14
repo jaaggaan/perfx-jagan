@@ -7,15 +7,15 @@ import { Wordmark } from "@/components/site/site-chrome";
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <main className="relative flex min-h-screen flex-wrap overflow-hidden bg-ground">
-      <section data-theme="dark" className="relative min-h-[380px] flex-[1_1_560px] overflow-hidden bg-[#07080c] text-fg">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(800px_600px_at_50%_45%,rgba(139,123,255,0.22),transparent_65%),radial-gradient(500px_400px_at_20%_90%,rgba(61,220,255,0.16),transparent_60%)]" aria-hidden="true" />
+      <section className="relative min-h-[380px] flex-[1_1_560px] overflow-hidden bg-ground text-fg">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(800px_600px_at_50%_45%,rgba(1,74,229,0.10),transparent_65%),radial-gradient(500px_400px_at_20%_90%,rgba(0,107,95,0.08),transparent_60%)]" aria-hidden="true" />
         <PeopleGlobe className="absolute inset-x-[4%] bottom-[22%] top-[4%]" />
         <div className="absolute inset-x-10 bottom-10 flex flex-col gap-3 md:inset-x-12 md:bottom-12">
-          <span className="text-[13px] uppercase tracking-[0.1em] text-cyan-ink">Know before you spend</span>
-          <p className="max-w-[540px] text-3xl font-semibold leading-[1.08] tracking-[-0.025em] md:text-[40px]">Test your ads on a simulated Indian audience before a rupee goes live.</p>
+          <span className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Know before you spend</span>
+          <p className="max-w-[540px] font-display text-3xl font-bold leading-[1.1] tracking-[-0.5px] md:text-[40px]">Test your ads on a simulated Indian audience before a rupee goes live.</p>
         </div>
       </section>
-      <section className="flex flex-[1_1_480px] flex-col border-l border-line bg-sidebar px-6 py-8 backdrop-blur-2xl">
+      <section className="flex flex-[1_1_480px] flex-col border-l border-line-strong bg-white px-6 py-8">
         <div className="mx-auto flex w-full max-w-[400px] items-center gap-3">
           <Wordmark />
         </div>

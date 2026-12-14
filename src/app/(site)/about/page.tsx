@@ -13,21 +13,21 @@ const BELIEFS = [
 ];
 
 const ROADMAP = [
-  { t: "Now", d: "Meta ads", c: "from-[#7b68f5] to-[#3ddcff]" },
-  { t: "Next", d: "Google · YouTube · pricing tests", c: "from-[#0ea5c6] to-[#65a30d]" },
-  { t: "Later", d: "Consumer research on India", c: "from-[#65a30d] to-[#ff8a5b]" },
+  { t: "Now", d: "Meta ads", c: "from-[#014ae5] to-[#0039b5]" },
+  { t: "Next", d: "Google · YouTube · pricing tests", c: "from-[#014ae5] to-[#006b5f]" },
+  { t: "Later", d: "Consumer research on India", c: "from-[#006b5f] to-[#a83900]" },
 ];
 
 export default function AboutPage() {
   return (
     <>
       <section className="mx-auto max-w-6xl px-5 pb-4 pt-16 text-center">
-        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
+        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#014ae5]">
           About PerfX
         </span>
         <h1 data-hero className="mx-auto mt-4 max-w-4xl text-[42px] font-semibold leading-[1.0] tracking-[-0.025em] md:text-[64px]">
           The most accurate model of the{" "}
-          <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">Indian consumer.</span>
+          <span className="text-indigo-600">Indian consumer.</span>
         </h1>
         <p data-hero className="mx-auto mt-5 max-w-xl text-[18px] text-muted">
           Starting with one question: which ad will win?
@@ -35,15 +35,15 @@ export default function AboutPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-12">
-        <div data-reveal data-theme="dark" className="relative grid overflow-hidden rounded-[28px] border border-line bg-[#07080c] p-7 text-fg md:grid-cols-2 md:px-10 md:py-8">
-          <div className="pointer-events-none absolute -left-20 top-0 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(139,123,255,0.35),transparent_65%)] blur-2xl" />
+        <div data-reveal data-theme="stitch" className="relative grid overflow-hidden rounded-[28px] border border-line bg-white p-7 text-fg md:grid-cols-2 md:px-10 md:py-8">
+          <div className="pointer-events-none absolute -left-20 top-0 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(1,74,229,0.12),transparent_65%)] blur-2xl" />
           <div className="relative">
             <span className="text-[13px] uppercase tracking-[0.1em] text-faint">Today</span>
             <p className="mt-2 text-[20px] font-semibold leading-tight tracking-[-0.015em] md:whitespace-nowrap md:text-[24px]">Guess, then pay Meta to learn.</p>
           </div>
           <PeopleGlobe className="pointer-events-none absolute -bottom-40 left-1/2 h-[360px] w-[360px] -translate-x-1/2 opacity-30" cards={false} people={10} dots={500} />
           <div className="relative mt-8 md:mt-0 md:border-l md:border-line md:pl-10">
-            <span className="text-[13px] uppercase tracking-[0.1em] text-[#b6f36a]">With PerfX</span>
+            <span className="text-[13px] uppercase tracking-[0.1em] text-[#006b5f]">With PerfX</span>
             <p className="mt-2 text-[20px] font-semibold leading-tight tracking-[-0.015em] md:whitespace-nowrap md:text-[24px]">Test first. Fund only winners.</p>
           </div>
         </div>
@@ -53,7 +53,7 @@ export default function AboutPage() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {BELIEFS.map((b) => (
             <div key={b.t} data-reveal className="rounded-2xl border border-line bg-panel/60 p-6">
-              <span className="font-mono text-[12px] text-[#3ddcff]">{b.i}</span>
+              <span className="font-mono text-[12px] text-[#014ae5]">{b.i}</span>
               <h3 className="mt-5 text-[18px] font-semibold">{b.t}</h3>
               <p className="mt-1 text-[14px] text-muted">{b.d}</p>
             </div>

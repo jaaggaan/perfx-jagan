@@ -8,11 +8,11 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
   return (
     <section className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-[0.9fr_1.1fr]">
       <div className="flex flex-col gap-5">
-        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
+        <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#014ae5]">
           Contact
         </span>
         <h1 data-hero className="text-[40px] font-semibold leading-[1.05] tracking-[-0.028em] md:text-[50px]">
-          Test your <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">next ads.</span>
+          Test your <span className="text-indigo-600">next ads.</span>
         </h1>
         <p data-hero className="text-[17px] leading-relaxed text-muted">
           Demo, pilot or a question. A real person replies.

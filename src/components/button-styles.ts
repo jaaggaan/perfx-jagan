@@ -1,7 +1,9 @@
 export const buttonStyles = {
   primary: "btn-primary font-semibold",
-  secondary: "border border-line-strong bg-stone-50 text-stone-900 hover:bg-stone-100",
-  danger: "border border-red-200 bg-transparent text-red-600 hover:bg-red-50",
-  report: "bg-gradient-to-r from-emerald-500 to-teal-500 font-semibold text-[#fff] shadow-[0_6px_20px_-6px_rgb(16_185_129/0.6)] hover:brightness-110",
-  ghost: "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
+  secondary: "border border-line-strong bg-white font-semibold text-fg hover:bg-stone-100",
+  /** Soft blue: the main action of a running screen that isn't the primary one (e.g. Stop and see results). */
+  soft: "border border-indigo-200 bg-indigo-100 font-semibold text-indigo-900 hover:bg-indigo-600 hover:text-white",
+  danger: "border border-red-200 bg-red-50 font-semibold text-red-800 hover:bg-red-600 hover:text-white",
+  report: "bg-emerald-600 font-semibold text-[#fff] hover:bg-emerald-800",
+  ghost: "font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900",
 };

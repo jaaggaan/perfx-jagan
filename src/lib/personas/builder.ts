@@ -10,6 +10,7 @@ import { META_INTERESTS, PERSONA_GROUPS, PROFILE_KEYS, QUESTION_SET_VERSION, RE_
 import { RE_POOL, RE_SKELETON_VERSION } from "./re-skeleton";
 import { CHANNEL, SKELETON_VERSION, buildCells, rngFrom, sampleSkeleton, segmentKey, type Skeleton } from "./skeleton";
 import { matchesTarget, type AudiencePersona } from "@/lib/engine/audience";
+import { SECTORS, SECTOR_QSET_VERSION, SECTOR_QUESTIONS, isSector, relevantSectorsOf, sectorProfileKey, sectorQuestionSpec, type SectorDef, type SectorKey } from "./sectors";
 
 const SPEC = questionSetSpec(PERSONA_GROUPS);
 const RE_SPEC = questionSetSpec(RE_GROUPS);
@@ -55,7 +56,12 @@ const SCHEMA = {
   required: ["personas"],
 } as const;
 
-function facts(s: Skeleton, i: number) {
+function facts(s: Skeleton, i: number, notes?: string) {
+  const fixed = factsOnly(s, i);
+  return notes ? `${fixed}\n  Life notes (keep the spirit, not the name; ignore anything that clashes with the fixed facts): ${notes}` : fixed;
+}
+
+function factsOnly(s: Skeleton, i: number) {
   const base = `#${i}: ${s.gender === "F" ? "woman" : "man"}, ${s.age}, ${s.city} (${s.state}, ${s.tier}), speaks ${s.languages}, household income ₹${s.income_month_inr.toLocaleString("en-IN")}/month at 2020-21 prices (PRICE "${s.income_class}" class), ${s.occupation}`;
   if (s.re) {
     const r = s.re;
@@ -66,6 +72,36 @@ function facts(s: Skeleton, i: number) {
   return s.persona_type === "b2b"
     ? `${base}. Business: ${s.role} at a ${s.company_size} company${s.industry ? ` in ${s.industry}` : " (choose a realistic industry for this city)"}.`
     : `${base}. Choose a realistic life stage (marriage, kids, household) for this age, city and income.`;
+}
+
+/** Built for a sector run: carry the sector's main Meta interest. */
+function withSectorInterest(sector: SectorKey | null, xs: string[]) {
+  if (!sector) return xs;
+  const def: SectorDef = SECTORS[sector];
+  return xs.some((x) => def.interests.includes(x)) ? xs : [def.interests[0], ...xs].slice(0, 4);
+}
+
+function sectorRule(sector: SectorKey) {
+  return `- Sector: these people shop for ${SECTORS[sector].label.toLowerCase()} (this is why they are in the panel). Show it naturally and specifically in what they buy online ("categories"), "brands_liked" and "recent_signals" (real products, Indian brands, prices that fit their income). They must not all be keen: some buy often, some rarely, some only in sales.`;
+}
+
+/** The build schema with the sector question set added as "sector_profile". */
+function withSectorSchema(sector: SectorKey) {
+  const keys = SECTOR_QUESTIONS[sector].map((qq) => qq.key);
+  const item = SCHEMA.properties.personas.items;
+  return {
+    ...SCHEMA,
+    properties: {
+      personas: {
+        ...SCHEMA.properties.personas,
+        items: {
+          ...item,
+          properties: { ...item.properties, sector_profile: { type: "object", properties: Object.fromEntries(keys.map((k) => [k, { type: "string" }])), required: keys, description: "every sector key: answer, max 15 words" } },
+          required: [...item.required, "sector_profile"],
+        },
+      },
+    },
+  };
 }
 
 /** The person was built for this target, so they must carry at least one of its interests. */
@@ -109,13 +145,23 @@ function inconsistent(s: Skeleton, p: Record<string, unknown>) {
  * Builds `count` new people for `target`: sample fixed facts from data (favouring the thinnest cells),
  * let the LLM write the life story, run quality checks, save as provisional members of the shared pool.
  */
-export async function buildPersonas(target: Target, count: number, simulationId: string | null) {
+/** Optional grounding from an outside dataset: life notes per skeleton, recorded in generated_for. */
+export type BuildSource = {
+  name: string;
+  bucket?: string;
+  match: (s: Skeleton) => { id: string; notes: string } | null;
+};
+
+export async function buildPersonas(target: Target, count: number, simulationId: string | null, source?: BuildSource) {
   const db = createAdminClient();
   const type = target.customer_type === "b2b" ? "b2b" : "b2c";
   const rnd = rngFrom(`${simulationId ?? "pool"}-${Date.now()}`);
 
   // Who we already have in this segment (for the gap plan and duplicate checks)
   const isRe = target.industry === RE_POOL;
+  // Sector layer, adaptive build: people made for a sector run actively shop in that sector and answer its questions
+  const sector = !isRe && type === "b2c" && isSector(target.sector) ? target.sector : null;
+  const schema = sector ? withSectorSchema(sector) : SCHEMA;
   let q = db
     .from("personas")
     .select("id, code, gender, age, city, state, tier, summary, languages, income, income_month_inr, meta_interests, profile, persona_type, pool_status, industry_pool")
@@ -128,27 +174,29 @@ export async function buildPersonas(target: Target, count: number, simulationId:
   const inTarget = ((existing ?? []) as unknown as AudiencePersona[]).filter((p) => matchesTarget(p, { ...target, customer_type: type }));
   const plan = buildCells({ ...target, customer_type: type }, inTarget, count);
   const skeletons: Skeleton[] = Array.from({ length: count }, (_, i) => sampleSkeleton({ ...target, customer_type: type }, rnd, plan[i]));
+  const grounding = skeletons.map((s) => source?.match(s) ?? null);
 
   let cost = 0;
-  const built: { s: Skeleton; p: Record<string, unknown> }[] = [];
+  const built: { s: Skeleton; p: Record<string, unknown>; g: { id: string } | null }[] = [];
   const rejected: string[] = [];
   const calls = Math.ceil(count / GENERATE_BATCH);
   await Promise.all(
     Array.from({ length: calls }, async (_, c) => {
       const batch = skeletons.slice(c * GENERATE_BATCH, (c + 1) * GENERATE_BATCH);
+      const batchGrounding = grounding.slice(c * GENERATE_BATCH, (c + 1) * GENERATE_BATCH);
       try {
         const res = await callClaudeStructured<{ personas: Record<string, unknown>[] }>({
           model: MODELS.reactions,
-          system: isRe ? RE_SYSTEM : BUILD_SYSTEM,
+          system: isRe ? RE_SYSTEM : sector ? `${BUILD_SYSTEM}\n${sectorRule(sector)}` : BUILD_SYSTEM,
           content: `AUDIENCE: ${describeTarget(target)}${target.description ? `\nThe brand describes its customer as: "${target.description.slice(0, 400)}"` : ""}
 
 FIXED FACTS (one persona per block, keep "ref" = the block number)
-${batch.map((s, i) => facts(s, i + 1)).join("\n")}
+${batch.map((s, i) => facts(s, i + 1, batchGrounding[i]?.notes)).join("\n")}
 
 QUESTION SET (fill every key in "profile")
-${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(", ")}` : ""}${isRe ? `\n\nREAL-ESTATE QUESTION SET (fill every key in "re_profile")\n${RE_SPEC}` : ""}`,
-          schema: SCHEMA as unknown as Parameters<typeof callClaudeStructured>[0]["schema"],
-          maxTokens: (isRe ? 3400 : 2600) * batch.length,
+${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(", ")}` : ""}${isRe ? `\n\nREAL-ESTATE QUESTION SET (fill every key in "re_profile")\n${RE_SPEC}` : ""}${sector ? `\n\n${SECTORS[sector].label.toUpperCase()} QUESTION SET (fill every key in "sector_profile")\n${sectorQuestionSpec(sector)}` : ""}`,
+          schema: schema as unknown as Parameters<typeof callClaudeStructured>[0]["schema"],
+          maxTokens: (isRe ? 3400 : sector ? 3000 : 2600) * batch.length,
         });
         cost += res.costInr;
         for (const p of res.data.personas ?? []) {
@@ -156,7 +204,7 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
           if (!s) continue;
           const why = inconsistent(s, p);
           if (why) rejected.push(why);
-          else built.push({ s, p });
+          else built.push({ s, p, g: batchGrounding[Number(p.ref) - 1] });
         }
       } catch {
         // this batch is skipped; the caller tops up again next step
@@ -182,14 +230,20 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
     }
   }
 
-  const rows = keep.map(({ s, p }) => {
+  const rows = keep.map(({ s, p, g }) => {
     const t = (k: string) => (p[k] === undefined || p[k] === null ? null : String(p[k]).slice(0, 400));
     const prof = (p.profile ?? {}) as Record<string, unknown>;
     const keys: readonly string[] = type === "b2b" ? [...PROFILE_KEYS, ...B2B_KEYS] : PROFILE_KEYS;
     const profile = Object.fromEntries(keys.map((k) => [k, prof[k] === undefined || prof[k] === null ? null : String(prof[k]).slice(0, 200)]));
+    if (sector) {
+      const sp = (p.sector_profile ?? {}) as Record<string, unknown>;
+      const answers = Object.fromEntries(SECTOR_QUESTIONS[sector].filter((qq) => sp[qq.key]).map((qq) => [qq.key, String(sp[qq.key]).slice(0, 200)]));
+      if (Object.keys(answers).length) Object.assign(profile, { [sectorProfileKey(sector)]: { ...answers, v: SECTOR_QSET_VERSION } });
+    }
     if (type === "b2b") Object.assign(profile, { role: s.role, company_size: s.company_size, revenue_band: s.company_size, industry: s.industry ?? profile.industry });
     const rp = (p.re_profile ?? {}) as Record<string, unknown>;
     const industryProfile = s.re ? { ...s.re, ...Object.fromEntries(RE_PROFILE_KEYS.map((k) => [k, rp[k] === undefined || rp[k] === null ? null : String(rp[k]).slice(0, 240)])), question_set_version: RE_QUESTION_SET_VERSION } : null;
+    const metaInterests = withSectorInterest(sector, withTargetInterest((Array.isArray(p.meta_interests) ? p.meta_interests : []).map(String).filter((x) => (META_INTERESTS as readonly string[]).includes(x)).slice(0, 4), target));
     return {
       code: `${s.re ? "RE" : "TG"}-${randomBytes(4).toString("hex").toUpperCase()}`,
       industry_pool: s.re ? RE_POOL : null,
@@ -215,11 +269,15 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
       turn_offs: t("turn_offs"),
       seasonal: t("seasonal"),
       summary: t("summary"),
-      meta_interests: withTargetInterest((Array.isArray(p.meta_interests) ? p.meta_interests : []).map(String).filter((x) => (META_INTERESTS as readonly string[]).includes(x)).slice(0, 4), target),
+      meta_interests: metaInterests,
+      relevant_sectors: relevantSectorsOf({ meta_interests: metaInterests, profile, shopping: t("shopping"), summary: t("summary") }),
       profile,
       question_set_version: QUESTION_SET_VERSION,
       enriched_at: new Date().toISOString(),
-      generated_for: { target, prompt_version: VERSIONS.generatePrompt, model: MODELS.reactions, skeleton_version: s.re ? RE_SKELETON_VERSION : SKELETON_VERSION, channel: CHANNEL },
+      generated_for: {
+        target, prompt_version: VERSIONS.generatePrompt, model: MODELS.reactions, skeleton_version: s.re ? RE_SKELETON_VERSION : SKELETON_VERSION, channel: CHANNEL,
+        ...(source ? { source: source.name, source_id: g?.id ?? null, bucket: source.bucket ?? null } : {}),
+      },
       created_by_simulation: simulationId,
       origin: "generated",
       pool_status: "provisional",
@@ -229,9 +287,11 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
     };
   });
   let made = 0;
+  let insertError: string | null = null;
   if (rows.length) {
     const { error } = await db.from("personas").insert(rows);
     if (!error) made = rows.length;
+    else insertError = error.message;
   }
-  return { made, costInr: cost, rejected: rejected.length };
+  return { made, costInr: cost, rejected: rejected.length, insertError };
 }

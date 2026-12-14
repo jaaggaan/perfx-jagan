@@ -99,7 +99,7 @@ export async function askAudience(input: {
       const res = await callClaude({
         model: MODELS.ask,
         system: ASK_SYSTEM,
-        content: `THE AD THEY SAW\n${optionBlock(option as OptionForPrompt)}\n\nQUESTION FROM THE BRAND: ${question}\n\nTHE PEOPLE (${batch.length})\n${batch.map(personaLine).join("\n")}\n\nReturn the JSON array now.`,
+        content: `THE AD THEY SAW\n${optionBlock(option as OptionForPrompt)}\n\nQUESTION FROM THE BRAND: ${question}\n\nTHE PEOPLE (${batch.length})\n${batch.map((p) => personaLine(p)).join("\n")}\n\nReturn the JSON array now.`,
         maxTokens: 90 * batch.length + 200,
       });
       cost += res.costInr;

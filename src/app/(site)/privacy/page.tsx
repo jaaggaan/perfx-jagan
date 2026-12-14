@@ -15,11 +15,11 @@ const ROWS: [string, string][] = [
 export default function PrivacyPage() {
   return (
     <section className="mx-auto max-w-3xl px-5 py-16">
-      <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">
+      <span data-hero className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#014ae5]">
         Privacy and data
       </span>
       <h1 data-hero className="mt-4 text-[38px] font-semibold leading-[1.08] tracking-[-0.025em] md:text-[46px]">
-        Your data, <span className="bg-gradient-to-r from-[#a99cff] via-[#3ddcff] to-[#b6f36a] bg-clip-text text-transparent">your rules.</span>
+        Your data, <span className="text-indigo-600">your rules.</span>
       </h1>
       <p data-hero className="mt-5 text-[16px] leading-relaxed text-muted">
         A plain summary of how PerfX handles data today. We follow India&apos;s Digital Personal Data Protection Act: we collect only what the product needs, use it only for the reason we gave, and never sell it.

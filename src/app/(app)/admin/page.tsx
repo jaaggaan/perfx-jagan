@@ -78,6 +78,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
           <div className="flex flex-wrap items-center gap-4">
             <EnrichButton remaining={notFilled} />
             <a href="/api/admin/personas/export" className="text-sm text-indigo-700 underline">Download CSV (for the master sheet)</a>
+            <a href="/api/admin/persona-sheet" className="text-sm text-indigo-700 underline">Download persona sheet (by sector)</a>
             <span className="text-xs text-stone-500">Question set {QUESTION_SET_VERSION}: {PERSONA_GROUPS.reduce((n, g) => n + g.fields.length, 0)} questions in {PERSONA_GROUPS.length} groups</span>
           </div>
         </Card>

@@ -61,7 +61,7 @@ export function HeroConsole() {
     gsap.fromTo(body.current.querySelectorAll("[data-row]"), { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.05 });
   }, [seg]);
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-line-strong bg-[#090a10] shadow-[0_40px_120px_-40px_rgba(90,70,220,0.55)]">
+    <div className="relative overflow-hidden rounded-2xl border border-line-strong bg-white shadow-[0_40px_120px_-40px_rgba(1,74,229,0.18)]">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]/70" />
         <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]/70" />
@@ -76,7 +76,7 @@ export function HeroConsole() {
         <div className="p-4">
           <div className="flex flex-wrap gap-1.5">
             {SEGMENTS.map((x, k) => (
-              <button key={x.key} onClick={() => setSeg(k)} className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition ${k === seg ? "border-[#7b68f5] bg-[#7b68f5]/15 text-fg" : "border-line text-faint hover:text-fg"}`}>
+              <button key={x.key} onClick={() => setSeg(k)} className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition ${k === seg ? "border-[#014ae5] bg-[#014ae5]/15 text-fg" : "border-line text-faint hover:text-fg"}`}>
                 {x.label}
               </button>
             ))}
@@ -91,19 +91,19 @@ export function HeroConsole() {
           <div ref={body}>
             {s.rows.map((r, k) => (
               <div key={r.id + seg} data-row className="grid grid-cols-[28px_1fr_120px_44px] items-center gap-x-3 border-b border-line py-2.5 text-[12.5px]">
-                <span className={`font-mono ${k === 0 ? "text-[#b6f36a]" : "text-faint"}`}>{k + 1}</span>
+                <span className={`font-mono ${k === 0 ? "text-[#006b5f]" : "text-faint"}`}>{k + 1}</span>
                 <span className="truncate">
                   <span className="mr-1.5 font-mono text-faint">{r.id}</span>
                   {r.name}
                 </span>
                 <span className="relative h-5">
                   <span className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
-                  <span data-band className={`absolute top-1/2 h-2 -translate-y-1/2 rounded-full ${k === 0 ? "bg-gradient-to-r from-[#7b68f5] to-[#3ddcff]" : "bg-[#5d6170]"}`} style={{ left: `${(r.lo / AXIS) * 100}%`, width: `${((r.hi - r.lo) / AXIS) * 100}%` }} />
+                  <span data-band className={`absolute top-1/2 h-2 -translate-y-1/2 rounded-full ${k === 0 ? "bg-indigo-600" : "bg-[#c3c2f2]"}`} style={{ left: `${(r.lo / AXIS) * 100}%`, width: `${((r.hi - r.lo) / AXIS) * 100}%` }} />
                   <span className="absolute -bottom-1.5 font-mono text-[9px] text-faint" style={{ left: `${(r.lo / AXIS) * 100}%` }}>
                     {r.lo.toFixed(1)}–{r.hi.toFixed(1)}%
                   </span>
                 </span>
-                <span className={`text-right font-mono text-[11px] ${r.conf === "High" ? "text-[#b6f36a]" : r.conf === "Med" ? "text-[#3ddcff]" : "text-[#ff8a8a]"}`}>{r.conf}</span>
+                <span className={`text-right font-mono text-[11px] ${r.conf === "High" ? "text-[#006b5f]" : r.conf === "Med" ? "text-[#014ae5]" : "text-[#b41340]"}`}>{r.conf}</span>
               </div>
             ))}
           </div>
@@ -168,7 +168,7 @@ export function EnginePipeline() {
     <div>
       <div className="relative grid grid-cols-5 gap-2">
         <div className="pointer-events-none absolute left-[10%] right-[10%] top-[34px] h-px bg-line-strong" />
-        <div className="pointer-events-none absolute left-[10%] top-[33px] h-[3px] rounded-full bg-gradient-to-r from-[#7b68f5] to-[#3ddcff] transition-all duration-700" style={{ width: `${(i / 4) * 80}%` }} />
+        <div className="pointer-events-none absolute left-[10%] top-[33px] h-[3px] rounded-full bg-indigo-600 transition-all duration-700" style={{ width: `${(i / 4) * 80}%` }} />
         {STAGES.map((s, k) => (
           <button
             key={s.k}
@@ -178,7 +178,7 @@ export function EnginePipeline() {
             }}
             className="relative z-10 flex flex-col items-center gap-2 text-center"
           >
-            <span className={`grid h-[68px] w-[68px] place-items-center rounded-2xl border font-mono text-[15px] transition ${k <= i ? "border-[#7b68f5] bg-[#7b68f5]/15 text-fg shadow-[0_0_40px_-8px_rgba(123,104,245,0.8)]" : "border-line bg-panel text-faint"}`}>{s.k}</span>
+            <span className={`grid h-[68px] w-[68px] place-items-center rounded-2xl border font-mono text-[15px] transition ${k <= i ? "border-[#014ae5] bg-[#014ae5]/15 text-fg shadow-[0_0_40px_-8px_rgba(1,74,229,0.35)]" : "border-line bg-panel text-faint"}`}>{s.k}</span>
             <span className={`text-[13px] font-semibold sm:text-[15px] ${k === i ? "text-fg" : "text-muted"}`}>{s.t}</span>
             <span className="hidden text-[12px] text-faint sm:block">{s.sub}</span>
           </button>
@@ -192,7 +192,7 @@ export function EnginePipeline() {
         <ul className="grid gap-2 sm:grid-cols-2">
           {st.spec.map((x) => (
             <li key={x} className="flex items-start gap-2.5 font-mono text-[12.5px] text-muted">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-sm bg-[#3ddcff]" />
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-sm bg-[#014ae5]" />
               {x}
             </li>
           ))}
@@ -242,7 +242,7 @@ export function SegmentHeatmap() {
     <div className="rounded-2xl border border-line bg-panel/60 p-5">
       <div className="flex flex-wrap items-center gap-2">
         {(Object.keys(HM) as (keyof typeof HM)[]).map((m) => (
-          <button key={m} onClick={() => setMetric(m)} className={`rounded-md border px-3 py-1.5 font-mono text-[12px] transition ${m === metric ? "border-[#7b68f5] bg-[#7b68f5]/15 text-fg" : "border-line text-faint hover:text-fg"}`}>
+          <button key={m} onClick={() => setMetric(m)} className={`rounded-md border px-3 py-1.5 font-mono text-[12px] transition ${m === metric ? "border-[#014ae5] bg-[#014ae5]/15 text-fg" : "border-line text-faint hover:text-fg"}`}>
             {m} %
           </button>
         ))}
@@ -270,11 +270,11 @@ export function SegmentHeatmap() {
                     key={c}
                     onMouseEnter={() => setHover([r, c])}
                     onFocus={() => setHover([r, c])}
-                    className={`relative h-12 rounded-md font-mono text-[12px] transition ${on ? "ring-2 ring-[#3ddcff]" : ""}`}
-                    style={{ background: `rgba(123,104,245,${0.08 + a * 0.75})`, color: a > 0.55 ? "#fff" : "var(--c-muted)" }}
+                    className={`relative h-12 rounded-md font-mono text-[12px] transition ${on ? "ring-2 ring-[#014ae5]" : ""}`}
+                    style={{ background: `rgba(1,74,229,${0.08 + a * 0.75})`, color: a > 0.55 ? "#fff" : "var(--c-muted)" }}
                   >
                     {v}
-                    {best ? <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#b6f36a]" /> : null}
+                    {best ? <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#006b5f]" /> : null}
                   </button>
                 );
               })}
@@ -285,7 +285,7 @@ export function SegmentHeatmap() {
       <p className="mt-4 min-h-[20px] font-mono text-[12px] text-muted">
         {hover ? (
           <>
-            <span className="text-fg">{HM_VAR[hover[1]]}</span> → {HM_SEG[hover[0]]}: <span className="text-[#3ddcff]">{data[hover[0]][hover[1]]}%</span> {metric.toLowerCase()}
+            <span className="text-fg">{HM_VAR[hover[1]]}</span> → {HM_SEG[hover[0]]}: <span className="text-[#014ae5]">{data[hover[0]][hover[1]]}%</span> {metric.toLowerCase()}
           </>
         ) : null}
         <span className="float-right text-faint">● best variant per segment</span>
@@ -353,8 +353,8 @@ export function AccuracyChart() {
           const hit = d.a >= d.lo && d.a <= d.hi;
           return (
             <g key={k} data-pt>
-              <line x1={x(d.p)} x2={x(d.p)} y1={y(d.lo)} y2={y(d.hi)} stroke={hit ? "#7b68f5" : "#ff8a8a"} strokeWidth="6" strokeLinecap="round" opacity="0.35" />
-              <circle cx={x(d.p)} cy={y(d.a)} r="5" fill={hit ? "#3ddcff" : "#ff8a8a"} />
+              <line x1={x(d.p)} x2={x(d.p)} y1={y(d.lo)} y2={y(d.hi)} stroke={hit ? "#014ae5" : "#b41340"} strokeWidth="6" strokeLinecap="round" opacity="0.35" />
+              <circle cx={x(d.p)} cy={y(d.a)} r="5" fill={hit ? "#014ae5" : "#b41340"} />
             </g>
           );
         })}
@@ -364,11 +364,11 @@ export function AccuracyChart() {
       </svg>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11.5px] text-muted">
         <span>
-          <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#3ddcff]" />
+          <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#014ae5]" />
           actual inside band
         </span>
         <span>
-          <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#ff8a8a]" />
+          <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#b41340]" />
           miss, logged and learned from
         </span>
       </div>
@@ -399,16 +399,16 @@ export function BudgetCalculator() {
             <span>Your monthly Meta spend</span>
             <span className="text-fg">₹{spend} L</span>
           </div>
-          <input type="range" min={1} max={100} value={spend} onChange={(e) => setSpend(+e.target.value)} className="mt-3 w-full accent-[#7b68f5]" />
+          <input type="range" min={1} max={100} value={spend} onChange={(e) => setSpend(+e.target.value)} className="mt-3 w-full accent-[#014ae5]" />
         </label>
         <div className="flex items-baseline gap-3 rounded-xl border border-line px-4 py-3">
           <span className="font-mono text-[22px] font-semibold text-fg">26%</span>
           <span className="text-[13px] leading-snug text-muted">of ad budgets is lost on ads that don&apos;t work, marketers admit</span>
         </div>
       </div>
-      <div className="flex flex-col justify-center rounded-xl border border-line bg-[#090a10] p-6">
+      <div className="flex flex-col justify-center rounded-xl border border-line bg-white p-6">
         <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Lost on bad ads</span>
-        <span className="mt-2 bg-gradient-to-r from-[#a99cff] to-[#3ddcff] bg-clip-text text-[44px] font-semibold tracking-[-0.02em] text-transparent">{inrShort(monthly)}</span>
+        <span className="mt-2 font-display text-[44px] font-semibold tracking-[-0.02em] text-indigo-600">{inrShort(monthly)}</span>
         <span className="font-mono text-[12px] text-muted">per month · {inrShort(monthly * 12)} a year</span>
         <span className="mt-4 text-[11px] text-faint">Benchmark: global survey of 1,000 marketers.</span>
       </div>

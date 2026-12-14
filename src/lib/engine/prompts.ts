@@ -1,4 +1,5 @@
 import { TAG_FIELDS } from "@/lib/tags";
+import { SECTORS, sectorProfileKey, type SectorKey } from "@/lib/personas/sectors";
 
 /**
  * Prompt templates. Changing any text here means bumping the matching version in config.ts,
@@ -48,6 +49,8 @@ export type SimContext = {
   brand_name?: string;
   category?: string;
   price_note?: string;
+  /** Sector layer: the run's sector; each person's answers for it are added to their line. */
+  sector?: SectorKey;
 };
 
 export const REACTION_SYSTEM = `You simulate how specific Indian Meta (Instagram/Facebook) users react to one ad shown in their feed.
@@ -73,6 +76,7 @@ First give this person's honest CHANCES (whole numbers 0–100) on a typical scr
 - "stop_chance": how likely they are to stop on this ad at all (most ads, most people: low).
 - "watch_chance": IF they stopped, how likely they keep watching or reading.
 - "click_chance": IF they kept watching, how likely they tap.
+- "buy_chance": IF they tapped, how likely they go on to buy (most people who tap still don't buy).
 Then say what happened this time (stopped / watched / clicked / carted / bought), consistent with those chances.
 
 Also answer, in their own voice:
@@ -83,7 +87,24 @@ Also answer, in their own voice:
   max 20 words. Be honest about doubts (price, trust, need, COD, reviews). Do not use a number or a scale. For people who did not watch, "".
 
 Reply with JSON only, no prose: an array with one object per person, in the given order:
-[{"code": "TP-001", "stop_chance": 35, "watch_chance": 60, "click_chance": 15, "noticed_first": "₹299 in big text", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "understood": "partly", "doubt": "not sure the size will fit", "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
+[{"code": "TP-001", "stop_chance": 35, "watch_chance": 60, "click_chance": 15, "buy_chance": 10, "noticed_first": "₹299 in big text", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "understood": "partly", "doubt": "not sure the size will fit", "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
+
+/**
+ * Card path (react-0.9, 9 Dec 2026): the ad is described in words (ad card) and several people are judged in
+ * one call. The model must still judge each person on their own profile, so batching doesn't make people alike.
+ */
+function cardVariant(system: string) {
+  return system
+    .replace(
+      "- When the ad's image or video frames are attached, judge what is actually visible (faces, product, text size and readability on a small screen, clutter, colours, price shown), not only the written description.",
+      "- The ad is given as a faithful written description of exactly what appears on screen (layout, all text with its size, product, people, price, look). Picture it as each person would see it on their own phone, and judge what is actually there: text that is described as small is hard to read in a fast scroll.",
+    )
+    .replace(
+      "Each person decides independently, based only on their own profile.",
+      "Each person decides independently, based only on their own profile. Several people are listed: judge them one at a time as if the others did not exist. Their chances and answers must differ as much as their profiles differ; never copy one person's numbers or wording to another.",
+    )
+    .replace("max 20 words. Be honest", "max 15 words. Be honest");
+}
 
 /**
  * Lead-ad version of the reaction rules: the last steps are opening and submitting
@@ -100,10 +121,56 @@ export const REACTION_SYSTEM_LEADS = REACTION_SYSTEM.replace(
   .replace('"So, would you buy this?"', '"So, would you fill in your name and number for this?"')
   .replace("(price, trust, need, COD, reviews)", "(spam calls, trust, need, what they get in return)")
   .replace("how likely they tap.", "how likely they tap to open the form.")
+  .replace("IF they tapped, how likely they go on to buy (most people who tap still don't buy).", "IF they opened the form, how likely they submit it with real details (most people who open it still don't).")
   .replace("did they get what is being sold and the offer?", "did they get what is offered and what they must do (share name and number)?")
   .replace("Looks nice but ₹1,499 is a lot, I'd wait for a sale", "Maybe, but I don't want sales calls all day");
 
-export function personaLine(p: PersonaForPrompt) {
+/** Nature card (nature-0.1): how a person behaves in a feed, written once from the full profile (src/lib/personas/nature.ts). */
+export type NatureCard = {
+  v: string;
+  who: string;
+  stops_for: string;
+  scrolls_past: string;
+  price: string;
+  trusts: string;
+  turn_offs: string;
+  language: string;
+  shops: string;
+};
+
+export function natureOf(p: PersonaForPrompt): NatureCard | null {
+  const n = p.profile?.nature as NatureCard | undefined;
+  return n && typeof n === "object" && n.who ? n : null;
+}
+
+/**
+ * Card path (react-0.9): a short line per person (~100–150 tokens instead of ~1,200). Their nature card, the
+ * run's sector answers, and for real-estate people their property situation. Falls back to personaLine when the
+ * person has no nature card yet.
+ */
+export function personaCard(p: PersonaForPrompt, sector?: SectorKey) {
+  const n = natureOf(p);
+  if (!n) return personaLine(p, sector);
+  const lines = [
+    `${p.code}: ${n.who}`,
+    `stops for: ${n.stops_for}; scrolls past: ${n.scrolls_past}; price: ${n.price}`,
+    `trusts: ${n.trusts}; turn-offs: ${n.turn_offs}; reads: ${n.language}; shops: ${n.shops}`,
+  ];
+  const prof = p.profile ?? {};
+  if (sector) {
+    const sa = prof[sectorProfileKey(sector)] as Record<string, unknown> | undefined;
+    const ans = sa && typeof sa === "object" ? Object.entries(sa).filter(([k, v]) => k !== "v" && v) : [];
+    if (ans.length) lines.push(`${SECTORS[sector].label.toLowerCase()}: ${ans.map(([k, v]) => `${k.replace(/_/g, " ")}: ${String(v)}`).join("; ")}`);
+  }
+  const ip = p.industry_profile;
+  if (ip && Object.keys(ip).length) {
+    const set = Array.isArray(ip.consideration_set) ? (ip.consideration_set as string[]).join(", ") : "";
+    lines.push(`property: ${ip.segment ?? ""} (${ip.intent ?? ""}); would consider ${set}; ${ip.configuration ?? ""}; budget ~₹${ip.budget_inr_lakh ?? "?"} lakh; horizon ${ip.buying_horizon ?? ""}; now: ${ip.funnel_stage ?? ""}`);
+  }
+  return lines.join("\n  ");
+}
+
+export function personaLine(p: PersonaForPrompt, sector?: SectorKey) {
   const lines = [
     `${p.code}: ${p.age ?? "?"}${p.gender ?? ""}, ${p.occupation ?? ""}, ${p.city ?? ""} (${p.state ?? ""}, ${p.tier ?? ""})`,
     `languages: ${p.languages ?? ""}; household income/month: ${p.income ?? ""}; phone: ${p.phone ?? ""}`,
@@ -112,12 +179,18 @@ export function personaLine(p: PersonaForPrompt) {
     `about: ${p.summary ?? ""}`,
   ];
   const prof = p.profile ?? {};
-  const keys = Object.keys(prof).filter((k) => prof[k] !== null && prof[k] !== "");
+  // Sector answers (profile.sector_<key>) are objects: never printed here, only the run's sector below
+  const keys = Object.keys(prof).filter((k) => prof[k] !== null && prof[k] !== "" && !k.startsWith("sector_") && typeof prof[k] !== "object");
   if (keys.length) {
     // Question-set answers (src/lib/personas/schema.ts), compact: "key: value; …"
     lines.push(`profile: ${keys.map((k) => `${k.replace(/_/g, " ")}: ${String(prof[k])}`).join("; ")}`);
   }
   if (p.meta_interests?.length) lines.push(`feed interest categories: ${p.meta_interests.join(", ")}`);
+  if (sector) {
+    const sa = prof[sectorProfileKey(sector)] as Record<string, unknown> | undefined;
+    const ans = sa && typeof sa === "object" ? Object.entries(sa).filter(([k, v]) => k !== "v" && v) : [];
+    if (ans.length) lines.push(`${SECTORS[sector].label.toLowerCase()}: ${ans.map(([k, v]) => `${k.replace(/_/g, " ")}: ${String(v)}`).join("; ")}`);
+  }
   const ip = p.industry_profile;
   if (ip && Object.keys(ip).length) {
     // Real-estate pool (re-prompt-0.1): only these people get this line; general-pool prompts are unchanged
@@ -129,17 +202,27 @@ export function personaLine(p: PersonaForPrompt) {
   return lines.join("\n  ");
 }
 
-export function optionBlock(o: OptionForPrompt, media?: { note: string | null; transcript: string | null }) {
+/**
+ * Tags that are the tagger's opinion of how the ad looks or lands, not facts about it.
+ * react-0.8 (8 Dec 2026): when the persona sees the image or frames, these are left out, so every
+ * person judges the visual on their own instead of being primed by one model's verdict (e.g. "clutter: high").
+ * Without an image (text-only fallback) they stay in: they are then the only visual information there is.
+ */
+export const JUDGEMENT_TAGS = ["hook", "pattern_break", "focal_points", "contrast", "clutter", "readable_small", "angle", "tone", "urgency"];
+
+export function optionBlock(o: OptionForPrompt, media?: { note: string | null; transcript: string | null }, card?: string | null) {
+  const seesAd = Boolean(media?.note) || Boolean(card); // the image / frames are attached, or the ad card describes them
   const tags = Object.entries(o.tags ?? {})
-    .filter(([k]) => !["competitor", "competitor_brand", "competitor_id", "competitor_familiarity", "meta_interests", "tag_version", "tag_prompt", "seen"].includes(k))
+    .filter(([k]) => !["competitor", "competitor_brand", "competitor_id", "competitor_familiarity", "meta_interests", "tag_version", "tag_prompt", "seen", "ad_card", "description"].includes(k))
+    .filter(([k]) => !(seesAd && JUDGEMENT_TAGS.includes(k)))
     .filter(([, v]) => v !== "unknown")
     .filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && v.length === 0))
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
     .join("; ");
   return [
-    media?.note ?? null,
+    card ? null : media?.note ?? null,
     `Format: ${o.format ?? "unknown"}`,
-    `What the ad shows: ${o.description ?? "(no description)"}`,
+    card ? `What the ad looks like in the feed (a faithful description; picture it as if you were seeing it):\n${card}` : `What the ad shows: ${o.description ?? "(no description)"}`,
     media?.transcript ? `Spoken words / voiceover (most viewers have sound off): ${media.transcript.slice(0, 800)}` : null,
     o.headline ? `Headline: ${o.headline}` : null,
     o.primary_text ? `Caption text: ${o.primary_text}` : null,
@@ -157,15 +240,16 @@ export function reactionUserPrompt(
   personas: PersonaForPrompt[],
   situation?: Record<string, string>,
   media?: { note: string | null; transcript: string | null },
+  card?: string | null,
 ) {
   return `Brand: ${ctx.brand_name ?? "unknown"} (${ctx.category ?? "category not given"}). Brand familiarity: ${ctx.brand_familiarity ?? "unknown"}.
 Placement: ${ctx.placement === "All placements" ? "All placements (each person sees it where they usually scroll, given on their line)" : ctx.placement ?? "Instagram Reels / Feed"}. Season: ${ctx.season ?? "normal week"}.${ctx.competitors ? ` Competing ads in feed: ${ctx.competitors}.` : ""}${ctx.price_note ? ` ${ctx.price_note}` : ""}
 
 THE AD
-${optionBlock(option, media)}
+${optionBlock(option, media, card)}
 
 ${personas.length === 1 ? "THE PERSON" : `THE PEOPLE (${personas.length})`}
-${personas.map((p) => personaLine(p) + (situation?.[p.code] ? `\n  situation: ${situation[p.code]}` : "")).join("\n")}
+${personas.map((p) => (card ? personaCard(p, ctx.sector) : personaLine(p, ctx.sector)) + (situation?.[p.code] ? `\n  situation: ${situation[p.code]}` : "")).join("\n")}
 
 Return the JSON array now, ${personas.length} object${personas.length === 1 ? "" : "s"}${personas.length === 1 ? "" : ", same order"}.`;
 }
@@ -234,3 +318,6 @@ Return JSON only: an array of objects:
   "headline": "max 40 characters", "primary_text": "max 125 characters", "visual_direction": "max 30 words",
   "script": [{"sec": "0-3", "shot": "what we see", "text": "on-screen or voice line"}]}]
 Script: 3 to 5 beats, total 10 to 20 seconds.`;
+
+export const REACTION_SYSTEM_CARD = cardVariant(REACTION_SYSTEM);
+export const REACTION_SYSTEM_LEADS_CARD = cardVariant(REACTION_SYSTEM_LEADS);

@@ -19,7 +19,7 @@ export function Wordmark() {
 
 export function SiteHeader({ signedIn }: { signedIn: boolean }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-[#05060a]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
         <Wordmark />
         <nav className="hidden items-center gap-6 text-[14px] text-muted md:flex">
@@ -32,9 +32,9 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
         <div className="ml-auto flex items-center gap-2">
           <Link
             href="/early-access"
-            className="hidden items-center gap-1.5 rounded-full border border-[#a99cff]/50 px-3 py-1.5 text-[13px] font-medium text-[#c9c1ff] transition hover:border-[#a99cff] hover:bg-[#a99cff]/10 hover:text-fg sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-full border border-[#014ae5]/50 px-3 py-1.5 text-[13px] font-medium text-[#0039b5] transition hover:border-[#014ae5] hover:bg-[#014ae5]/10 hover:text-fg sm:inline-flex"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#b6f36a]" aria-hidden="true" />
+            <span className="h-1.5 w-1.5 rounded-full bg-[#006b5f]" aria-hidden="true" />
             Early access
           </Link>
           {signedIn ? (
@@ -59,7 +59,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
                   {n.label}
                 </Link>
               ))}
-              <Link href="/early-access" className="rounded-lg px-3 py-2 font-medium text-[#c9c1ff] hover:bg-stone-100">
+              <Link href="/early-access" className="rounded-lg px-3 py-2 font-medium text-[#0039b5] hover:bg-stone-100">
                 Early access
               </Link>
               {signedIn ? null : (
@@ -119,7 +119,7 @@ export function Section({ id, eyebrow, title, lede, children, className = "" }: 
   return (
     <section id={id} className={`mx-auto max-w-6xl scroll-mt-20 px-5 py-20 ${className}`}>
       <div data-reveal className="flex max-w-2xl flex-col gap-3">
-        {eyebrow ? <span className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#3ddcff]">{eyebrow}</span> : null}
+        {eyebrow ? <span className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#014ae5]">{eyebrow}</span> : null}
         <h2 className="text-3xl font-semibold leading-[1.1] tracking-[-0.025em] md:text-[40px]">{title}</h2>
         {lede ? <p className="text-[16px] leading-relaxed text-muted">{lede}</p> : null}
       </div>
