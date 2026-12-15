@@ -148,7 +148,26 @@ export function natureOf(p: PersonaForPrompt): NatureCard | null {
  * run's sector answers, and for real-estate people their property situation. Falls back to personaLine when the
  * person has no nature card yet.
  */
-export function personaCard(p: PersonaForPrompt, sector?: SectorKey) {
+/** Real-estate opinion bank (opinions.ts): which categories to send for an ad, by the words in the ad. Max 3 lines. */
+const OPINION_TRIGGERS: [RegExp, string[]][] = [
+  [/off|%|discount|offer|free|gift|coin|waiv|pre-?launch|booking/i, ["offers", "price"]],
+  [/emi|loan|payment|down ?payment|subvention/i, ["payment"]],
+  [/rera|builder|developer|trust|since|years/i, ["builder_trust"]],
+  [/walkthrough|sample flat|render|testimonial|review|celebrit|site visit|tour/i, ["proof"]],
+  [/possession|ready|under construction|handover/i, ["possession"]],
+  [/location|km|metro|connect|near|city/i, ["location"]],
+  [/bhk|sq ?ft|villa|plot|kitchen|vastu|amenit|home/i, ["home"]],
+];
+function opinionLines(p: PersonaForPrompt, adText: string): string[] {
+  const bank = p.profile?.opinions as Record<string, string[]> | undefined;
+  if (!bank || typeof bank !== "object") return [];
+  const want = new Set<string>();
+  for (const [re, cats] of OPINION_TRIGGERS) if (re.test(adText)) cats.forEach((c) => want.add(c));
+  if (!want.size) ["price", "proof"].forEach((c) => want.add(c));
+  return [...want].slice(0, 3).flatMap((c) => (bank[c]?.[0] ? [`${c.replace(/_/g, " ")}: ${bank[c][0]}`] : []));
+}
+
+export function personaCard(p: PersonaForPrompt, sector?: SectorKey, adText = "") {
   const n = natureOf(p);
   if (!n) return personaLine(p, sector);
   const lines = [
@@ -156,6 +175,8 @@ export function personaCard(p: PersonaForPrompt, sector?: SectorKey) {
     `stops for: ${n.stops_for}; scrolls past: ${n.scrolls_past}; price: ${n.price}`,
     `trusts: ${n.trusts}; turn-offs: ${n.turn_offs}; reads: ${n.language}; shops: ${n.shops}`,
   ];
+  const opinions = opinionLines(p, adText);
+  if (opinions.length) lines.push(`on this kind of ad: ${opinions.join(" | ")}`);
   const prof = p.profile ?? {};
   if (sector) {
     const sa = prof[sectorProfileKey(sector)] as Record<string, unknown> | undefined;
@@ -249,7 +270,7 @@ THE AD
 ${optionBlock(option, media, card)}
 
 ${personas.length === 1 ? "THE PERSON" : `THE PEOPLE (${personas.length})`}
-${personas.map((p) => (card ? personaCard(p, ctx.sector) : personaLine(p, ctx.sector)) + (situation?.[p.code] ? `\n  situation: ${situation[p.code]}` : "")).join("\n")}
+${personas.map((p) => (card ? personaCard(p, ctx.sector, `${card} ${JSON.stringify(option)}`) : personaLine(p, ctx.sector)) +(situation?.[p.code] ? `\n  situation: ${situation[p.code]}` : "")).join("\n")}
 
 Return the JSON array now, ${personas.length} object${personas.length === 1 ? "" : "s"}${personas.length === 1 ? "" : ", same order"}.`;
 }

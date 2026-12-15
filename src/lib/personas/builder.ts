@@ -10,7 +10,7 @@ import { META_INTERESTS, PERSONA_GROUPS, PROFILE_KEYS, QUESTION_SET_VERSION, RE_
 import { RE_POOL, RE_SKELETON_VERSION } from "./re-skeleton";
 import { CHANNEL, SKELETON_VERSION, buildCells, rngFrom, sampleSkeleton, segmentKey, type Skeleton } from "./skeleton";
 import { matchesTarget, type AudiencePersona } from "@/lib/engine/audience";
-import { SECTORS, SECTOR_QSET_VERSION, SECTOR_QUESTIONS, isSector, relevantSectorsOf, sectorProfileKey, sectorQuestionSpec, type SectorDef, type SectorKey } from "./sectors";
+import { SECTORS, SECTOR_QSET_VERSION, SECTOR_QUESTIONS, isSector, relevantSectorsOf, sectorIdsOf, sectorProfileKey, sectorQuestionSpec, type SectorDef, type SectorKey } from "./sectors";
 
 const SPEC = questionSetSpec(PERSONA_GROUPS);
 const RE_SPEC = questionSetSpec(RE_GROUPS);
@@ -271,6 +271,7 @@ ${SPEC}${type === "b2b" ? `\nBusiness keys to add in "profile": ${B2B_KEYS.join(
       summary: t("summary"),
       meta_interests: metaInterests,
       relevant_sectors: relevantSectorsOf({ meta_interests: metaInterests, profile, shopping: t("shopping"), summary: t("summary") }),
+      ...sectorIdsOf({ meta_interests: metaInterests, profile, shopping: t("shopping"), summary: t("summary"), industry_pool: s.re ? RE_POOL : null }),
       profile,
       question_set_version: QUESTION_SET_VERSION,
       enriched_at: new Date().toISOString(),

@@ -1,10 +1,10 @@
-import { PeopleGlobe } from "@/components/site/people-globe";
+import SignalOrb from "@/components/perfx/SignalOrb";
 
-/** Shown instantly while a page loads: the audience globe, so waiting feels like the product working. */
+/** Shown instantly while a page loads: the PerfX signal orb, so waiting feels like the product working. */
 export default function Loading() {
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4" aria-busy="true" aria-label="Loading">
-      <PeopleGlobe className="h-64 w-64" dots={420} people={10} speed={1.6} cards={false} />
+      <SignalOrb state="thinking" size={256} />
       <p className="animate-pulse text-sm text-muted">Gathering your audience…</p>
     </div>
   );

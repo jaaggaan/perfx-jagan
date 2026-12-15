@@ -417,6 +417,16 @@ body {
   box-shadow: var(--glass-shadow);
 }
 
+/* Dark app pages: the PerfX demo card (translucent black, soft white border, large radius) on every section */
+[data-theme="dark"] .glass {
+  background: rgb(12 12 17 / 0.4);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: none;
+  border-radius: 1rem;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
 /* Thin gradient line on top of stat cards, and a gentle lift on hover */
 .glass.lift {
   position: relative;

@@ -252,6 +252,20 @@ export function relevantSectorsOf(p: ScorablePersona): SectorKey[] {
   return SECTOR_KEYS.filter((k) => scores[k] >= SECTOR_RELEVANT_AT);
 }
 
+/** Numbered sectors (table public.sectors, migration 0033). 0 = general, 12 = real-estate pool. */
+export const SECTOR_IDS: Record<SectorKey | "general" | "real_estate", number> = {
+  general: 0, fashion: 1, beauty_personal_care: 2, fmcg_grocery: 3, food_beverage: 4, electronics: 5,
+  home_kitchen: 6, health_fitness: 7, education: 8, finance: 9, travel: 10, auto: 11, real_estate: 12,
+};
+
+/** A person's sector IDs: real-estate pool first, then every relevant sector by score; 0 if none. */
+export function sectorIdsOf(p: ScorablePersona & { industry_pool?: string | null }) {
+  const scores = sectorScores(p);
+  const ranked = SECTOR_KEYS.filter((k) => scores[k] >= SECTOR_RELEVANT_AT).sort((a, b) => scores[b] - scores[a]).map((k) => SECTOR_IDS[k]);
+  const ids = [...(p.industry_pool === "real_estate" ? [SECTOR_IDS.real_estate] : []), ...ranked];
+  return { sector_ids: ids.length ? ids : [SECTOR_IDS.general], primary_sector_id: ids[0] ?? SECTOR_IDS.general };
+}
+
 /** Fast path for "is this person relevant to this sector": reads the cached array when present (set for every
  * person built since 9 Dec 2026), otherwise scores their raw answers live (people from before that date). */
 export function isSectorRelevant(p: ScorablePersona & { relevant_sectors?: string[] | null }, sector: SectorKey) {

@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
+  // Dev only: lets phones/laptops on the same Wi-Fi open the dev server by this Mac's IP or .local name
+  allowedDevOrigins: ["10.117.210.44", "rentkars-MacBook-Air.local"],
   async headers() {
     return [
       {

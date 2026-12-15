@@ -45,6 +45,7 @@ import { buildPersonas } from "@/lib/personas/builder";
 import { balancedPick } from "@/lib/personas/skeleton";
 import { SECTOR_RELEVANT_SHARE, SECTOR_VERSION, hasSectorAnswers, isSector, isSectorRelevant, sectorFromCategory, sectorPick, type SectorKey } from "@/lib/personas/sectors";
 import { RE_POOL, realEstateFromCategory } from "@/lib/personas/re-skeleton";
+import { opinionSetIds } from "@/lib/personas/opinions";
 import { enrichSectorAnswers } from "@/lib/personas/sector-enrich";
 import { buildNatureCards, hasNature } from "@/lib/personas/nature";
 import { adCardText, buildAdCard, isCurrentCard } from "./ad-card";
@@ -403,6 +404,16 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   const sector = isSector(target.sector) ? target.sector : null;
   const shortRelevant = sector && matched.length ? Math.round(need * SECTOR_RELEVANT_SHARE) - matched.filter((p) => isSectorRelevant(p, sector)).length : 0;
 
+  // Real-estate opinion set (founder, 15 Dec 2026): when the audience has enough people with written opinions, the
+  // run uses only them. Otherwise it uses everyone matched and the general fill below covers the rest.
+  let pool = matched;
+  let inSetCount = 0;
+  if (target.industry === RE_POOL) {
+    const setIds = await opinionSetIds();
+    const inSet = matched.filter((p) => setIds.has(p.id));
+    inSetCount = inSet.length;
+    if (inSet.length >= need) pool = inSet;
+  }
 
   // Pick people in the proportions the real data expects for this target (no group over-represented)
   // Brand panel (founder, 16 Nov 2026): the same brand + same buyer always starts from the same people, so tests
@@ -412,7 +423,7 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   const context: Record<string, unknown> = { ...((sim.context as Record<string, unknown>) ?? {}) };
   if (sector) {
     // Sector layer: most people relevant to the brand's sector, the rest from the wider target (sectors.ts)
-    const picked = sectorPick(matched, target, need, panel, sector);
+    const picked = sectorPick(pool, target, need, panel, sector);
     sample = picked.ids;
     // Sector answers: people picked for the first time in this sector answer its questions first (stored on the
     // person, so later runs reuse them). A few batches per step; the pick is the same next step (fixed panel order).
@@ -432,8 +443,9 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
     }
     context.sector_mix = { sector, relevant: picked.relevantPicked, total: picked.ids.length, available: picked.relevantAvailable };
   } else {
-    sample = balancedPick(matched, target, need, panel);
+    sample = balancedPick(pool, target, need, panel);
   }
+  if (target.industry === RE_POOL) context.opinion_set = { in_set: inSetCount, used: pool !== matched ? sample.length : 0 };
   // Generation off: the exact audience comes first, the general pool makes up any shortfall (same panel order every step)
   const byId = new Map(matched.map((p) => [p.id, p]));
   let filled = 0;

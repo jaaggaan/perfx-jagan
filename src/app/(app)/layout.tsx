@@ -22,7 +22,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const recents = ctx.brand ? await getRecentSimulations(ctx.brand.id) : [];
 
   return (
-    <div data-theme="stitch" className="relative flex min-h-screen bg-ground font-sans text-fg antialiased">
+    <div data-theme="dark" className="relative flex min-h-screen bg-ground font-sans text-fg antialiased">
+      {/* PerfX background video on every app page (the home dashboard has its own rings background) */}
+      <video className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover" src="/backgrounds/app-bg.mp4" autoPlay muted loop playsInline preload="auto" aria-hidden="true" />
+      <div className="pointer-events-none fixed inset-0 z-0 bg-black/50" aria-hidden="true" />
       <aside className="sticky top-0 z-20 flex h-screen w-60 shrink-0 flex-col border-r border-line-strong bg-sidebar print:hidden">
         <div className="flex h-16 shrink-0 items-center border-b border-line-strong px-4">
           <Link href="/home" className="inline-flex items-center gap-2.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600" aria-label="PerfX home">

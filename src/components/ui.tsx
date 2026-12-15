@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PersonaSwarm } from "@/components/persona-swarm";
+import SignalOrb from "@/components/perfx/SignalOrb";
 import type { ReactNode } from "react";
 
 export function PageHeader({ title, subtitle, actions, eyebrow, titleAside }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode; titleAside?: ReactNode }) {
@@ -112,7 +112,9 @@ export function EmptyState({ title, children, action }: { title: string; childre
     <div className="rounded-2xl border border-dashed border-line-strong bg-stone-50 px-6 py-12 text-center">
       <div className="relative mx-auto mb-5 h-40 w-40" aria-hidden="true">
         <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(139,123,255,0.14),transparent_70%)]" />
-        <PersonaSwarm ambient size={140} className="absolute inset-0" />
+        <div className="absolute inset-0 flex items-center justify-center">
+          <SignalOrb state="thinking" size={140} />
+        </div>
       </div>
       <p className="font-medium text-stone-900">{title}</p>
       {children ? <div className="mx-auto mt-1.5 max-w-md text-sm text-stone-500">{children}</div> : null}

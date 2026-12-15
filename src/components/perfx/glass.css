@@ -1,0 +1,40 @@
+/* Liquid-glass surfaces used by the PerfX designs (same as the book-a-demo page). */
+.liquid-glass {
+  position: relative; overflow: hidden;
+  background: rgba(255,255,255,0.01);
+  background-blend-mode: luminosity;
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  border: none;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
+}
+.liquid-glass::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 20%, transparent 40%, transparent 60%, rgba(255,255,255,0.15) 80%, rgba(255,255,255,0.45) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* Liquid glass, heavy tier for the big panels */
+.liquid-glass-strong {
+  position: relative; overflow: hidden;
+  background: rgba(255,255,255,0.01);
+  background-blend-mode: luminosity;
+  backdrop-filter: blur(50px); -webkit-backdrop-filter: blur(50px);
+  border: none;
+  box-shadow: 4px 4px 4px rgba(0,0,0,0.05), inset 0 1px 1px rgba(255,255,255,0.15);
+}
+.liquid-glass-strong::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.2) 20%, transparent 40%, transparent 60%, rgba(255,255,255,0.2) 80%, rgba(255,255,255,0.5) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* AuthForm (login) inside the dark glass panel: restyles its light classes only. */
+.lg-glass .input { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #fff; border-radius: 0.75rem; }
+.lg-glass .input::placeholder { color: rgba(255,255,255,0.4); }
+.lg-glass h2, .lg-glass .text-fg { color: #fff; }
+.lg-glass .text-stone-400, .lg-glass .text-stone-500, .lg-glass .text-stone-600, .lg-glass .text-faint { color: rgba(255,255,255,0.6) !important; }
+.lg-glass .bg-stone-50 { background: rgba(255,255,255,0.04) !important; color: #fff; }
+.lg-glass .border-line-strong { border-color: rgba(255,255,255,0.15) !important; }
+.lg-glass .bg-stone-200, .lg-glass .h-px { background: rgba(255,255,255,0.12) !important; }
+.lg-glass .text-violet-ink { color: #b7acff; }
+.lg-glass .btn-primary { background: linear-gradient(180deg, #b7acff, #8f80f0); color: #14102a; box-shadow: none; }
