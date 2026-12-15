@@ -16,8 +16,11 @@ const MAX_PER_NIGHT = 600;
  * night cap, and its pool count could never reach the target. 🔴 600 ≈ a few hundred ₹ a day at most.
  */
 const MAX_PER_DAY = 600;
-/** Kill switch: set PERFX_TOPUP_OFF=1 in Vercel to stop all background building without a deploy. */
-const TOPUP_OFF = process.env.PERFX_TOPUP_OFF === "1";
+/**
+ * Background building is OFF by default (founder, 15 Dec 2026: stop daily persona building).
+ * It runs only if PERFX_TOPUP_ON=1 is set in Vercel on purpose. PERFX_TOPUP_OFF=1 always wins.
+ */
+const TOPUP_OFF = process.env.PERFX_TOPUP_ON !== "1" || process.env.PERFX_TOPUP_OFF === "1";
 
 function istHour() {
   return (new Date().getUTCHours() + 5 + (new Date().getUTCMinutes() + 30 >= 60 ? 1 : 0)) % 24;
@@ -28,7 +31,7 @@ function istHour() {
  * so tomorrow's runs find enough people instantly. One small batch per cron tick.
  */
 export async function nightlyTopUpTick() {
-  if (TOPUP_OFF) return { skipped: "top-up switched off (PERFX_TOPUP_OFF)" };
+  if (TOPUP_OFF) return { skipped: "background building off (set PERFX_TOPUP_ON=1 to enable)" };
   const h = istHour();
   const db = createAdminClient();
   // "seed:" rows build the starter pool straight away; everything else waits for the night window
