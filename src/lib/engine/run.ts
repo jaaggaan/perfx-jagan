@@ -231,21 +231,31 @@ async function noteDemand(target: Target, weight = 1) {
   await db.from("segment_demand").upsert({ segment_key: key, target: { ...target, description: undefined }, persona_type: target.customer_type ?? "b2c", requests: (data?.requests ?? 0) + weight, last_requested_at: new Date().toISOString() });
 }
 
+/**
+ * Egress (23 Dec 2026): matching reads no profile for consumer (b2c) targets, so the pool is read without it
+ * (about 0.4 KB a row instead of about 5.2 KB). b2b targets match on profile fields and keep the full read.
+ * Reactions load full profiles by id, so nothing downstream reads profile from these rows.
+ */
+const MATCH_LEAN_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, persona_type, pool_status, industry_pool";
+
 async function matchedPersonas(target: Target) {
   const db = createAdminClient();
+  const lean = (target.customer_type ?? "b2c") === "b2c";
+  const cols = lean ? MATCH_LEAN_COLS : AUDIENCE_COLS;
   const all: AudiencePersona[] = [];
   for (let from = 0; ; from += 1000) {
     // Pool, type and status filtered in the database (8 Dec 2026): the full table is ~30,000 people across
     // pools, and loading all of them with their profiles made every prepare step slow
     let q = db
       .from("personas")
-      .select(AUDIENCE_COLS)
+      .select(cols)
       .eq("set_version", VERSIONS.personaSet)
       .eq("persona_type", target.customer_type ?? "b2c")
       .or("pool_status.is.null,pool_status.not.in.(rejected,archived)");
     q = target.industry ? q.eq("industry_pool", target.industry) : q.is("industry_pool", null);
     const { data } = await q.order("code").range(from, from + 999);
-    all.push(...((data ?? []) as AudiencePersona[]));
+    const page = ((data ?? []) as unknown as Omit<AudiencePersona, "profile">[]).map((r) => (lean ? { ...r, profile: null } : r) as AudiencePersona);
+    all.push(...page);
     if (!data || data.length < 1000) break;
   }
   return all.filter((p) => matchesTarget(p, target));
