@@ -6,6 +6,20 @@ const EXTRA = ["persona_type", "origin", "pool_status", "segment_key", "role", "
 /** One header for the CSV export and the Google Sheet. */
 export const SHEET_HEADER = ["code", ...BASE_KEYS, "income_month_inr", "meta_interests", ...PERSONA_FIELDS.map((f) => f.key), "source", ...EXTRA];
 
+/**
+ * Egress (23 Dec 2026): the admin personas tab and the CSV need these columns only. `select("*")` also pulled
+ * skeleton, industry_profile, sector lists and the whole generated_for object (~2.7 KB, of which only channel and
+ * skeleton_version are read). generated_for comes back as two short aliases and is rebuilt by expandAdminRow.
+ */
+export const ADMIN_PERSONA_COLS = "id, code, name, age, gender, city, state, tier, languages, occupation, income, education, phone, media_habits, shopping, price_sensitivity, trusts, turn_offs, seasonal, summary, income_month_inr, meta_interests, profile, persona_type, origin, pool_status, segment_key, enriched_at, gen_channel:generated_for->>channel, gen_skill:generated_for->>skeleton_version";
+
+/** Rebuilds generated_for from the two aliases: null when the person was hand-written, else the channel and skeleton version. */
+export function expandAdminRow<T extends Record<string, unknown>>(r: T): Record<string, unknown> {
+  const { gen_channel, gen_skill, ...rest } = r as Record<string, unknown>;
+  const generated = gen_channel || gen_skill ? { channel: gen_channel ?? null, skeleton_version: gen_skill ?? null } : null;
+  return { ...rest, generated_for: generated };
+}
+
 const cell = (v: unknown) => (v === null || v === undefined ? "" : Array.isArray(v) ? v.join("; ") : String(v));
 
 /** One persona as a sheet row, same columns and order for hand-filled and generated people. */
