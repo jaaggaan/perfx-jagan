@@ -1,0 +1,6 @@
+.env*
+.gitignore
+.vercelignore
+README.md
+brain.json
+details/
