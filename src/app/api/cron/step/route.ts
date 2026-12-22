@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { stepSimulation } from "@/lib/engine/run";
+import { runOrigin } from "@/lib/config";
 import { nightlyTopUpTick } from "@/lib/personas/topup";
 import { syncPendingPersonas } from "@/lib/personas/sheet-sync";
 
@@ -28,8 +29,11 @@ export async function POST(req: Request) {
   let steps = 0;
 
   while (Date.now() - started < BUDGET_MS) {
-    const { data: running } = await db.from("simulations").select("id").in("status", ["preparing", "running", "diagnosing"]).order("created_at").limit(10);
-    if (!running?.length) break;
+    const { data: active } = await db.from("simulations").select("id, context").in("status", ["preparing", "running", "diagnosing"]).order("created_at").limit(50);
+    // Only runs started by this deployment (local dev shares the database; runs from before 8 Dec 2026 count as "prod")
+    const mine = runOrigin();
+    const running = (active ?? []).filter((s) => ((s.context as { origin?: string } | null)?.origin ?? "prod") === mine).slice(0, 10);
+    if (!running.length) break;
     await Promise.all(running.map((s) => stepSimulation(s.id).catch(() => null)));
     steps += running.length;
     await new Promise((r) => setTimeout(r, 1000)); // avoid a tight loop while notes are being written elsewhere

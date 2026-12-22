@@ -66,6 +66,15 @@ export const OPTIONS_MAX = 30;
 /** How many LLM calls one /step request runs in parallel. */
 export const STEP_CONCURRENCY = Number(process.env.PERFX_STEP_CONCURRENCY ?? 20);
 
+/**
+ * Which deployment started a run ("prod" unless PERFX_RUN_ORIGIN is set, e.g. "local" in .env.local).
+ * Stored on the run; the background cron only steps runs with its own origin, because local dev and
+ * production share one database but may run different code (8 Dec 2026).
+ */
+export function runOrigin() {
+  return process.env.PERFX_RUN_ORIGIN?.trim() || "prod";
+}
+
 export const GOALS = {
   pick_winner: "Pick the winner",
   test_angle: "Test an angle",
