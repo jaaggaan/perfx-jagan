@@ -43,7 +43,7 @@ import {
 } from "./audience";
 import { buildPersonas } from "@/lib/personas/builder";
 import { balancedPick } from "@/lib/personas/skeleton";
-import { SECTOR_RELEVANT_SHARE, SECTOR_VERSION, hasSectorAnswers, isSector, isSectorRelevant, sectorFromCategory, sectorPick, type SectorKey } from "@/lib/personas/sectors";
+import { SECTOR_RELEVANT_SHARE, SECTOR_VERSION, hasSectorAnswers, isSector, isSectorRelevant, sectorFromCategory, sectorPick, sectorProfileKey, type SectorKey } from "@/lib/personas/sectors";
 import { RE_POOL, realEstateFromCategory } from "@/lib/personas/re-skeleton";
 import { opinionSetIds } from "@/lib/personas/opinions";
 import { enrichSectorAnswers } from "@/lib/personas/sector-enrich";
@@ -232,16 +232,30 @@ async function noteDemand(target: Target, weight = 1) {
 }
 
 /**
- * Egress (23 Dec 2026): matching reads no profile for consumer (b2c) targets, so the pool is read without it
- * (about 0.4 KB a row instead of about 5.2 KB). b2b targets match on profile fields and keep the full read.
- * Reactions load full profiles by id, so nothing downstream reads profile from these rows.
+ * Egress (23 Dec 2026): for consumer (b2c) targets the pool is read without the full profile (~5 KB a row).
+ * Matching and picking read only: relevant_sectors (sector pick), profile.nature.v and .who (hasNature: does this
+ * person have a current nature card) and profile.sector_<key> for the run's sector (has sector answers). Those are
+ * read on their own and put back into a stub profile. Anyone with no sector list is re-read in full, because sector scoring then falls
+ * back to shopping and profile answers. b2b targets match on profile fields and keep the full read. Reactions and
+ * nature-card building load full rows by id, so they are unaffected.
  */
-const MATCH_LEAN_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, persona_type, pool_status, industry_pool";
+const MATCH_LEAN_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, relevant_sectors, persona_type, pool_status, industry_pool, nature_v:profile->nature->v, nature_who:profile->nature->>who";
+
+type LeanRow = Omit<AudiencePersona, "profile"> & { nature_v?: unknown; nature_who?: string | null; sector_answers?: unknown };
+
+function fromLean(r: LeanRow, sector: SectorKey | null): AudiencePersona {
+  const { nature_v, nature_who, sector_answers, ...rest } = r;
+  const profile: Record<string, unknown> = {};
+  if (nature_v != null || nature_who != null) profile.nature = { v: nature_v, who: nature_who };
+  if (sector && sector_answers != null) profile[sectorProfileKey(sector)] = sector_answers;
+  return { ...rest, profile } as AudiencePersona;
+}
 
 async function matchedPersonas(target: Target) {
   const db = createAdminClient();
   const lean = (target.customer_type ?? "b2c") === "b2c";
-  const cols = lean ? MATCH_LEAN_COLS : AUDIENCE_COLS;
+  const sector = isSector(target.sector) ? target.sector : null;
+  const cols = !lean ? AUDIENCE_COLS : sector ? `${MATCH_LEAN_COLS}, sector_answers:profile->${sectorProfileKey(sector)}` : MATCH_LEAN_COLS;
   const all: AudiencePersona[] = [];
   for (let from = 0; ; from += 1000) {
     // Pool, type and status filtered in the database (8 Dec 2026): the full table is ~30,000 people across
@@ -254,9 +268,18 @@ async function matchedPersonas(target: Target) {
       .or("pool_status.is.null,pool_status.not.in.(rejected,archived)");
     q = target.industry ? q.eq("industry_pool", target.industry) : q.is("industry_pool", null);
     const { data } = await q.order("code").range(from, from + 999);
-    const page = ((data ?? []) as unknown as Omit<AudiencePersona, "profile">[]).map((r) => (lean ? { ...r, profile: null } : r) as AudiencePersona);
-    all.push(...page);
+    all.push(...(lean ? ((data ?? []) as unknown as LeanRow[]).map((r) => fromLean(r, sector)) : ((data ?? []) as unknown as AudiencePersona[])));
     if (!data || data.length < 1000) break;
+  }
+  if (lean) {
+    // No sector list: sector scoring falls back to shopping and profile answers, so read those people in full
+    // (0 people on 23 Dec 2026; every person built since 9 Dec has the list)
+    const noSectors = all.filter((p) => !p.relevant_sectors?.length).map((p) => p.id);
+    for (let i = 0; i < noSectors.length; i += 200) {
+      const { data } = await db.from("personas").select(AUDIENCE_COLS).in("id", noSectors.slice(i, i + 200));
+      const full = new Map(((data ?? []) as unknown as AudiencePersona[]).map((r) => [r.id, r]));
+      for (let j = 0; j < all.length; j++) if (full.has(all[j].id)) all[j] = full.get(all[j].id)!;
+    }
   }
   return all.filter((p) => matchesTarget(p, target));
 }
