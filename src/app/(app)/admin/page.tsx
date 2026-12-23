@@ -11,7 +11,7 @@ import { revokeAccess, restoreAccess } from "@/app/actions/access";
 import { buildDemoAction, deleteDemoAction, finishDemoAction, openDemoAction } from "@/app/actions/demo";
 import { findDemo } from "@/lib/demo-workspace";
 import { META_INTERESTS, PERSONA_GROUPS, QUESTION_SET_VERSION } from "@/lib/personas/schema";
-import { ADMIN_PERSONA_COLS, expandAdminRow } from "@/lib/personas/sheet-row";
+import { ADMIN_PERSONA_COLS } from "@/lib/personas/sheet-row";
 import { Badge, Button, Card, PageHeader, Tabs, date, inr } from "@/components/ui";
 import { AdminOverview } from "@/components/admin-overview";
 import { AdminAccuracy } from "@/components/admin-accuracy";
@@ -69,7 +69,7 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
 
   if (tab === "personas") {
     const { data: personas } = await db.from("personas").select(ADMIN_PERSONA_COLS).eq("set_version", VERSIONS.personaSet).order("code");
-    const list = ((personas ?? []) as Record<string, unknown>[]).map(expandAdminRow) as any[];
+    const list = personas ?? [];
     const notFilled = list.filter((p) => !p.enriched_at).length;
     const generated = list.filter((p) => p.generated_for).length;
     body = (
