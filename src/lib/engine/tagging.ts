@@ -55,5 +55,8 @@ Tag this ad. Return the JSON only.`,
     .from("creatives")
     .update({ tags, tags_source: "auto", description: c.description || description })
     .eq("id", creativeId);
-  return { tags, description, costInr };
+  // Ad card right after the tags (sequential, so the two writes to `tags` can't overwrite each other)
+  const { buildAdCard } = await import("./ad-card");
+  const card = await buildAdCard({ ...c, tags }).catch(() => ({ card: null, costInr: 0 }));
+  return { tags: card.card ? { ...tags, ad_card: card.card } : tags, description, costInr: costInr + card.costInr };
 }

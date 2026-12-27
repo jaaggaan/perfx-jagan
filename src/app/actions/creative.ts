@@ -12,6 +12,13 @@ import { cleanSourceUrl } from "@/lib/competitors";
 type Frame = { path: string; sec: number };
 
 /** Saves video key frames + spoken words. Separate from the insert so the app still works before migration 0017. */
+/** Motion note in its own update, so the app still works before migration 0034 (creatives.motion). */
+async function saveMotion(brandId: string, creativeId: string, motion: string | undefined) {
+  if (!motion?.trim()) return;
+  const { error } = await createAdminClient().from("creatives").update({ motion: motion.trim().slice(0, 1000) }).eq("id", creativeId).eq("brand_id", brandId);
+  if (error) console.error("saveMotion failed (run migration 0034?)", error.message);
+}
+
 async function saveFrames(brandId: string, creativeId: string, frames: Frame[] | undefined, transcript: string | undefined) {
   const clean = (frames ?? []).filter((f) => typeof f?.path === "string" && f.path.startsWith(brandId + "/") && Number.isFinite(Number(f.sec))).slice(0, 8);
   const patch: Record<string, unknown> = {};
@@ -33,6 +40,8 @@ export async function createCreative(input: {
   language?: string;
   frames?: Frame[];
   transcript?: string;
+  /** Motion measured from the video in the browser (video-frames.ts): cuts, still and moving seconds */
+  motion?: string;
   /** Competitor benchmarking: this is that competitor's ad (id from the brand's competitor list). */
   competitor_id?: string;
   source_url?: string;
@@ -68,6 +77,7 @@ export async function createCreative(input: {
     .single();
   if (error) throw error;
   await saveFrames(ctx.brand.id, data.id, input.frames, input.transcript);
+  await saveMotion(ctx.brand.id, data.id, input.motion);
   const source = cleanSourceUrl(input.source_url);
   if (source) {
     const { error: srcErr } = await createAdminClient().from("creatives").update({ source_url: source }).eq("id", data.id).eq("brand_id", ctx.brand.id);
@@ -129,13 +139,14 @@ export async function updateCreative(formData: FormData) {
 }
 
 /** Adds key frames to an existing video (uploaded before frames existed), then re-tags it from what it shows. */
-export async function setCreativeFrames(input: { id: string; frames: Frame[] }) {
+export async function setCreativeFrames(input: { id: string; frames: Frame[]; motion?: string }) {
   const ctx = await requireBrand();
   assertCan(ctx, "creatives");
   const supabase = await createClient();
   const { data } = await supabase.from("creatives").select("id, kind").eq("id", input.id).eq("brand_id", ctx.brand.id).maybeSingle();
   if (!data || data.kind !== "video") throw new Error("Not a video");
   await saveFrames(ctx.brand.id, input.id, input.frames, undefined);
+  await saveMotion(ctx.brand.id, input.id, input.motion);
   try {
     await autoTagCreative(input.id);
   } catch {}

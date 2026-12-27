@@ -14,6 +14,31 @@ import type { Target } from "@/lib/engine/audience";
 export const RE_SKELETON_VERSION = "re-skel-1.2";
 export const RE_POOL = "real_estate";
 
+const RE_CATEGORY_KEYWORDS = [
+  "real estate",
+  "realty",
+  "builder",
+  "developer",
+  "property",
+  "properties",
+  "apartment",
+  "flat",
+  "residential project",
+  "housing",
+  "villa",
+  "plot",
+  "bhk",
+  "rera",
+  "construction",
+];
+
+/** Best-guess: is this brand's free-text category real estate (a builder/developer selling property)? */
+export function realEstateFromCategory(category: string | null | undefined): typeof RE_POOL | null {
+  const text = String(category ?? "").toLowerCase().trim();
+  if (!text) return null;
+  return RE_CATEGORY_KEYWORDS.some((kw) => text.includes(kw)) ? RE_POOL : null;
+}
+
 export const RE_SOURCES = [
   { key: "re_top7", label: "Where demand is: top 7 cities", source: "ANAROCK Research, Dec 2025: 2025 housing sales — MMR 1,27,875; Pune 65,135; Bengaluru 62,205; NCR 57,220; Hyderabad 44,885; Chennai 22,180; Kolkata 16,125 (total 3,95,625)." },
   { key: "re_tier2", label: "Where demand is: top 15 Tier-2", source: "PropEquity, Feb 2026: 1,56,181 units in 2025; Ahmedabad 51,148, Surat 19,835; other 13 cities split 🔴 by size." },

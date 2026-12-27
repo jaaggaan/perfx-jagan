@@ -32,6 +32,8 @@ export const Z_MIN = 1.645;
 export const REL_MIN = 0.2;
 /** Pass rule (see the 28 Nov chat). 🔴 */
 export const PASS = { pairwise: 0.6, overPlainAi: 0.05, minPairs: 100, minSets: 15, minBrands: 3 };
+/** Goal (9 Dec 2026, CTO): PerfX calls at least 80% of real matchups right. PASS stays the minimum bar to keep building. */
+export const ACCURACY_GOAL = 0.8;
 
 /** One ad's real results, summed over all rows of the export (date breakdowns are merged). */
 export type AdActual = {
@@ -327,6 +329,8 @@ export function verdict(s: BacktestScore, opts: { brands?: number } = {}) {
   const bigEnough = s.totalPairs >= PASS.minPairs && s.groups.length >= PASS.minSets && (opts.brands ?? 1) >= PASS.minBrands;
   const beatsCoin = px.pairwise! >= PASS.pairwise && (px.low ?? 0) > 0.5;
   const beatsAi = ai?.pairwise === null || ai?.pairwise === undefined ? null : px.pairwise! - ai.pairwise >= PASS.overPlainAi;
+  if (px.pairwise! >= ACCURACY_GOAL && (px.low ?? 0) > 0.5) lines.push(`At or above the ${ACCURACY_GOAL * 100}% goal.`);
+  else if (beatsCoin) lines.push(`${Math.round((ACCURACY_GOAL - px.pairwise!) * 100)} points below the ${ACCURACY_GOAL * 100}% goal.`);
   if (beatsCoin && beatsAi) lines.push("PerfX beats a coin flip and plain AI on these ads.");
   else if (beatsCoin && beatsAi === false) lines.push("PerfX beats a coin flip but not plain AI by 5+ points: the simulated audience isn't adding much yet. Fix the population and calibration before building more.");
   else if (beatsCoin) lines.push("PerfX beats a coin flip. Plain-AI baseline not run yet.");

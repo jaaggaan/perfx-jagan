@@ -5,7 +5,9 @@ import { costInr } from "@/lib/config";
 let client: Anthropic | null = null;
 function getClient() {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
-  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  // 2 min per request (the SDK default is 10 min): a hung call used to hold a run's prepare lock until it expired,
+  // over and over, so the run never left "preparing" (17 Dec 2026)
+  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 120_000 });
   return client;
 }
 
@@ -16,13 +18,18 @@ export async function callClaude(opts: {
   system: string;
   content: Anthropic.ContentBlockParam[] | string;
   maxTokens?: number;
+  /** Per-call limit; when set, the SDK's own retries are off so the caller decides what a timeout means. */
+  timeoutMs?: number;
 }): Promise<ClaudeResult> {
-  const res = await getClient().messages.create({
-    model: opts.model,
-    max_tokens: opts.maxTokens ?? 2000,
-    system: opts.system,
-    messages: [{ role: "user", content: opts.content }],
-  });
+  const res = await getClient().messages.create(
+    {
+      model: opts.model,
+      max_tokens: opts.maxTokens ?? 2000,
+      system: opts.system,
+      messages: [{ role: "user", content: opts.content }],
+    },
+    opts.timeoutMs ? { timeout: opts.timeoutMs, maxRetries: 0 } : undefined,
+  );
   const text = res.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
     .map((b) => b.text)

@@ -25,8 +25,9 @@ function h(i: number, k: number) {
  * cyan = stopped scrolling, violet = clicked, lime = would buy, grey = scrolled past.
  * Positions follow a sunflower spiral so the swarm reads as one population.
  * `ambient` makes the dots twinkle on their own (sign-in page).
+ * `columns` lays the people out in a grid instead (the live run screen), one dot per person.
  */
-export function PersonaSwarm({ counts, ambient = false, size = 300, className = "" }: { counts?: SwarmCounts; ambient?: boolean; size?: number; className?: string }) {
+export function PersonaSwarm({ counts, ambient = false, size = 300, className = "", columns }: { counts?: SwarmCounts; ambient?: boolean; size?: number; className?: string; columns?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const prev = useRef<State[]>([]);
   const n = Math.max(1, Math.min(600, counts?.total || size));
@@ -37,7 +38,9 @@ export function PersonaSwarm({ counts, ambient = false, size = 300, className = 
     for (let i = 0; i < n; i++) {
       const r = Math.sqrt((i + 0.5) / n) * 46;
       const a = i * 2.39996323;
-      out.push({ x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a), order: h(i, 1) });
+      // Rounded to 2 decimals so the server HTML and the browser agree (long floats got shortened in the HTML
+      // and React reported a hydration mismatch)
+      out.push({ x: Math.round((50 + r * Math.cos(a)) * 100) / 100, y: Math.round((50 + r * Math.sin(a)) * 100) / 100, order: h(i, 1) });
     }
     return out;
   }, [n]);
@@ -114,6 +117,16 @@ export function PersonaSwarm({ counts, ambient = false, size = 300, className = 
     }, root);
     return () => ctx.revert();
   }, [ambient, n]);
+
+  if (columns) {
+    return (
+      <div ref={ref} className={`grid gap-1.5 ${className}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }} aria-hidden="true">
+        {dots.map((_, i) => (
+          <span key={i} data-dot className="h-2 w-2 justify-self-center rounded-full transition-[background-color,box-shadow] duration-500" style={{ backgroundColor: COLORS.wait }} />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className={`flex items-center justify-center ${className || "absolute inset-0"}`} aria-hidden="true">

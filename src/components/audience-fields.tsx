@@ -3,6 +3,7 @@ import { useState } from "react";
 import { CAMPAIGN_TYPES, type CampaignType } from "@/lib/config";
 import { META_INTERESTS } from "@/lib/personas/schema";
 import { B2B_INDUSTRIES, B2B_SIZES } from "@/lib/personas/skeleton";
+import { SECTORS, SECTOR_KEYS, isSector } from "@/lib/personas/sectors";
 import type { Target } from "@/lib/engine/audience";
 import { RE_POOL } from "@/lib/personas/re-skeleton";
 
@@ -129,10 +130,20 @@ export function TargetFields({ defaults, note }: { defaults?: Target; note?: str
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {kind === "b2c" ? (
             <label className="block text-sm">
-              <span className="text-xs text-stone-500">Audience pool</span>
-              <select name="audience_pool" defaultValue={d.industry ?? ""} className="input">
-                <option value="">General consumers</option>
+              <span className="text-xs text-stone-500">Industry (which of our real audience pools to use)</span>
+              <select
+                name="industry_type"
+                defaultValue={d.industry === RE_POOL ? RE_POOL : d.sector && isSector(d.sector) ? d.sector : d.sector === "none" ? "none" : "auto"}
+                className="input"
+              >
+                <option value="auto">Auto: detect from the ad</option>
+                <option value="none">General consumers: no particular industry</option>
                 <option value={RE_POOL}>Real estate: people in the market for property</option>
+                {SECTOR_KEYS.map((k) => (
+                  <option key={k} value={k}>
+                    {SECTORS[k].label}
+                  </option>
+                ))}
               </select>
             </label>
           ) : null}

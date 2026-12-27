@@ -2,16 +2,38 @@ import Link from "next/link";
 import { PersonaSwarm } from "@/components/persona-swarm";
 import type { ReactNode } from "react";
 
-export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, eyebrow, titleAside }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode; titleAside?: ReactNode }) {
+  const heading = <h1 className="text-3xl font-semibold tracking-[-0.03em] text-stone-900">{title}</h1>;
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow ? <div className="eyebrow mb-2">{eyebrow}</div> : null}
-        <h1 className="text-3xl font-semibold tracking-[-0.03em] text-stone-900">{title}</h1>
+        {/* titleAside (new run page only): shown next to the title; without it the header is exactly as before */}
+        {titleAside ? <div className="flex flex-wrap items-center gap-3">{heading}{titleAside}</div> : heading}
         {subtitle ? <div className="mt-2 text-[15px] text-stone-500">{subtitle}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
+  );
+}
+
+/** A trail of links (e.g. "Simulations / Run 01") for PageHeader's `eyebrow`; last crumb is plain text. Old-design colours. */
+export function Breadcrumbs({ trail }: { trail: { label: string; href?: string }[] }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {trail.map((c, i) => (
+        <span key={i} className="inline-flex items-center gap-1.5">
+          {i > 0 ? <span className="text-stone-400">/</span> : null}
+          {c.href ? (
+            <Link href={c.href} className="hover:text-stone-900 hover:underline">
+              {c.label}
+            </Link>
+          ) : (
+            <span>{c.label}</span>
+          )}
+        </span>
+      ))}
+    </span>
   );
 }
 

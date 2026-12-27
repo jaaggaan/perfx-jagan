@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { stepSimulation } from "@/lib/engine/run";
+import { normaliseOrigin, runOrigin } from "@/lib/config";
 import { nightlyTopUpTick } from "@/lib/personas/topup";
 import { syncPendingPersonas } from "@/lib/personas/sheet-sync";
-import { normaliseOrigin, runOrigin } from "@/lib/config";
 
 export const maxDuration = 60;
-const BUDGET_MS = 45_000; // stop starting new steps after this, so the function ends in time
+// Stop starting new work after this. Steps keep claiming jobs until then (continuous steps), and a call started just
+// before it can take ~25 s more, which still ends inside the 60 s limit (was 45 s with fixed batches; 17 Dec 2026).
+const BUDGET_MS = 30_000;
 
 function authorised(req: Request) {
   const secret = process.env.CRON_SECRET?.trim(); // trim: a pasted secret can carry a stray newline
@@ -30,20 +32,15 @@ export async function POST(req: Request) {
   let skipped = 0;
 
   while (Date.now() - started < BUDGET_MS) {
-    const { data: active } = await db
-      .from("simulations")
-      .select("id, context")
-      .in("status", ["preparing", "running", "diagnosing"])
-      .order("created_at")
-      .limit(50);
+    const { data: active } = await db.from("simulations").select("id, context").in("status", ["preparing", "running", "diagnosing"]).order("created_at").limit(50);
+    // Only runs started by this deployment (local dev shares the database; runs from before 8 Dec 2026 count as "prod")
     const mine = runOrigin();
     const all = active ?? [];
-    const running = all
-      .filter((s) => normaliseOrigin((s.context as { origin?: string } | null)?.origin) === mine)
-      .slice(0, 10);
+    const running = all.filter((s) => normaliseOrigin((s.context as { origin?: string } | null)?.origin) === mine).slice(0, 10);
     skipped = all.length - running.length;
     if (!running.length) break;
-    await Promise.all(running.map((s) => stepSimulation(s.id).catch(() => null)));
+    const budgetMs = Math.max(0, BUDGET_MS - (Date.now() - started));
+    await Promise.all(running.map((s) => stepSimulation(s.id, { budgetMs }).catch(() => null)));
     steps += running.length;
     await new Promise((r) => setTimeout(r, 1000)); // avoid a tight loop while notes are being written elsewhere
   }

@@ -133,6 +133,7 @@ export async function startSimulation(formData: FormData) {
       ...(hasCompetitor ? { benchmark: fair ? "fair" : "as_is" } : {}),
     },
     options,
+    prepareNow: false,
   });
   } catch (e) {
     wizardProblem(e instanceof Error ? e.message : "Couldn't start the simulation.");
@@ -185,6 +186,7 @@ export async function rerunSimulation(formData: FormData) {
     mix: sim.audience_mix ?? undefined,
     context: sim.context ?? {},
     options,
+    prepareNow: false,
   });
   redirect(`/simulations/${simId}`);
 }

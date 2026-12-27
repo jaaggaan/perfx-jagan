@@ -8,6 +8,7 @@
 import { CAMPAIGN_TYPES, type CampaignType } from "@/lib/config";
 import { META_INTERESTS, parseIncomeMonth } from "@/lib/personas/schema";
 import { RE_POOL, livesIn } from "@/lib/personas/re-skeleton";
+import { SECTORS, isSector, type SectorKey } from "@/lib/personas/sectors";
 
 export type Target = {
   age_min?: number;
@@ -24,9 +25,17 @@ export type Target = {
   industries?: string[];
   /**
    * Industry pool. "real_estate" = people in the market for property (the audience Meta delivers real-estate
-   * ads to). Unset = the general consumer / business pool. Pools never mix.
+   * ads to). "auto" = resolved from the brand's category when the run is created (the default); "none" = the
+   * general consumer / business pool, no auto-detection. A run's saved target holds the resolved value
+   * ("real_estate" or unset). Pools never mix.
    */
-  industry?: typeof RE_POOL;
+  industry?: typeof RE_POOL | "auto" | "none";
+  /**
+   * Sector layer (general B2C pool): most people in the run are relevant to this sector, the rest come from the
+   * wider target (src/lib/personas/sectors.ts). "auto" = resolved from the brand's category when the run is
+   * created; "none" = the whole target. A run's saved target holds the resolved key (or no sector).
+   */
+  sector?: SectorKey | "auto" | "none";
   /**
    * Meta location targeting: where people LIVE (city, state, "India", or a country / "NRI" for people abroad).
    * Never where they want to buy: in the real-estate pool that is a soft consideration set the persona reacts with.
@@ -50,6 +59,9 @@ export type AudiencePersona = {
   income_month_inr: number | null;
   meta_interests: string[] | null;
   profile: Record<string, unknown> | null;
+  shopping?: string | null;
+  summary?: string | null;
+  relevant_sectors?: string[] | null;
   persona_type?: string | null;
   pool_status?: string | null;
 };
@@ -59,6 +71,7 @@ export type BrandState = "cold" | "warm" | "past_buyer";
 export function describeTarget(t: Target) {
   const parts: string[] = [];
   if (t.industry === RE_POOL) parts.push("in the market for property");
+  if (isSector(t.sector)) parts.push(`mostly ${SECTORS[t.sector].label.toLowerCase()} shoppers`);
   if (t.locations?.length) parts.push(`living in ${t.locations.join(" / ")}`);
   if (t.age_min || t.age_max) parts.push(`age ${t.age_min ?? 18}–${t.age_max ?? 65}`);
   if (t.genders?.length) parts.push(t.genders.map((g) => (g === "F" ? "women" : g === "M" ? "men" : g)).join(" + "));
