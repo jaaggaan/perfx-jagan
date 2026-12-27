@@ -96,7 +96,13 @@ export const STEP_CONCURRENCY = Number(process.env.PERFX_STEP_CONCURRENCY ?? 20)
  * production share one database but may run different code (8 Dec 2026).
  */
 export function runOrigin() {
-  return process.env.PERFX_RUN_ORIGIN?.trim() || "prod";
+  return normaliseOrigin(process.env.PERFX_RUN_ORIGIN);
+}
+
+/** Unset, "prod" and "production" all mean production (27 Dec 2026: same rule as perfx-app's guard). */
+export function normaliseOrigin(v: string | null | undefined) {
+  const o = (v ?? "").trim().toLowerCase();
+  return o === "" || o === "prod" || o === "production" ? "prod" : o;
 }
 
 export const GOALS = {

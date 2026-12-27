@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { stepSimulation } from "@/lib/engine/run";
-import { runOrigin } from "@/lib/config";
+import { normaliseOrigin, runOrigin } from "@/lib/config";
 import { nightlyTopUpTick } from "@/lib/personas/topup";
 import { syncPendingPersonas } from "@/lib/personas/sheet-sync";
 
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     const { data: active } = await db.from("simulations").select("id, context").in("status", ["preparing", "running", "diagnosing"]).order("created_at").limit(50);
     // Only runs started by this deployment (local dev shares the database; runs from before 8 Dec 2026 count as "prod")
     const mine = runOrigin();
-    const running = (active ?? []).filter((s) => ((s.context as { origin?: string } | null)?.origin ?? "prod") === mine).slice(0, 10);
+    const running = (active ?? []).filter((s) => normaliseOrigin((s.context as { origin?: string } | null)?.origin) === mine).slice(0, 10);
     if (!running.length) break;
     await Promise.all(running.map((s) => stepSimulation(s.id).catch(() => null)));
     steps += running.length;
