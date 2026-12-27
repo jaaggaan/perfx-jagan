@@ -703,11 +703,17 @@ export async function aggregateSimulation(simulationId: string) {
 
   const reactions = await loadReactions(simulationId);
 
-  const [{ data: options }, { data: personas }] = await Promise.all([
+  // Only this run's people (27 Dec 2026): an unfiltered read returned just the first 1,000 rows of the whole table,
+  // so most people showed tier/gender "unknown" in the segments. Read in chunks to keep each request URL short.
+  const runPeople = [...new Set(reactions.map((r) => r.persona_id as string))];
+  const [{ data: options }, ...chunks] = await Promise.all([
     db.from("simulation_options").select("id").eq("simulation_id", simulationId),
-    db.from("personas").select("id, tier, gender, price_sensitivity"),
+    ...Array.from({ length: Math.ceil(runPeople.length / 200) }, (_, i) =>
+      db.from("personas").select("id, tier, gender, price_sensitivity").in("id", runPeople.slice(i * 200, i * 200 + 200)),
+    ),
   ]);
-  const personaById = new Map((personas ?? []).map((p) => [p.id, p]));
+  const personas = chunks.flatMap((c) => (c.data ?? []) as { id: string; tier: string | null; gender: string | null; price_sensitivity: string | null }[]);
+  const personaById = new Map(personas.map((p) => [p.id, p]));
   const rate = (xs: boolean[]) => (xs.length ? xs.filter(Boolean).length / xs.length : 0);
 
   const opts = options ?? [];
