@@ -162,3 +162,12 @@ export function estimateCost(nAds: number, preset: PresetKey, opts: { b2b?: bool
   const high = Math.min(cap, nAds * maxAgents * p.runs * per + nAds * INR_PER_DIAGNOSIS);
   return { low: Math.min(low, cap), high, cap };
 }
+
+export function normaliseOrigin(v: string | null | undefined) {
+  const o = (v ?? "").trim().toLowerCase();
+  return o === "" || o === "prod" || o === "production" ? "prod" : o;
+}
+
+export function runOrigin() {
+  return normaliseOrigin(process.env.PERFX_RUN_ORIGIN);
+}

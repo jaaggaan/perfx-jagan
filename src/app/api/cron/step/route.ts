@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { stepSimulation } from "@/lib/engine/run";
 import { nightlyTopUpTick } from "@/lib/personas/topup";
 import { syncPendingPersonas } from "@/lib/personas/sheet-sync";
+import { normaliseOrigin, runOrigin } from "@/lib/config";
 
 export const maxDuration = 60;
 const BUDGET_MS = 45_000; // stop starting new steps after this, so the function ends in time
@@ -26,10 +27,22 @@ export async function POST(req: Request) {
   const started = Date.now();
   const db = createAdminClient();
   let steps = 0;
+  let skipped = 0;
 
   while (Date.now() - started < BUDGET_MS) {
-    const { data: running } = await db.from("simulations").select("id").in("status", ["preparing", "running", "diagnosing"]).order("created_at").limit(10);
-    if (!running?.length) break;
+    const { data: active } = await db
+      .from("simulations")
+      .select("id, context")
+      .in("status", ["preparing", "running", "diagnosing"])
+      .order("created_at")
+      .limit(50);
+    const mine = runOrigin();
+    const all = active ?? [];
+    const running = all
+      .filter((s) => normaliseOrigin((s.context as { origin?: string } | null)?.origin) === mine)
+      .slice(0, 10);
+    skipped = all.length - running.length;
+    if (!running.length) break;
     await Promise.all(running.map((s) => stepSimulation(s.id).catch(() => null)));
     steps += running.length;
     await new Promise((r) => setTimeout(r, 1000)); // avoid a tight loop while notes are being written elsewhere
@@ -38,7 +51,7 @@ export async function POST(req: Request) {
   const topup = steps === 0 ? await nightlyTopUpTick().catch(() => null) : null;
   // Copy any newly built people to the master Google Sheet (same columns as the hand-filled ones)
   const sheet = await syncPendingPersonas().catch((e) => ({ error: e instanceof Error ? e.message : "failed" }));
-  return NextResponse.json({ ok: true, steps, topup, sheet, ms: Date.now() - started });
+  return NextResponse.json({ ok: true, origin: runOrigin(), steps, skipped, topup, sheet, ms: Date.now() - started });
 }
 
 export const GET = POST;
