@@ -1241,7 +1241,9 @@ What watchers said about buying:
 ${quotes((r) => r.watched, "intent_text", 8)}
 Main doubts:
 ${doubts}`;
-            const res = await callClaude({ model: MODELS.diagnosis, system: DIAGNOSIS_SYSTEM, content, maxTokens: 600 });
+            // 600 was too tight for verdict + up to 3 won_because + 3 lost_because + fix: it was cutting the
+            // reply off mid-JSON on most ads, which made every diagnosis fail silently (28 Dec 2026)
+            const res = await callClaude({ model: MODELS.diagnosis, system: DIAGNOSIS_SYSTEM, content, maxTokens: 900 });
             cost += res.costInr;
             const d = extractJson<Diagnosis>(res.text);
             await db
@@ -1251,7 +1253,8 @@ ${doubts}`;
                 diagnosis_status: "done",
               })
               .eq("id", row.id);
-          } catch {
+          } catch (e) {
+            console.error("diagnoseStep failed for", row.id, e);
             await db.from("sim_results").update({ diagnosis_status: "failed" }).eq("id", row.id);
           }
         }),
