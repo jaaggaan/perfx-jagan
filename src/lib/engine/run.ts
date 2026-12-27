@@ -17,6 +17,7 @@ import {
   type CampaignType,
   type GoalKey,
   type PresetKey,
+  runOrigin,
 } from "@/lib/config";
 import {
   assignBrandStates,
@@ -122,7 +123,8 @@ export async function createSimulation(input: {
       name: input.name,
       goal: input.goal,
       preset: input.preset,
-      context: input.context,
+      // origin: which deployment started the run; each deployment's cron steps only its own runs (27 Dec 2026)
+      context: { ...input.context, origin: runOrigin() },
       status: "preparing",
       is_demo: anyPersona.some((p) => p.is_test),
       engine_version: VERSIONS.engine,
