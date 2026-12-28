@@ -1436,7 +1436,7 @@ What watchers said about buying:
 ${quotes((r) => r.watched, "intent_text", 8)}
 Main doubts:
 ${doubts}`;
-            const res = await callClaude({ model: MODELS.diagnosis, system: DIAGNOSIS_SYSTEM, content, maxTokens: 600 });
+            const res = await callClaude({ model: MODELS.diagnosis, system: DIAGNOSIS_SYSTEM, content, maxTokens: 1500 });
             cost += res.costInr;
             const d = extractJson<Diagnosis>(res.text);
             await db
