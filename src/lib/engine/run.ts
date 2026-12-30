@@ -297,16 +297,19 @@ function poolRows(industry: string | null, customerType: string): Promise<Audien
 /**
  * Egress (23 Dec 2026): matching and picking need only these columns. The full profile (~5 KB a row) is read later,
  * by id, for the people a run actually uses. Only the two profile keys the picker checks are sent: `nature` (carded
- * people) and `opinions`. b2b targets match on profile fields, so they keep the full read.
+ * people) and which opinion card they have (version and sector only). b2b targets match on profile fields, so they keep the full read.
  * Measured on 1,000 b2c rows: 5.2 MB full vs 0.9 MB lean.
  */
-const POOL_LEAN_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, relevant_sectors, persona_type, pool_status, industry_pool, nature:profile->nature, opinions:profile->opinions";
+const POOL_LEAN_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, relevant_sectors, persona_type, pool_status, industry_pool, nature:profile->nature, op_v:profile->opinions->>v, op_sector:profile->opinions->>sector";
 
-type LeanRow = Omit<AudiencePersona, "profile"> & { nature?: unknown; opinions?: unknown; profile?: unknown };
+type LeanRow = Omit<AudiencePersona, "profile"> & { nature?: unknown; op_v?: string | null; op_sector?: string | null; profile?: unknown };
 
 /** Rebuilds the profile stub the picker reads from a lean row. Sector scoring falls back to full rows (see readPool). */
 function fromLean(r: LeanRow): AudiencePersona {
-  const { nature, opinions, ...rest } = r;
+  // Only which card a person has (version, sector): the full opinion text (~3 KB) is read later for the people picked.
+  // 30 Dec 2026: with 17k sector cards, reading every card here timed out the pool read.
+  const { nature, op_v, op_sector, ...rest } = r;
+  const opinions = op_v ? { v: op_v, ...(op_sector ? { sector: op_sector } : {}) } : null;
   return { ...rest, profile: { ...(nature ? { nature } : {}), ...(opinions ? { opinions } : {}) } } as AudiencePersona;
 }
 

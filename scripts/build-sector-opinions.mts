@@ -131,10 +131,8 @@ ${opinionInputLine(p)}`;
       if ((cur.data.profile as any)?.opinions && !REDO) { ok++; return; } // someone else already wrote one
       const up = await db.from("personas").update({ profile: { ...(cur.data.profile as object), opinions: bank } }).eq("id", p.id);
       if (up.error) { why = "save: " + up.error.message; continue; }
-      const rows = cats.flatMap((c) => (bank[c] as string[]).map((opinion, position) => ({ persona_id: p.id, category_id: sectorOpinionCategoryId(sec, c)!, position, opinion, version: SECTOR_OPINIONS_VERSION })));
-      await db.from("persona_opinions").delete().eq("persona_id", p.id);
-      const ins = await db.from("persona_opinions").insert(rows);
-      if (ins.error) { why = "rows: " + ins.error.message; continue; }
+      // No persona_opinions rows for sector cards (30 Dec 2026): runs read profile.opinions, and the duplicate
+      // rows (~340k) pushed the free database over 500 MB. Only real-estate rows are kept there.
       const seen = (seenLines[sec] ??= new Set());
       for (const c of cats) for (const s of bank[c] as string[]) { const k = s.toLowerCase(); if (seen.has(k)) dupLines++; seen.add(k); }
       ok++; return;

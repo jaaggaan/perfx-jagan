@@ -1,7 +1,8 @@
 /**
  * Opinion banks for the 11 non-property sectors (29 Dec 2026). Same shape as the real-estate bank
  * (10 categories × 2 first-person lines), one bank per person for their PRIMARY sector, stored in
- * profile.opinions with `sector` set, and as persona_opinions rows (category id = sector id × 100 + n).
+ * profile.opinions with `sector` set. Category ids (sector id × 100 + n) are in opinion_categories; no persona_opinions
+ * rows for these (30 Dec 2026: duplicates pushed the free database over 500 MB).
  * A run only shows a person's bank when the run's sector matches the bank's sector.
  * Self-contained (no app imports) so scripts can load it directly.
  */
