@@ -274,6 +274,14 @@ export function isSectorRelevant(p: ScorablePersona & { relevant_sectors?: strin
 }
 
 /** Best-guess sector from a brand's free-text category (e.g. "Skincare" → beauty_personal_care), or null. */
+/** Extra words that mark an AD as a sector (30 Dec 2026). Ad detection only: person tagging keeps SECTORS[].keywords. */
+const AD_WORDS: Partial<Record<SectorKey, string[]>> = {
+  finance: ["bank", "banking", "savings account", "current account", "kyc", "rbi", "sebi", "fintech", "demat", "credit score", "personal loan", "home loan", "fd", "interest rate", "nbfc", "wallet", "upi"],
+  health_fitness: ["protein", "whey", "gym", "fitness", "supplement", "yoga"],
+  education: ["coaching", "course", "jee", "neet", "upsc", "classes", "edtech", "certification"],
+  travel: ["holiday", "flights", "hotel", "trip", "tour package"],
+};
+
 export function sectorFromCategory(category: string | null | undefined): SectorKey | null {
   const text = String(category ?? "").toLowerCase().trim();
   if (!text) return null;
@@ -281,7 +289,7 @@ export function sectorFromCategory(category: string | null | undefined): SectorK
   let bestHits = 0;
   for (const k of SECTOR_KEYS) {
     const def: SectorDef = SECTORS[k];
-    const hits = def.keywords.filter((kw) => wordHit(text, kw)).length + (def.label.toLowerCase().split(/[^a-z]+/).some((w) => w.length > 3 && text.includes(w)) ? 2 : 0);
+    const hits = [...def.keywords, ...(AD_WORDS[k] ?? [])].filter((kw) => wordHit(text, kw)).length + (def.label.toLowerCase().split(/[^a-z]+/).some((w) => w.length > 3 && text.includes(w)) ? 2 : 0);
     if (hits > bestHits) {
       best = k;
       bestHits = hits;

@@ -504,7 +504,14 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   let carded: typeof matched = [];
   if (sector && target.industry !== RE_POOL) {
     carded = matched.filter((p) => hasNature(p.profile as Record<string, unknown> | null) && isSectorRelevant(p, sector));
-    if (carded.length >= need) pool = carded;
+    // Sector opinion cards (30 Dec 2026): people whose card is for THIS sector come first, so the run has their views
+    // on ads like this. Enough of them: only them. Fewer: they go in first (as "carded" below), the rest is filled.
+    const ownCards = carded.filter((p) => ((p.profile as Record<string, unknown> | null)?.opinions as { sector?: string } | undefined)?.sector === sector);
+    if (ownCards.length >= need) pool = carded = ownCards;
+    else if (carded.length >= need) {
+      pool = carded; // everyone carded and relevant...
+      if (ownCards.length) carded = ownCards; // ...with this sector's opinion holders picked first (branch below)
+    }
   }
 
   // Pick people in the proportions the real data expects for this target (no group over-represented)
