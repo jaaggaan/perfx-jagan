@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/context";
+import { requireBacktest } from "@/lib/context";
+import { SANDBOX_ADMIN_TABS } from "@/lib/sandbox";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generatePersonasAction } from "@/app/actions/admin";
 import { BacktestWorkbench } from "@/components/backtest-workbench";
@@ -21,11 +22,25 @@ type SP = Promise<Record<string, string | undefined>>;
 
 export const maxDuration = 60; // generating personas runs several AI calls
 
+const TABS = [
+  { key: "overview", label: "Overview", href: "/admin" },
+  { key: "accuracy", label: "Accuracy", href: "/admin?tab=accuracy" },
+  { key: "runs", label: "Run monitor", href: "/admin?tab=runs" },
+  { key: "backtest", label: "Back-test", href: "/admin?tab=backtest" },
+  { key: "personas", label: "Population", href: "/admin?tab=personas" },
+  { key: "versions", label: "Versions", href: "/admin?tab=versions" },
+  { key: "access", label: "Access", href: "/admin?tab=access" },
+  { key: "demo", label: "Demo brand", href: "/admin?tab=demo" },
+  { key: "leads", label: "Website requests", href: "/admin?tab=leads" },
+  { key: "signups", label: "Letters of intent", href: "/admin?tab=signups" },
+];
+
 export default async function AdminPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const tab = sp.tab ?? "overview";
+  const ctx = await requireBacktest();
+  // Sandbox: only the back-test tab; everything else in the console stays team-only
+  const tab = ctx.sandbox && !SANDBOX_ADMIN_TABS.has(sp.tab ?? "") ? "backtest" : (sp.tab ?? "overview");
   const msg = sp.msg ?? null;
-  const ctx = await requireAdmin();
   const db = createAdminClient();
 
   let body: React.ReactNode = null;
@@ -352,21 +367,14 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="PerfX team only" title="Admin console" subtitle="Everything across every workspace: users, brands, tests, the audience pool, AI spend and accuracy. Nothing here is visible to brands." />
+      {ctx.sandbox ? (
+        <PageHeader eyebrow="Sandbox" title="Back-test" subtitle="Run past ads through the simulation and compare with their real results." />
+      ) : (
+        <PageHeader eyebrow="PerfX team only" title="Admin console" subtitle="Everything across every workspace: users, brands, tests, the audience pool, AI spend and accuracy. Nothing here is visible to brands." />
+      )}
       <Tabs
         active={tab}
-        tabs={[
-          { key: "overview", label: "Overview", href: "/admin" },
-          { key: "accuracy", label: "Accuracy", href: "/admin?tab=accuracy" },
-          { key: "runs", label: "Run monitor", href: "/admin?tab=runs" },
-          { key: "backtest", label: "Back-test", href: "/admin?tab=backtest" },
-          { key: "personas", label: "Population", href: "/admin?tab=personas" },
-          { key: "versions", label: "Versions", href: "/admin?tab=versions" },
-          { key: "access", label: "Access", href: "/admin?tab=access" },
-          { key: "demo", label: "Demo brand", href: "/admin?tab=demo" },
-          { key: "leads", label: "Website requests", href: "/admin?tab=leads" },
-          { key: "signups", label: "Letters of intent", href: "/admin?tab=signups" },
-        ]}
+        tabs={ctx.sandbox ? TABS.filter((x) => SANDBOX_ADMIN_TABS.has(x.key)) : TABS}
       />
       {body}
     </div>

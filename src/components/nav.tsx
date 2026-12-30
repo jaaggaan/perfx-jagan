@@ -82,7 +82,8 @@ function Icon({ k }: { k: IconKey }) {
 }
 
 function NavLink({ href, label, icon, path, tag }: { href: string; label: string; icon: IconKey; path: string; tag?: string }) {
-  const active = path === href || path.startsWith(href + "/");
+  const base = href.split("?")[0];
+  const active = path === base || path.startsWith(base + "/");
   return (
     <Link
       href={href}
@@ -100,8 +101,20 @@ function NavLink({ href, label, icon, path, tag }: { href: string; label: string
   );
 }
 
-export function SideNav({ isAdmin }: { isAdmin: boolean }) {
+/** Sandbox deployment: simulation and back-test parts only (lib/sandbox.ts). */
+const SANDBOX_KEEP = new Set(["/home", "/simulations", "/creative", "/reports", "/brand"]);
+
+export function SideNav({ isAdmin, sandbox = false }: { isAdmin: boolean; sandbox?: boolean }) {
   const path = usePathname();
+  if (sandbox)
+    return (
+      <div className="flex flex-1 flex-col gap-1">
+        {MAIN.filter((t) => SANDBOX_KEEP.has(t.href)).map((t) => (
+          <NavLink key={t.href} {...t} path={path} />
+        ))}
+        <NavLink href="/admin?tab=backtest" label="Back-test" icon="admin" path={path} />
+      </div>
+    );
   return (
     <div className="flex flex-1 flex-col gap-1">
       {MAIN.map((t) => (

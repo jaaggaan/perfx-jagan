@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/context";
+import { requireBacktest } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { RunProgress } from "@/components/run-progress";
 import { Badge, Button, Card, DemoBanner, PageHeader, Stat, date, inr, pct } from "@/components/ui";
@@ -31,10 +31,11 @@ const fmt = (x: number | null | undefined, d = 0) => (x === null || x === undefi
 
 export default async function BacktestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireAdmin();
+  const ctx = await requireBacktest();
   const db = createAdminClient();
   const { data: sim } = await db.from("simulations").select("*, brands(name)").eq("id", id).eq("goal", "backtest").maybeSingle();
   if (!sim) notFound();
+  if (ctx.sandbox && !ctx.brands.some((b) => b.id === sim.brand_id)) notFound(); // sandbox: its own brands only
   const [{ data: options }, { data: results }] = await Promise.all([
     db.from("simulation_options").select("id, label, past_ad_id, tags, past_ads(ctr, spend_inr)").eq("simulation_id", id),
     db.from("sim_results").select("*").eq("simulation_id", id).order("rank"),

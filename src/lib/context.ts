@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { RoleKey } from "@/lib/config";
+import { IS_SANDBOX, SANDBOX_WS } from "@/lib/sandbox";
 
 export const WS_COOKIE = "perfx_ws";
 export const BRAND_COOKIE = "perfx_brand";
@@ -42,6 +43,8 @@ export type AppContext = {
   brands: Brand[];
   brand: Brand | null;
   hasConsent: boolean;
+  /** Sandbox deployment (lib/sandbox.ts): one pinned workspace, simulation and back-test parts only. */
+  sandbox: boolean;
 };
 
 /**
@@ -62,12 +65,14 @@ async function loadContext(): Promise<AppContext> {
     supabase.from("workspace_members").select("role, workspaces(id, name, kind)").eq("user_id", user.id),
   ]);
 
-  const workspaces = (memberships ?? [])
+  const allWorkspaces = (memberships ?? [])
     .map((m) => {
       const ws = m.workspaces as unknown as { id: string; name: string; kind: WorkspaceKind | null } | null;
       return ws ? { id: ws.id, name: ws.name, kind: (ws.kind ?? "agency") as WorkspaceKind, role: m.role as RoleKey } : null;
     })
     .filter((w): w is { id: string; name: string; kind: WorkspaceKind; role: RoleKey } => w !== null);
+  // Sandbox: only its own workspace exists here, whatever the cookie says
+  const workspaces = IS_SANDBOX ? allWorkspaces.filter((w) => w.id === SANDBOX_WS) : allWorkspaces;
 
   const jar = await cookies();
   const wsId = jar.get(WS_COOKIE)?.value;
@@ -97,6 +102,7 @@ async function loadContext(): Promise<AppContext> {
     brands,
     brand,
     hasConsent,
+    sandbox: IS_SANDBOX,
   };
 }
 
@@ -111,5 +117,12 @@ export async function requireBrand() {
 export async function requireAdmin() {
   const ctx = await getContext();
   if (!ctx.isAdmin) redirect("/home");
+  return ctx;
+}
+
+/** Back-test pages and actions: the PerfX team, or a sandbox deployment (its own workspace's brands only). */
+export async function requireBacktest() {
+  const ctx = await getContext();
+  if (!ctx.isAdmin && !ctx.sandbox) redirect("/home");
   return ctx;
 }

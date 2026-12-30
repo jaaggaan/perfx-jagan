@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         )}
         <nav aria-label="Main" className="flex flex-1 flex-col">
-          <SideNav isAdmin={ctx.isAdmin} />
+          <SideNav isAdmin={ctx.isAdmin} sandbox={ctx.sandbox} />
         </nav>
         <div className="glass flex items-center gap-3 rounded-xl p-3">
           <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-100 to-indigo-200 text-indigo-900 text-xs font-semibold">
@@ -48,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <div className="truncate text-[13px]">{ctx.email}</div>
             <div className="text-[11px] text-stone-400">{ROLES[ctx.workspace.role]}</div>
           </div>
+          {ctx.sandbox ? null : (
           <form action="/auth/signout" method="post">
             <button className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-fg" aria-label="Sign out" title="Sign out">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -55,6 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </svg>
             </button>
           </form>
+          )}
         </div>
       </aside>
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">

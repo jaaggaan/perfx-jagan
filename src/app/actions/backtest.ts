@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requireAdmin } from "@/lib/context";
+import { requireBacktest } from "@/lib/context";
 import { createSimulation, type NewOption } from "@/lib/engine/run";
 import { runBaseline } from "@/lib/engine/baseline";
 import { brandTarget } from "@/lib/icp";
@@ -23,9 +23,10 @@ function problem(message: string): never {
  * plain-AI baseline runs in the background straight after.
  */
 export async function startBacktestV2(formData: FormData) {
-  const ctx = await requireAdmin();
+  const ctx = await requireBacktest();
   const db = createAdminClient();
   const brandId = String(formData.get("brand_id") ?? "");
+  if (ctx.sandbox && !ctx.brands.some((b) => b.id === brandId)) problem("Pick a brand from this sandbox.");
   const { data: brand } = await db.from("brands").select("*").eq("id", brandId).maybeSingle();
   if (!brand) problem("Pick a brand first.");
 
@@ -122,8 +123,12 @@ export async function startBacktestV2(formData: FormData) {
 
 /** Runs (or re-runs) the plain-AI baseline for a back-test. */
 export async function rerunBaseline(formData: FormData) {
-  await requireAdmin();
+  const ctx = await requireBacktest();
   const id = String(formData.get("simulation_id") ?? "");
+  if (ctx.sandbox) {
+    const { data: s } = await createAdminClient().from("simulations").select("brand_id").eq("id", id).maybeSingle();
+    if (!s || !ctx.brands.some((b) => b.id === s.brand_id)) return;
+  }
   await runBaseline(id);
   revalidatePath(`/admin/backtest/${id}`);
 }

@@ -1,8 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { IS_SANDBOX } from "@/lib/sandbox";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/api/v1", "/api/cron", "/share/"]; // score API and cron use their own key auth; /share/<token> is a read-only link
 const PUBLIC_PAGES = new Set(["/", "/about", "/pricing", "/contact", "/privacy", "/early-access"]); // the public website (exact paths)
+
+/** Sandbox: website, sign-in and app parts outside simulations/back-test all go to /home. */
+const SANDBOX_HIDDEN = ["/login", "/signup", "/welcome", "/discovery", "/deploy", "/ledger", "/settings"];
 
 export async function proxy(request: NextRequest) {
   // Old address forwards to perfx.digimuse.in (pages only; /api stays so cron and webhooks keep working)
@@ -35,6 +39,23 @@ export async function proxy(request: NextRequest) {
   const user = claims?.claims?.sub ? { id: claims.claims.sub } : null;
 
   const path = request.nextUrl.pathname;
+  // Sandbox deployment: no website, no login page. Signed out: sign in as the sandbox account; website pages: go to the app.
+  if (IS_SANDBOX) {
+    if (path.startsWith("/api/sandbox")) return response;
+    if (!user && !path.startsWith("/api/")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/api/sandbox/enter";
+      url.search = "";
+      url.searchParams.set("next", PUBLIC_PAGES.has(path) || path === "/login" || path === "/signup" ? "/home" : path + request.nextUrl.search);
+      return NextResponse.redirect(url);
+    }
+    if (PUBLIC_PAGES.has(path) || SANDBOX_HIDDEN.some((p) => path === p || path.startsWith(p + "/"))) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/home";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
   const isPublic = PUBLIC_PAGES.has(path) || PUBLIC_PATHS.some((p) => path.startsWith(p));
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
