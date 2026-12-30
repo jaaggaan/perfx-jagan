@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { IS_SANDBOX } from "@/lib/sandbox";
+import { IS_SANDBOX, SANDBOX_AUTO } from "@/lib/sandbox";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/api/v1", "/api/cron", "/share/"]; // score API and cron use their own key auth; /share/<token> is a read-only link
 const PUBLIC_PAGES = new Set(["/", "/about", "/pricing", "/contact", "/privacy", "/early-access"]); // the public website (exact paths)
@@ -42,16 +42,17 @@ export async function proxy(request: NextRequest) {
   // Sandbox deployment: no website, no login page. Signed out: sign in as the sandbox account; website pages: go to the app.
   if (IS_SANDBOX) {
     if (path.startsWith("/api/sandbox")) return response;
-    if (!user && !path.startsWith("/api/")) {
+    if (SANDBOX_AUTO && !user && !path.startsWith("/api/")) {
       const url = request.nextUrl.clone();
       url.pathname = "/api/sandbox/enter";
       url.search = "";
       url.searchParams.set("next", PUBLIC_PAGES.has(path) || path === "/login" || path === "/signup" ? "/home" : path + request.nextUrl.search);
       return NextResponse.redirect(url);
     }
-    if (PUBLIC_PAGES.has(path) || SANDBOX_HIDDEN.some((p) => path === p || path.startsWith(p + "/"))) {
+    const hidden = SANDBOX_AUTO ? SANDBOX_HIDDEN : SANDBOX_HIDDEN.filter((p) => p !== "/login" && p !== "/welcome");
+    if (PUBLIC_PAGES.has(path) || hidden.some((p) => path === p || path.startsWith(p + "/"))) {
       const url = request.nextUrl.clone();
-      url.pathname = "/home";
+      url.pathname = user || SANDBOX_AUTO ? "/home" : "/login";
       url.search = "";
       return NextResponse.redirect(url);
     }

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { IS_SANDBOX, SANDBOX_EMAIL, SANDBOX_WS } from "@/lib/sandbox";
+import { SANDBOX_AUTO as IS_SANDBOX, SANDBOX_EMAIL, SANDBOX_WS } from "@/lib/sandbox";
 import { WS_COOKIE } from "@/lib/context";
 
 /** Sandbox only: signs this browser in as the sandbox account (no login page), pins the workspace, goes on. */

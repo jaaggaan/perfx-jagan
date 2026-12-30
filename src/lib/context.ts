@@ -72,7 +72,7 @@ async function loadContext(): Promise<AppContext> {
     })
     .filter((w): w is { id: string; name: string; kind: WorkspaceKind; role: RoleKey } => w !== null);
   // Sandbox: only its own workspace exists here, whatever the cookie says
-  const workspaces = IS_SANDBOX ? allWorkspaces.filter((w) => w.id === SANDBOX_WS) : allWorkspaces;
+  const workspaces = IS_SANDBOX && SANDBOX_WS ? allWorkspaces.filter((w) => w.id === SANDBOX_WS) : allWorkspaces;
 
   const jar = await cookies();
   const wsId = jar.get(WS_COOKIE)?.value;
