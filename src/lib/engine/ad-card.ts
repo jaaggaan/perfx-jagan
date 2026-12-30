@@ -123,7 +123,8 @@ ${cardSchemaText(video)}`,
   let costInr = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await callClaude({ model: MODELS.adCard, system: SYSTEM, content, maxTokens: 1800 });
+      // 45 s each, no SDK retries: both attempts fit inside the 2-minute prepare lock, then the ad falls back to the image
+      const res = await callClaude({ model: MODELS.adCard, system: SYSTEM, content, maxTokens: 1800, timeoutMs: 45_000 });
       costInr += res.costInr;
       const raw = extractJson<Record<string, unknown>>(res.text);
       const card = { v: VERSIONS.adCard, seen } as AdCard;

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { liveLeaderboard } from "@/lib/engine/run";
 import { SECTORS, isSector } from "@/lib/personas/sectors";
+import { GENERATION_ON } from "@/lib/config";
 
 /**
  * Live view of a running simulation for the swarm screen.
@@ -70,7 +71,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     relevant: mix && isSector(mix.sector) ? mix.relevant : null,
     picked: mix ? mix.total : null,
     built: Number(sim.generated_count ?? 0),
-    building: Number(sim.personas_needed ?? 0),
+    // Only when building is switched on: otherwise nothing is being built, whatever an old value says
+    building: GENERATION_ON ? Number(sim.personas_needed ?? 0) : 0,
   };
 
   return NextResponse.json(

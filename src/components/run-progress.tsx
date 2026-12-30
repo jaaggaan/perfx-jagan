@@ -10,7 +10,7 @@ type Live = SwarmCounts & { feed: { who: string; state: string; quote: string }[
 
 const ACTIVE = ["preparing", "running", "aggregating", "diagnosing"];
 /** Step loops the open run page runs at once. Each step runs up to PERFX_STEP_CONCURRENCY (20) AI calls. */
-const STEP_WORKERS = Math.max(1, Math.min(8, Number(process.env.NEXT_PUBLIC_PERFX_STEP_WORKERS ?? 4) || 4));
+const STEP_WORKERS = Math.max(1, Math.min(8, Number(process.env.NEXT_PUBLIC_PERFX_STEP_WORKERS ?? 2) || 2)); // each step already runs ~20 calls in parallel for up to 25 s
 /** Quote-feed look per reaction: avatar colour and the state pill. */
 const STATE_LABEL: Record<string, { label: string; avatar: string; pill: string }> = {
   buy: { label: "would buy", avatar: "bg-buy", pill: "bg-buy-soft text-emerald-900" },
@@ -58,6 +58,7 @@ export function RunProgress({
       let failures = 0;
       while (!stop && !finished) {
         try {
+          const t0 = Date.now();
           const res = await fetch(`/api/simulations/${simulationId}/step`, { method: "POST" });
           const json = await res.json();
           if (!res.ok) throw new Error(json.error ?? "Something went wrong");
@@ -74,6 +75,9 @@ export function RunProgress({
           }
           // Aggregating / diagnosing are short single-owner steps: one loop is enough, others wait a moment
           if (json.status !== "running" && n) await new Promise((r) => setTimeout(r, 1500));
+          // A step that came back fast had nothing to do (setup in progress elsewhere, all jobs taken): pause instead
+          // of firing again at once. Back-to-back empty steps kept the server busy and made every page slow.
+          else if (Date.now() - t0 < 2000) await new Promise((r) => setTimeout(r, 1500));
         } catch (e) {
           failures++;
           setErr(e instanceof Error ? e.message : String(e));
@@ -111,7 +115,8 @@ export function RunProgress({
   }, [simulationId]);
 
   // Auto runs add people mid-run, so the total can move: never show more than 100%
-  const pctDone = p.totalCalls ? Math.min(100, Math.round((p.doneCalls / Math.max(p.totalCalls, p.doneCalls)) * 100)) : 0;
+  // Everyone has reacted once scoring starts: show 100% while the report is written
+  const pctDone = p.status === "aggregating" || p.status === "diagnosing" ? 100 : p.totalCalls ? Math.min(100, Math.round((p.doneCalls / Math.max(p.totalCalls, p.doneCalls)) * 100)) : 0;
 
   // Engaging "what's happening" line (9 Dec 2026): replaces "You can leave", which tested as a cue to tab away.
   // Rotates every 4s through facts grounded in this run's own numbers, so it reads as live commentary, not filler.

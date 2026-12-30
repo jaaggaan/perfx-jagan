@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Brain viewer data snapshot (persona data, admin-only)
+brain-viewer/brain.json
+brain-viewer/details/
+
+# Script ledgers (ids, counts, ₹ only)
+scripts/out/

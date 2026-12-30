@@ -13,9 +13,9 @@ export function ExtractFramesButton({ creativeId, brandId, videoUrl, hasFrames }
     setBusy(true);
     setError(null);
     try {
-      const frames = await uploadFrames(brandId, videoUrl);
+      const { frames, motion } = await uploadFrames(brandId, videoUrl);
       if (!frames.length) throw new Error("No frames could be read from this video");
-      await setCreativeFrames({ id: creativeId, frames });
+      await setCreativeFrames({ id: creativeId, frames, motion });
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

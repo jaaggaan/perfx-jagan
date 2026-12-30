@@ -1,3 +1,4 @@
+import { sectorOpinionLines } from "@/lib/personas/sector-opinions";
 import { TAG_FIELDS } from "@/lib/tags";
 import { SECTORS, sectorProfileKey, type SectorKey } from "@/lib/personas/sectors";
 
@@ -59,7 +60,9 @@ Rules for realism:
 - They are scrolling. The ad gets about 1.5 seconds to make them stop; the first 3 seconds decide most outcomes.
 - Assume sound off, a mid or low-end Android phone (unless stated), small screen: on-screen text and visuals carry the message.
 - Language matters: an ad not in a language they are comfortable with loses most of them.
-- Price sensitivity, COD availability, reviews, face-to-camera and "Made in India" trust signals affect clicks, especially in Tier 2/3.
+- Judge the ad as it really looks and what it actually says: is it clear what is sold, does it look good on a small phone screen, does it give the right message to this person.
+- Judge only what the ad shows. Never mark it down for things real ads usually leave out (COD, delivery charges, where to buy, a buy link, return policy). If the ad DOES show COD, free delivery, reviews, face-to-camera or "Made in India", count it as a plus for people who care, especially in Tier 2/3.
+- Where they would buy it (local shop, Zepto, Blinkit, Swiggy Instamart, Amazon, the brand's site) does not matter here.
 - An unfamiliar brand gets fewer clicks than a known one. Festive seasons raise intent.
 - Other ads compete in the same feed; appeal is relative.
 - Most people ignore most ads. Typical outcome: most do not stop, few click, very few buy. Do not be generous.
@@ -84,7 +87,7 @@ Also answer, in their own voice:
 - "understood": for people who STOPPED, did they get what is being sold and the offer? "yes", "partly" or "no". For people who did not stop, "".
 - "doubt": for people who WATCHED, their main doubt or objection, max 12 words ("" if none). For others, "".
 - "intent": for people who WATCHED, what they would honestly say if a friend asked "So, would you buy this?" — first person, plain English,
-  max 20 words. Be honest about doubts (price, trust, need, COD, reviews). Do not use a number or a scale. For people who did not watch, "".
+  max 20 words. Be honest about doubts (price, trust, need, what the ad does not make clear). Do not use a number or a scale. For people who did not watch, "".
 
 Reply with JSON only, no prose: an array with one object per person, in the given order:
 [{"code": "TP-001", "stop_chance": 35, "watch_chance": 60, "click_chance": 15, "buy_chance": 10, "noticed_first": "₹299 in big text", "stopped": true, "watched": true, "clicked": false, "carted": false, "bought": false, "understood": "partly", "doubt": "not sure the size will fit", "reason": "first-person reason, max 20 words, specific to this ad", "intent": "Looks nice but ₹1,499 is a lot, I'd wait for a sale"}]`;
@@ -119,7 +122,7 @@ export const REACTION_SYSTEM_LEADS = REACTION_SYSTEM.replace(
     'Outcome ladder (each step requires the previous one): stopped → watched → clicked (opened the form) → carted (started filling it) → bought (submitted the form with real details). Keep the JSON keys "carted" and "bought" for these last two steps.',
   )
   .replace('"So, would you buy this?"', '"So, would you fill in your name and number for this?"')
-  .replace("(price, trust, need, COD, reviews)", "(spam calls, trust, need, what they get in return)")
+  .replace("(price, trust, need, what the ad does not make clear)", "(spam calls, trust, need, what they get in return)")
   .replace("how likely they tap.", "how likely they tap to open the form.")
   .replace("IF they tapped, how likely they go on to buy (most people who tap still don't buy).", "IF they opened the form, how likely they submit it with real details (most people who open it still don't).")
   .replace("did they get what is being sold and the offer?", "did they get what is offered and what they must do (share name and number)?")
@@ -158,25 +161,29 @@ const OPINION_TRIGGERS: [RegExp, string[]][] = [
   [/location|km|metro|connect|near|city/i, ["location"]],
   [/bhk|sq ?ft|villa|plot|kitchen|vastu|amenit|home/i, ["home"]],
 ];
-function opinionLines(p: PersonaForPrompt, adText: string): string[] {
+function opinionLines(p: PersonaForPrompt, adText: string, sector?: SectorKey): string[] {
   const bank = p.profile?.opinions as Record<string, string[]> | undefined;
   if (!bank || typeof bank !== "object") return [];
+  // Non-property sector banks (sector-opinions.ts): only shown when the run is in that sector
+  const sectorLines = sectorOpinionLines(bank as Record<string, unknown>, adText, sector);
+  if (sectorLines) return sectorLines;
   const want = new Set<string>();
   for (const [re, cats] of OPINION_TRIGGERS) if (re.test(adText)) cats.forEach((c) => want.add(c));
-  if (!want.size) ["price", "proof"].forEach((c) => want.add(c));
-  return [...want].slice(0, 3).flatMap((c) => (bank[c]?.[0] ? [`${c.replace(/_/g, " ")}: ${bank[c][0]}`] : []));
+  ["price", "proof"].forEach((c) => want.add(c)); // always some view on price and proof
+  return [...want].slice(0, 4).flatMap((c) => (Array.isArray(bank[c]) && bank[c].length ? [`${c.replace(/_/g, " ")}: ${bank[c].slice(0, 2).join(" / ")}`] : []));
 }
 
+/**
+ * Card path (founder, 17 Dec 2026): who the person is (their nature card if they have one, else a short line),
+ * their sector answers and property situation, and the opinions from their bank that match this ad.
+ */
 export function personaCard(p: PersonaForPrompt, sector?: SectorKey, adText = "") {
   const n = natureOf(p);
-  if (!n) return personaLine(p, sector);
-  const lines = [
-    `${p.code}: ${n.who}`,
-    `stops for: ${n.stops_for}; scrolls past: ${n.scrolls_past}; price: ${n.price}`,
-    `trusts: ${n.trusts}; turn-offs: ${n.turn_offs}; reads: ${n.language}; shops: ${n.shops}`,
-  ];
-  const opinions = opinionLines(p, adText);
-  if (opinions.length) lines.push(`on this kind of ad: ${opinions.join(" | ")}`);
+  const opinions = opinionLines(p, adText, sector);
+  if (!n && !opinions.length) return personaLine(p, sector);
+  const lines = n
+    ? [`${p.code}: ${n.who}`, `stops for: ${n.stops_for}; scrolls past: ${n.scrolls_past}; price: ${n.price}`, `trusts: ${n.trusts}; turn-offs: ${n.turn_offs}; reads: ${n.language}; shops: ${n.shops}`]
+    : [`${p.code}: ${p.age ?? "?"}${p.gender ?? ""}, ${p.occupation ?? ""}, ${p.city ?? ""} (${p.tier ?? ""}); household income/month: ${p.income ?? ""}`];
   const prof = p.profile ?? {};
   if (sector) {
     const sa = prof[sectorProfileKey(sector)] as Record<string, unknown> | undefined;
@@ -186,12 +193,13 @@ export function personaCard(p: PersonaForPrompt, sector?: SectorKey, adText = ""
   const ip = p.industry_profile;
   if (ip && Object.keys(ip).length) {
     const set = Array.isArray(ip.consideration_set) ? (ip.consideration_set as string[]).join(", ") : "";
-    lines.push(`property: ${ip.segment ?? ""} (${ip.intent ?? ""}); would consider ${set}; ${ip.configuration ?? ""}; budget ~₹${ip.budget_inr_lakh ?? "?"} lakh; horizon ${ip.buying_horizon ?? ""}; now: ${ip.funnel_stage ?? ""}`);
+    lines.push(`property: ${ip.segment ?? ""} (${ip.intent ?? ""}); would consider ${set} — other places only if the ad gives a real reason; ${ip.configuration ?? ""}; budget ~₹${ip.budget_inr_lakh ?? "?"} lakh; ${ip.funding ?? ""}; horizon ${ip.buying_horizon ?? ""}; now: ${ip.funnel_stage ?? ""}`);
   }
+  if (opinions.length) lines.push(`their views on ads like this — ${opinions.join(" | ")}`);
   return lines.join("\n  ");
 }
 
-export function personaLine(p: PersonaForPrompt, sector?: SectorKey) {
+export function personaLine(p: PersonaForPrompt, sector?: SectorKey, adText = "") {
   const lines = [
     `${p.code}: ${p.age ?? "?"}${p.gender ?? ""}, ${p.occupation ?? ""}, ${p.city ?? ""} (${p.state ?? ""}, ${p.tier ?? ""})`,
     `languages: ${p.languages ?? ""}; household income/month: ${p.income ?? ""}; phone: ${p.phone ?? ""}`,
@@ -220,6 +228,8 @@ export function personaLine(p: PersonaForPrompt, sector?: SectorKey) {
     const ans = Object.entries(ip).filter(([k, v]) => k.startsWith("re_") && v);
     if (ans.length) lines.push(`property views: ${ans.map(([k, v]) => `${k.slice(3).replace(/_/g, " ")}: ${String(v)}`).join("; ")}`);
   }
+  const opinions = opinionLines(p, adText, sector);
+  if (opinions.length) lines.push(`their views on ads like this — ${opinions.join(" | ")}`);
   return lines.join("\n  ");
 }
 
@@ -255,6 +265,19 @@ export function optionBlock(o: OptionForPrompt, media?: { note: string | null; t
     .join("\n");
 }
 
+/**
+ * Everyday-purchase mode (founder, 19–21 Dec 2026): packaged food and groceries are not ordered from the ad; people
+ * buy them later, anywhere (shop or app — the channel does not matter). Without this, people judged Maggi and Cadbury posters like D2C ads ("no COD, no delivery
+ * info"), so clicks and buys stayed near zero. The JSON keys stay the same; their meaning changes for these sectors.
+ */
+const STORE_SECTORS = new Set(["food_beverage", "fmcg_grocery"]);
+export function storeModeNote(sector: string | undefined) {
+  if (!sector || !STORE_SECTORS.has(sector)) return "";
+  return `
+FOR THIS AD (everyday food / grocery): people do not order it from the ad; they pick it up later, in a shop or on any app. So the steps mean: "clicked" = tapped to see more, or would look it up; "carted" = decided to get it; "bought" = would actually buy it soon, anywhere. "buy_chance" = IF they tapped, how likely that purchase is. Judge price against what they normally pay for this kind of item.
+`;
+}
+
 export function reactionUserPrompt(
   ctx: SimContext,
   option: OptionForPrompt,
@@ -265,12 +288,12 @@ export function reactionUserPrompt(
 ) {
   return `Brand: ${ctx.brand_name ?? "unknown"} (${ctx.category ?? "category not given"}). Brand familiarity: ${ctx.brand_familiarity ?? "unknown"}.
 Placement: ${ctx.placement === "All placements" ? "All placements (each person sees it where they usually scroll, given on their line)" : ctx.placement ?? "Instagram Reels / Feed"}. Season: ${ctx.season ?? "normal week"}.${ctx.competitors ? ` Competing ads in feed: ${ctx.competitors}.` : ""}${ctx.price_note ? ` ${ctx.price_note}` : ""}
-
+${storeModeNote(ctx.sector)}
 THE AD
 ${optionBlock(option, media, card)}
 
 ${personas.length === 1 ? "THE PERSON" : `THE PEOPLE (${personas.length})`}
-${personas.map((p) => (card ? personaCard(p, ctx.sector, `${card} ${JSON.stringify(option)}`) : personaLine(p, ctx.sector)) +(situation?.[p.code] ? `\n  situation: ${situation[p.code]}` : "")).join("\n")}
+${personas.map((p) => (card ? personaCard(p, ctx.sector, `${card} ${JSON.stringify(option)}`) : personaLine(p, ctx.sector, JSON.stringify(option))) +(situation?.[p.code] ? `\n  situation: ${situation[p.code]}` : "")).join("\n")}
 
 Return the JSON array now, ${personas.length} object${personas.length === 1 ? "" : "s"}${personas.length === 1 ? "" : ", same order"}.`;
 }

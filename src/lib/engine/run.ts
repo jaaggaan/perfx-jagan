@@ -17,6 +17,8 @@ import {
   GENERATION_ON,
   PRESETS,
   STEP_CONCURRENCY,
+  STEP_BUDGET_MS,
+  NATURE_BUILD_ON,
   VERSIONS,
   dailyCapFor,
   costCapFor,
@@ -43,10 +45,10 @@ import {
 } from "./audience";
 import { buildPersonas } from "@/lib/personas/builder";
 import { balancedPick } from "@/lib/personas/skeleton";
-import { SECTOR_RELEVANT_SHARE, SECTOR_VERSION, hasSectorAnswers, isSector, isSectorRelevant, sectorFromCategory, sectorPick, type SectorKey } from "@/lib/personas/sectors";
+import { SECTOR_RELEVANT_SHARE, SECTOR_VERSION, isSector, isSectorRelevant, sectorFromCategory, sectorPick, type SectorKey } from "@/lib/personas/sectors";
 import { RE_POOL, realEstateFromCategory } from "@/lib/personas/re-skeleton";
 import { opinionSetIds } from "@/lib/personas/opinions";
-import { enrichSectorAnswers } from "@/lib/personas/sector-enrich";
+import { MEMORY_ON, loadMemory, memoryKeyFor, saveMemory } from "@/lib/memory/store";
 import { buildNatureCards, hasNature } from "@/lib/personas/nature";
 import { adCardText, buildAdCard, isCurrentCard } from "./ad-card";
 import { callClaude, extractJson } from "./claude";
@@ -144,6 +146,9 @@ export async function createSimulation(input: {
   campaignType?: CampaignType;
   target?: Target;
   mix?: Partial<Mix>;
+  /** Pick the audience inside this request (default). The app wizard passes false: the run page's first step does it,
+   *  so the click returns at once instead of waiting while a large pool (26k real-estate people) is read. */
+  prepareNow?: boolean;
 }) {
   const db = createAdminClient();
   const preset = PRESETS[input.preset];
@@ -217,7 +222,7 @@ export async function createSimulation(input: {
   );
   if (oErr) throw oErr;
 
-  await prepareAudience(sim.id, false);
+  if (input.prepareNow !== false) await prepareAudience(sim.id, false);
   return sim.id as string;
 }
 
@@ -231,24 +236,116 @@ async function noteDemand(target: Target, weight = 1) {
   await db.from("segment_demand").upsert({ segment_key: key, target: { ...target, description: undefined }, persona_type: target.customer_type ?? "b2c", requests: (data?.requests ?? 0) + weight, last_requested_at: new Date().toISOString() });
 }
 
+/**
+ * The matched crowd is re-read on every prepare step, and for real estate that is ~26k people with profiles (tens
+ * of MB). Steps of one run follow each other within seconds in the same warm function, so the last read is reused
+ * for a minute (17 Dec 2026). One entry only, to keep memory bounded. Callers get a fresh array.
+ */
+const MATCH_TTL_MS = 60_000;
+let matchCache: { key: string; at: number; people: AudiencePersona[] } | null = null;
+
 async function matchedPersonas(target: Target) {
+  const key = JSON.stringify(target);
+  if (matchCache && matchCache.key === key && Date.now() - matchCache.at < MATCH_TTL_MS) return [...matchCache.people];
+  const people = await loadMatchedPersonas(target);
+  matchCache = { key, at: Date.now(), people };
+  return [...people];
+}
+
+async function loadMatchedPersonas(target: Target) {
+  const db = createAdminClient();
+  // Real estate (founder, 17 Dec 2026): runs use only people with an opinion card. Read just them by id (~1.1k
+  // rows) instead of the whole 26k pool, so picking takes a second, and every reaction has a card behind it.
+  if (target.industry === RE_POOL) {
+    const ids = [...(await opinionSetIds())];
+    const rows: AudiencePersona[] = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data, error } = await db
+        .from("personas")
+        .select(AUDIENCE_COLS)
+        .in("id", ids.slice(i, i + 200))
+        .eq("persona_type", target.customer_type ?? "b2c")
+        .or("pool_status.is.null,pool_status.not.in.(rejected,archived)");
+      if (error) throw error;
+      rows.push(...((data ?? []) as AudiencePersona[]));
+    }
+    rows.sort((a, b) => String(a.code).localeCompare(String(b.code))); // stable order, so brand panels repeat
+    return rows.filter((p) => matchesTarget(p, target));
+  }
+  return (await poolRows(target.industry ?? null, target.customer_type ?? "b2c")).filter((p) => matchesTarget(p, target));
+}
+
+/**
+ * Every person in one pool (general or an industry pool) for one customer type, read once and kept for 5 minutes
+ * (19 Dec 2026). The exact audience and the general fill used to read the same ~6,300 people twice per prepare
+ * step (~20 s each), and a page that timed out was silently dropped, so a run could see "0 people matched".
+ * Now: keyset pages by id (no slow offsets), each page retried, and a failed read throws instead of returning less.
+ */
+const POOL_TTL_MS = 5 * 60_000;
+const poolCache = new Map<string, { at: number; rows: Promise<AudiencePersona[]> }>();
+
+function poolRows(industry: string | null, customerType: string): Promise<AudiencePersona[]> {
+  const key = `${industry ?? "general"}|${customerType}|${VERSIONS.personaSet}`;
+  const hit = poolCache.get(key);
+  if (hit && Date.now() - hit.at < POOL_TTL_MS) return hit.rows;
+  const rows = readPool(industry, customerType);
+  poolCache.set(key, { at: Date.now(), rows });
+  rows.catch(() => poolCache.delete(key)); // never keep a failed read
+  return rows;
+}
+
+/**
+ * Egress (23 Dec 2026): matching and picking need only these columns. The full profile (~5 KB a row) is read later,
+ * by id, for the people a run actually uses. Only the two profile keys the picker checks are sent: `nature` (carded
+ * people) and `opinions`. b2b targets match on profile fields, so they keep the full read.
+ * Measured on 1,000 b2c rows: 5.2 MB full vs 0.9 MB lean.
+ */
+const POOL_LEAN_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, relevant_sectors, persona_type, pool_status, industry_pool, nature:profile->nature, opinions:profile->opinions";
+
+type LeanRow = Omit<AudiencePersona, "profile"> & { nature?: unknown; opinions?: unknown; profile?: unknown };
+
+/** Rebuilds the profile stub the picker reads from a lean row. Sector scoring falls back to full rows (see readPool). */
+function fromLean(r: LeanRow): AudiencePersona {
+  const { nature, opinions, ...rest } = r;
+  return { ...rest, profile: { ...(nature ? { nature } : {}), ...(opinions ? { opinions } : {}) } } as AudiencePersona;
+}
+
+async function readPool(industry: string | null, customerType: string) {
   const db = createAdminClient();
   const all: AudiencePersona[] = [];
-  for (let from = 0; ; from += 1000) {
-    // Pool, type and status filtered in the database (8 Dec 2026): the full table is ~30,000 people across
-    // pools, and loading all of them with their profiles made every prepare step slow
-    let q = db
-      .from("personas")
-      .select(AUDIENCE_COLS)
-      .eq("set_version", VERSIONS.personaSet)
-      .eq("persona_type", target.customer_type ?? "b2c")
-      .or("pool_status.is.null,pool_status.not.in.(rejected,archived)");
-    q = target.industry ? q.eq("industry_pool", target.industry) : q.is("industry_pool", null);
-    const { data } = await q.order("code").range(from, from + 999);
-    all.push(...((data ?? []) as AudiencePersona[]));
-    if (!data || data.length < 1000) break;
+  let last = "00000000-0000-0000-0000-000000000000";
+  const cols = customerType === "b2c" ? POOL_LEAN_COLS : AUDIENCE_COLS;
+  for (;;) {
+    let page: LeanRow[] | null = null;
+    for (let attempt = 1; attempt <= 3 && !page; attempt++) {
+      let q = db
+        .from("personas")
+        .select(cols)
+        .eq("set_version", VERSIONS.personaSet)
+        .eq("persona_type", customerType)
+        .or("pool_status.is.null,pool_status.not.in.(rejected,archived)")
+        .gt("id", last);
+      q = industry ? q.eq("industry_pool", industry) : q.is("industry_pool", null);
+      const { data, error } = await q.order("id").limit(1000);
+      if (!error) page = (data ?? []) as unknown as LeanRow[];
+      else if (attempt === 3) throw new Error(`Could not read the people pool: ${error.message}`);
+    }
+    all.push(...(cols === POOL_LEAN_COLS ? page!.map(fromLean) : (page! as unknown as AudiencePersona[])));
+    if (page!.length < 1000) break;
+    last = page![page!.length - 1].id;
   }
-  return all.filter((p) => matchesTarget(p, target));
+  if (cols === POOL_LEAN_COLS) {
+    // Sector scoring falls back to the full profile when a person has no sector list. Read those people in full.
+    const noSectors = all.filter((p) => !p.relevant_sectors?.length).map((p) => p.id);
+    for (let i = 0; i < noSectors.length; i += 200) {
+      const { data, error } = await db.from("personas").select(AUDIENCE_COLS).in("id", noSectors.slice(i, i + 200));
+      if (error) throw new Error(`Could not read the people pool: ${error.message}`);
+      const full = new Map((data ?? []).map((r) => [r.id as string, r as unknown as AudiencePersona]));
+      for (let j = 0; j < all.length; j++) if (full.has(all[j].id)) all[j] = full.get(all[j].id)!;
+    }
+  }
+  // Stable order by code, as before, so brand panels repeat
+  return all.sort((a, b) => String(a.code).localeCompare(String(b.code)));
 }
 
 /** The general pool behind a target: same pool (general or real estate) and customer type, no other filters. */
@@ -349,7 +446,9 @@ async function prepareCards(sim: PrepSim, sample: string[], byId: Map<string, Au
     return true;
   }
 
-  // 2. Nature cards for the card group (people without one fall back to their full profile, so this can stop early)
+  // 2. Nature cards for the card group (people without one fall back to their full profile, so this can stop early).
+  // Off during runs for now: see NATURE_BUILD_ON in config.
+  if (!NATURE_BUILD_ON) return false;
   const missing = sample.filter((id) => !isAnchor(simulationId, id) && !hasNature(byId.get(id)?.profile as Record<string, unknown> | null));
   if (!missing.length) return false;
   if (!allowGenerate) return true;
@@ -376,26 +475,13 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   }
 
   const short = need - matched.length;
-  const canGenerate = GENERATION_ON && Number(sim.generated_count) < MAX_GENERATED_PER_RUN && Number(sim.prepare_attempts) < 30 && Number(sim.cost_inr) < Number(sim.cost_cap_inr);
   // A matched crowd big enough this time clears any "N more people needed" left over from an earlier, smaller
   // count (matchedPersonas can vary slightly call to call) — otherwise the progress page keeps saying "building"
   // long after the real work (ad cards, nature cards) has moved on and nothing is actually being generated.
   if (short <= 0 && Number(sim.personas_needed) > 0) {
     await db.from("simulations").update({ personas_needed: 0 }).eq("id", simulationId);
   }
-  if (short > 0 && canGenerate) {
-    await db.from("simulations").update({ personas_needed: short }).eq("id", simulationId);
-    if (!allowGenerate) return; // the next step (run page or background) generates
-    const count = Math.min(short, GENERATE_BATCH * GENERATE_CALLS_PER_STEP, MAX_GENERATED_PER_RUN - Number(sim.generated_count));
-    const { made, costInr } = await buildPersonas(target, count, simulationId);
-    await db
-      .from("simulations")
-      .update({ generated_count: Number(sim.generated_count) + made, prepare_attempts: Number(sim.prepare_attempts) + 1 })
-      .eq("id", simulationId);
-    if (costInr) await db.rpc("add_sim_progress", { sim: simulationId, calls: 0, cost: costInr });
-    if (made < short) return; // more next step
-    return; // enough people now; the next step handles the sector top-up and the pick (one build per step keeps it under the time limit)
-  }
+  // Runs never build people (founder, 17 Dec 2026): a short audience is filled from the wider pool below.
 
   // Sector layer: existing people first (CTO, 9 Dec 2026). The run never builds just because few matched people are
   // sector shoppers: sectorPick fills the gap from the wider target. The gap is recorded as demand instead, so the
@@ -409,10 +495,16 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   let pool = matched;
   let inSetCount = 0;
   if (target.industry === RE_POOL) {
-    const setIds = await opinionSetIds();
-    const inSet = matched.filter((p) => setIds.has(p.id));
-    inSetCount = inSet.length;
-    if (inSet.length >= need) pool = inSet;
+    inSetCount = matched.length; // matched is card holders only (loadMatchedPersonas)
+    pool = matched;
+  }
+  // Carded people first (founder, 17 Dec 2026): in other sectors, people with a nature card who are relevant to the
+  // sector are used before anyone else. Enough of them: the run uses only them. Fewer (19 Dec 2026, a food run with
+  // tight filters had 18% carded): every carded match goes in first, up to the sector's share, and the rest is filled.
+  let carded: typeof matched = [];
+  if (sector && target.industry !== RE_POOL) {
+    carded = matched.filter((p) => hasNature(p.profile as Record<string, unknown> | null) && isSectorRelevant(p, sector));
+    if (carded.length >= need) pool = carded;
   }
 
   // Pick people in the proportions the real data expects for this target (no group over-represented)
@@ -423,29 +515,31 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   const context: Record<string, unknown> = { ...((sim.context as Record<string, unknown>) ?? {}) };
   if (sector) {
     // Sector layer: most people relevant to the brand's sector, the rest from the wider target (sectors.ts)
-    const picked = sectorPick(pool, target, need, panel, sector);
-    sample = picked.ids;
-    // Sector answers: people picked for the first time in this sector answer its questions first (stored on the
-    // person, so later runs reuse them). A few batches per step; the pick is the same next step (fixed panel order).
-    if (Number(sim.prepare_attempts) < 30 && Number(sim.cost_inr) < Number(sim.cost_cap_inr)) {
-      const byId = new Map(matched.map((p) => [p.id, p]));
-      const missing = sample.filter((id) => !hasSectorAnswers(byId.get(id)?.profile, sector));
-      if (missing.length) {
-        if (!allowGenerate) return;
-        const { data: full } = await db.from("personas").select("*").in("id", missing.slice(0, 48));
-        const { costInr } = await enrichSectorAnswers((full ?? []) as (PersonaForPrompt & { id: string })[], sector);
-        // Sector answers describe people already matched from the pool, not new people — personas_needed stays 0
-        // so the progress page never says "building N more people" for this (fast, cheap, one-time) enrichment step.
-        await db.from("simulations").update({ prepare_attempts: Number(sim.prepare_attempts) + 1, personas_needed: 0 }).eq("id", simulationId);
-        if (costInr) await db.rpc("add_sim_progress", { sim: simulationId, calls: 0, cost: costInr });
-        return;
+    if (carded.length && carded.length < need) {
+      const wantRel = Math.round(need * SECTOR_RELEVANT_SHARE);
+      const first = balancedPick(carded, target, Math.min(carded.length, wantRel), `${panel}|carded`);
+      const used = new Set(first);
+      const relRest = pool.filter((p) => !used.has(p.id) && isSectorRelevant(p, sector));
+      const others = pool.filter((p) => !used.has(p.id) && !isSectorRelevant(p, sector));
+      const rel = balancedPick(relRest, target, Math.max(0, wantRel - first.length), `${panel}|${sector}|rel`);
+      sample = [...first, ...rel];
+      sample.push(...balancedPick(others, target, need - sample.length, `${panel}|${sector}|gen`));
+      if (sample.length < need) {
+        const taken = new Set(sample);
+        sample.push(...balancedPick(relRest.filter((p) => !taken.has(p.id)), target, need - sample.length, `${panel}|${sector}|more`));
       }
+      const relevantIds = new Set(pool.filter((p) => isSectorRelevant(p, sector)).map((p) => p.id));
+      context.sector_mix = { sector, relevant: sample.filter((id) => relevantIds.has(id)).length, total: sample.length, available: relevantIds.size, carded: first.length };
+    } else {
+      const picked = sectorPick(pool, target, need, panel, sector);
+      sample = picked.ids;
+      // No sector-answer build here any more (founder, 17 Dec 2026): it stalled setup. Reactions use the opinion card.
+      context.sector_mix = { sector, relevant: picked.relevantPicked, total: picked.ids.length, available: picked.relevantAvailable, carded: Math.min(carded.length, picked.ids.length) };
     }
-    context.sector_mix = { sector, relevant: picked.relevantPicked, total: picked.ids.length, available: picked.relevantAvailable };
   } else {
     sample = balancedPick(pool, target, need, panel);
   }
-  if (target.industry === RE_POOL) context.opinion_set = { in_set: inSetCount, used: pool !== matched ? sample.length : 0 };
+  if (target.industry === RE_POOL) context.opinion_set = { in_set: inSetCount, used: sample.length };
   // Generation off: the exact audience comes first, the general pool makes up any shortfall (same panel order every step)
   const byId = new Map(matched.map((p) => [p.id, p]));
   let filled = 0;
@@ -498,6 +592,26 @@ function withCache(blocks: Anthropic.ContentBlockParam[]): Anthropic.ContentBloc
   const last = out.length - 1;
   if (last >= 0) out[last] = { ...(out[last] as Anthropic.ImageBlockParam), cache_control: { type: "ephemeral" } } as Anthropic.ContentBlockParam;
   return out;
+}
+
+const OWN_KNOWLEDGE =
+  "use what this person would really know: a household name in India (e.g. Maggi, Cadbury, Amul) is familiar and trusted from years of use; a brand they have never come across is new to them";
+const OWN_RELATIONSHIP = "Their history with this brand is whatever is real for someone like them (household names are familiar).";
+const NO_BRAND = /^(none|no |not (shown|visible)|unknown|n\/a|absent)/i;
+
+/**
+ * The brand an ad shows, when it is not the account's brand: read from the ad card's brand line ("Maggi logo, bottom
+ * right, from 2s"). Null when the card names the account's brand, shows no brand, or there is no card.
+ */
+export function otherBrandOnAd(card: unknown, accountBrand: string | null | undefined): string | null {
+  if (!isCurrentCard(card)) return null;
+  const c = card as { brand?: string; on_screen_text?: string; product?: string };
+  const line = String(c.brand ?? "").trim();
+  if (!line || NO_BRAND.test(line)) return null;
+  const seen = `${line} ${c.on_screen_text ?? ""} ${c.product ?? ""}`.toLowerCase();
+  const words = String(accountBrand ?? "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  if (!words.length || words.some((w) => seen.includes(w))) return null;
+  return line.slice(0, 120);
 }
 
 type SimJob = { id: string; option_id: string; run_no: number; persona_ids: string[]; attempts: number };
@@ -593,9 +707,11 @@ const ACTIVE = ["preparing", "running", "diagnosing"];
  * Runs the next few jobs of a simulation. Called by the open run page and by the background cron,
  * so no single request runs long (works within Vercel function time limits).
  */
-export async function stepSimulation(simulationId: string) {
+export async function stepSimulation(simulationId: string, opts: { budgetMs?: number } = {}) {
+  const budgetMs = Math.max(0, opts.budgetMs ?? STEP_BUDGET_MS);
+  const started = Date.now();
   const db = createAdminClient();
-  const { data: sim } = await db.from("simulations").select("*, brands(name, category, brand_stage, aov_inr, cod_share_pct, products)").eq("id", simulationId).single();
+  const { data: sim } = await db.from("simulations").select("*, brands(name, category, brand_stage, aov_inr, cod_share_pct, products, workspace_id)").eq("id", simulationId).single();
   if (!sim) throw new Error("Simulation not found");
   if (!ACTIVE.includes(sim.status)) return progress(sim);
   if (sim.status === "preparing") {
@@ -619,9 +735,12 @@ export async function stepSimulation(simulationId: string) {
     return progress(fresh);
   }
 
-  const { data: claimed, error } = await db.rpc("claim_sim_jobs", { sim: simulationId, n: STEP_CONCURRENCY });
-  if (error) throw error;
-  const jobs = (claimed ?? []) as SimJob[];
+  const claim = async (n: number) => {
+    const { data, error } = await db.rpc("claim_sim_jobs", { sim: simulationId, n });
+    if (error) throw error;
+    return (data ?? []) as SimJob[];
+  };
+  const jobs = await claim(STEP_CONCURRENCY);
 
   if (!jobs.length) {
     const { count } = await db
@@ -636,6 +755,10 @@ export async function stepSimulation(simulationId: string) {
       const { data: won } = await db.from("simulations").update({ status: "aggregating" }).eq("id", simulationId).eq("status", "running").select("id");
       if (won?.length) {
         await db.from("sim_jobs").update({ status: "failed" }).eq("simulation_id", simulationId).in("status", ["pending", "working"]);
+        // The running counter can fall short (a step cut off before it reported, a retried job), so the round ends
+        // with the true count of finished jobs: otherwise the bar stops at e.g. 93% (17 Dec 2026)
+        const { count: doneJobs } = await db.from("sim_jobs").select("id", { count: "exact", head: true }).eq("simulation_id", simulationId).eq("status", "done");
+        if (doneJobs !== null) await db.from("simulations").update({ done_calls: doneJobs }).eq("id", simulationId);
         // Auto: if the winner isn't clear yet, add more people and keep going instead of finishing
         const grew = await growAutoSample(sim).catch(() => false);
         if (grew) await db.from("simulations").update({ status: "running" }).eq("id", simulationId).eq("status", "aggregating");
@@ -646,7 +769,7 @@ export async function stepSimulation(simulationId: string) {
     return progress(fresh);
   }
 
-  const brand = sim.brands as { name: string; category: string | null; brand_stage: string | null; aov_inr: number | null; cod_share_pct: number | null; products: { name: string; price: number | null }[] | null } | null;
+  const brand = sim.brands as { workspace_id?: string; name: string; category: string | null; brand_stage: string | null; aov_inr: number | null; cod_share_pct: number | null; products: { name: string; price: number | null }[] | null } | null;
   const aovNote = brand?.aov_inr ? `Typical order value about ₹${brand.aov_inr}.${brand.cod_share_pct ? ` About ${brand.cod_share_pct}% of orders are COD.` : ""}` : "";
   const priceNote = [productsNote(brand?.products), aovNote].filter(Boolean).join(" ") || undefined;
   const ctx: SimContext = {
@@ -658,30 +781,47 @@ export async function stepSimulation(simulationId: string) {
     sector: isSector((sim.target as Target | null)?.sector) ? ((sim.target as Target).sector as SectorKey) : undefined,
   };
 
-  const optionIds = [...new Set(jobs.map((j) => j.option_id))];
-  const personaIds = [...new Set(jobs.flatMap((j) => j.persona_ids as string[]))];
-  const [{ data: options }, { data: personas }, { data: audience }] = await Promise.all([
-    db.from("simulation_options").select("*").in("id", optionIds),
-    db.from("personas").select("*").in("id", personaIds),
-    db.from("sim_audience").select("persona_id, brand_state, state_detail").eq("simulation_id", simulationId).in("persona_id", personaIds),
-  ]);
-  const optionById = new Map((options ?? []).map((o) => [o.id, o]));
+  // Options and ad media are read once per step and shared by every call; people are read per batch of jobs
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const optionById = new Map<string, any>();
   // The audience SEES the ad: image or video key frames, read once per step and shared by every persona call
-  const mediaByCreative = await loadMediaFor((options ?? []).map((o) => o.creative_id as string).filter(Boolean)).catch(() => new Map<string, CreativeMedia>());
-  const personaById = new Map((personas ?? []).map((p) => [p.id, p]));
-  const stateById = new Map(((audience ?? []) as AudienceRow[]).map((a) => [a.persona_id, a]));
+  const mediaByCreative = new Map<string, CreativeMedia>();
+  const ensureOptions = async (ids: string[]) => {
+    const missing = [...new Set(ids)].filter((id) => !optionById.has(id));
+    if (!missing.length) return;
+    const { data } = await db.from("simulation_options").select("*").in("id", missing);
+    for (const o of data ?? []) optionById.set(o.id, o);
+    const creatives = (data ?? []).map((o) => o.creative_id as string).filter((c) => c && !mediaByCreative.has(c));
+    if (creatives.length) for (const [k, v] of await loadMediaFor(creatives).catch(() => new Map<string, CreativeMedia>())) mediaByCreative.set(k, v);
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type People = { personaById: Map<string, any>; stateById: Map<string, AudienceRow> };
+  const loadPeople = async (ids: string[]): Promise<People> => {
+    const [{ data: personas }, { data: audience }] = await Promise.all([
+      db.from("personas").select("*").in("id", ids),
+      db.from("sim_audience").select("persona_id, brand_state, state_detail").eq("simulation_id", simulationId).in("persona_id", ids),
+    ]);
+    return { personaById: new Map((personas ?? []).map((p) => [p.id, p])), stateById: new Map(((audience ?? []) as AudienceRow[]).map((a) => [a.persona_id, a])) };
+  };
+  await ensureOptions(jobs.map((j) => j.option_id));
+  const firstPeople = await loadPeople([...new Set(jobs.flatMap((j) => j.persona_ids as string[]))]);
   const campaign = (sim.campaign_type ?? "prospecting") as CampaignType;
 
-  const results = await Promise.all(
-    jobs.map(async (job) => {
+  const runJob = async (job: SimJob, { personaById, stateById }: People): Promise<{ ok: boolean; cost: number }> => {
       const option = optionById.get(job.option_id) as OptionForPrompt & { id: string };
       // Competitor's ad (tagged in the wizard): shown as that brand's ad; nobody has a relationship with it
       const compTags = (option.tags ?? {}) as Record<string, unknown>;
       const isCompetitor = compTags.competitor === true;
       // Competitor benchmark: shown as that brand (as well-known as the brand set it), without our brand's price note
+      // The ad shows a different brand from the account's (19 Dec 2026: Maggi and Cadbury ads run under a steel-bottle
+      // account were judged as "not bottles", "unknown brand"): people judge it as the brand on the ad, and know it as
+      // well as someone like them really would.
+      const adBrand = isCompetitor ? null : otherBrandOnAd(compTags.ad_card, brand?.name);
       const optCtx = isCompetitor
         ? { ...ctx, brand_name: String(compTags.competitor_brand || "another brand in the same category"), brand_familiarity: familiarityPrompt(compTags.competitor_familiarity), price_note: undefined }
-        : ctx;
+        : adBrand
+          ? { ...ctx, brand_name: `the brand shown in the ad (${adBrand})`, category: undefined, brand_familiarity: OWN_KNOWLEDGE, price_note: undefined }
+          : ctx;
       const batch = (job.persona_ids as string[]).map((id) => personaById.get(id)).filter(Boolean) as (PersonaForPrompt & { id: string })[];
       // Per persona: brand relationship, how many times they've seen this ad, and how likely Meta would show it to them.
       const situ = new Map(
@@ -696,9 +836,23 @@ export async function stepSimulation(simulationId: string) {
             engagedShopper: isEngagedShopper(p.profile ?? null),
           });
           const where = ctx.placement === ALL_PLACEMENTS ? `; sees it in ${placementFor(simulationId, p.id, (p.profile as Record<string, unknown>) ?? null)}` : "";
-          return [p.id, { state, exposure, weight, line: stateLine(state, a?.state_detail ?? null, exposure) + where }];
+          // Another brand's ad: the account's warm / past-buyer history ("looked at steel bottles") does not apply
+          const rel = adBrand ? stateLine("cold", null, exposure).replace("Has never interacted with this brand.", OWN_RELATIONSHIP) : stateLine(state, a?.state_detail ?? null, exposure);
+          return [p.id, { state, exposure, weight, line: rel + where, memory: false }];
         }),
       );
+      // Persona memory (Step 3): earlier views of this same ad, from other runs of this company and sector only
+      const memKey = MEMORY_ON ? memoryKeyFor(sim, brand?.workspace_id, option, { competitor: isCompetitor, otherBrand: Boolean(adBrand) }) : null;
+      if (memKey) {
+        const earlier = await loadMemory(memKey, batch.map((p) => p.id), simulationId).catch(() => new Map<string, string>());
+        for (const [id, opinion] of earlier) {
+          const v = situ.get(id);
+          if (v) {
+            v.line += `\n  earlier view of this ad (from a past run for this company): "${opinion}"`;
+            v.memory = true;
+          }
+        }
+      }
       try {
         // Hybrid engine: card-group people read the ad card (text); anchors, and any ad without a card, see the image
         const cardObj = (option.tags as Record<string, unknown> | null)?.ad_card;
@@ -745,9 +899,16 @@ export async function stepSimulation(simulationId: string) {
           brand_state: situ.get(p.id)!.state,
           exposure: situ.get(p.id)!.exposure,
           delivery_weight: situ.get(p.id)!.weight,
-          raw: { ...r, mode: card ? "card" : "image" },
+          raw: { ...r, mode: card ? "card" : "image", memory: situ.get(p.id)!.memory },
         }));
+        // Retry-safe: a retried job may have saved its reactions before failing (e.g. the function timed out
+        // before marking it done), so clear this job's earlier rows first and nobody is counted twice
+        if (job.attempts > 1) await db.from("sim_reactions").delete().eq("job_id", job.id);
         if (rows.length) await db.from("sim_reactions").insert(rows);
+        // Persona memory (Step 2): save each person's short view of this ad. Never fails the job.
+        if (memKey && rows.length) {
+          await saveMemory(memKey, rows.map((r) => ({ persona_id: r.persona_id, opinion: r.reason, reaction: { stopped: r.stopped, watched: r.watched, clicked: r.clicked, carted: r.carted, bought: r.bought, intent: r.intent_text }, simulation_id: simulationId, option_id: job.option_id }))).catch((e) => console.error("memory save failed:", e instanceof Error ? e.message : e));
+        }
         await db
           .from("sim_jobs")
           .update({ status: "done", input_tokens: res.inputTokens, output_tokens: res.outputTokens, cost_inr: res.costInr, error: null })
@@ -768,12 +929,45 @@ export async function stepSimulation(simulationId: string) {
           .eq("id", job.id);
         return { ok: false, cost: 0 };
       }
+  };
+
+  // Continuous step (17 Dec 2026): keep up to STEP_CONCURRENCY calls in flight; when one finishes, claim the next
+  // job straight away (until the budget runs out or the cost cap is near) instead of waiting for the slowest call
+  // of a fixed batch. budgetMs 0 = the old behaviour: just the first batch.
+  const queue = [...jobs];
+  let cost = 0;
+  let pendingCalls = 0;
+  let pendingCost = 0;
+  const capLeft = () => Number(sim.cost_cap_inr) - Number(sim.cost_inr) - cost;
+  const nextJob = async (): Promise<{ job: SimJob; people: People } | null> => {
+    const job = queue.shift();
+    if (job) return { job, people: firstPeople };
+    if (!budgetMs || Date.now() - started > budgetMs || capLeft() <= 0) return null;
+    const [more] = await claim(1);
+    if (!more) return null;
+    await ensureOptions([more.option_id]);
+    return { job: more, people: await loadPeople(more.persona_ids as string[]) };
+  };
+  // Progress is saved every few calls, so the run page moves during a long step
+  const flush = async () => {
+    if (!pendingCalls && !pendingCost) return;
+    const calls = pendingCalls, spent = pendingCost;
+    pendingCalls = 0;
+    pendingCost = 0;
+    await db.rpc("add_sim_progress", { sim: simulationId, calls, cost: spent });
+  };
+  await Promise.all(
+    Array.from({ length: Math.max(1, Math.min(STEP_CONCURRENCY, jobs.length)) }, async () => {
+      for (let next = await nextJob(); next; next = await nextJob()) {
+        const r = await runJob(next.job, next.people);
+        if (r.ok) pendingCalls++;
+        cost += r.cost;
+        pendingCost += r.cost;
+        if (pendingCalls >= 10) await flush();
+      }
     }),
   );
-
-  const doneCalls = results.filter((r) => r.ok).length;
-  const cost = results.reduce((s, r) => s + r.cost, 0);
-  await db.rpc("add_sim_progress", { sim: simulationId, calls: doneCalls, cost });
+  await flush();
 
   const { data: fresh } = await db.from("simulations").select("*").eq("id", simulationId).single();
   return progress(fresh);
@@ -902,10 +1096,11 @@ async function growAutoSample(sim: any): Promise<boolean> {
   const used = new Set((usedRows ?? []).map((r) => r.persona_id as string));
   const step = Math.min(b2b ? AUTO.stepB2b : AUTO.step, max - current);
   let fresh = (await matchedPersonas(target)).filter((p) => !used.has(p.id));
-  const canGenerate = GENERATION_ON && Number(sim.generated_count) < MAX_GENERATED_PER_RUN && Number(sim.cost_inr) < Number(sim.cost_cap_inr);
-  if (fresh.length < step && canGenerate) {
+  // Runs never build people (founder, 17 Dec 2026), Auto growth included
+  if (fresh.length < step && false) {
     const count = Math.min(step - fresh.length, GENERATE_BATCH * GENERATE_CALLS_PER_STEP, MAX_GENERATED_PER_RUN - Number(sim.generated_count));
     const { made, costInr } = await buildPersonas(target, count, sim.id);
+    matchCache = null; // new people: the next read must see them
     await db.from("simulations").update({ generated_count: Number(sim.generated_count) + made }).eq("id", sim.id);
     if (costInr) await db.rpc("add_sim_progress", { sim: sim.id, calls: 0, cost: costInr });
     fresh = (await matchedPersonas(target)).filter((p) => !used.has(p.id));
@@ -925,7 +1120,7 @@ async function growAutoSample(sim: any): Promise<boolean> {
   const { data: claimed } = await db.from("simulations").update({ agents_per_run: current + add.length }).eq("id", sim.id).eq("agents_per_run", current).select("id");
   if (!claimed?.length) return true;
   // Nature cards for the new card-group people (up to 96 now; anyone left reads with their full profile)
-  if (HYBRID_ON) {
+  if (HYBRID_ON && NATURE_BUILD_ON) {
     const noNature = fresh.filter((p) => add.includes(p.id) && !isAnchor(sim.id, p.id) && !hasNature(p.profile as Record<string, unknown> | null)).map((p) => p.id);
     if (noNature.length) {
       const { data: full } = await db.from("personas").select("*").in("id", noNature.slice(0, 96));

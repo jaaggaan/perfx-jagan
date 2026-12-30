@@ -7,7 +7,9 @@ import { nightlyTopUpTick } from "@/lib/personas/topup";
 import { syncPendingPersonas } from "@/lib/personas/sheet-sync";
 
 export const maxDuration = 60;
-const BUDGET_MS = 45_000; // stop starting new steps after this, so the function ends in time
+// Stop starting new work after this. Steps keep claiming jobs until then (continuous steps), and a call started just
+// before it can take ~25 s more, which still ends inside the 60 s limit (was 45 s with fixed batches; 17 Dec 2026).
+const BUDGET_MS = 30_000;
 
 function authorised(req: Request) {
   const secret = process.env.CRON_SECRET?.trim(); // trim: a pasted secret can carry a stray newline
@@ -34,7 +36,8 @@ export async function POST(req: Request) {
     const mine = runOrigin();
     const running = (active ?? []).filter((s) => ((s.context as { origin?: string } | null)?.origin ?? "prod") === mine).slice(0, 10);
     if (!running.length) break;
-    await Promise.all(running.map((s) => stepSimulation(s.id).catch(() => null)));
+    const budgetMs = Math.max(0, BUDGET_MS - (Date.now() - started));
+    await Promise.all(running.map((s) => stepSimulation(s.id, { budgetMs }).catch(() => null)));
     steps += running.length;
     await new Promise((r) => setTimeout(r, 1000)); // avoid a tight loop while notes are being written elsewhere
   }

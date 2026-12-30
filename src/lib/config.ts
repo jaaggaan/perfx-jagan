@@ -89,6 +89,20 @@ export const OPTIONS_MAX = 30;
  * within the Anthropic account's rate limit (429s are retried, but they slow the run down).
  */
 export const STEP_CONCURRENCY = Number(process.env.PERFX_STEP_CONCURRENCY ?? 20);
+/**
+ * Continuous steps (17 Dec 2026): a step keeps STEP_CONCURRENCY calls in flight and claims the next job as each one
+ * finishes, for up to this long, instead of waiting for the slowest of a fixed batch. Same calls, same cost, less
+ * idle time. 0 = the old behaviour (one fixed batch per step). Kept well under the 60 s function limit, because a
+ * call started just before the deadline still has to finish.
+ */
+export const STEP_BUDGET_MS = Number(process.env.PERFX_STEP_BUDGET_MS ?? 25_000);
+/**
+ * Nature cards written during runs (17 Dec 2026): off. Every build since 9 Dec saved nothing (1 card in 33k people:
+ * the structured reply came back without its `people` list for long real-estate profiles), yet each prepare step
+ * paid for 12 calls and retried up to 30 times, so runs waited 5–20 min and paid ~₹30–90 for nothing. Card-group
+ * people already fall back to their full profile. Turn on ("on") once the card builder is fixed (planned, cheaper model).
+ */
+export const NATURE_BUILD_ON = process.env.PERFX_NATURE_BUILD === "on";
 
 /**
  * Which deployment started a run ("prod" unless PERFX_RUN_ORIGIN is set, e.g. "local" in .env.local).

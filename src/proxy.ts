@@ -29,9 +29,10 @@ export async function proxy(request: NextRequest) {
   );
 
   // Refreshes the session cookie when needed. Real access checks happen in pages and RLS.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims checks the token locally where it can, instead of a round trip to Supabase Auth on every request
+  // (getUser added 50 ms to 1.5 s to each page and to every poll of a live run; 17 Dec 2026).
+  const { data: claims } = await supabase.auth.getClaims();
+  const user = claims?.claims?.sub ? { id: claims.claims.sub } : null;
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PAGES.has(path) || PUBLIC_PATHS.some((p) => path.startsWith(p));

@@ -65,7 +65,7 @@ ${batch.map((p) => personaLine(p)).join("\n")}`,
             },
             required: ["people"],
           },
-          maxTokens: 220 * batch.length + 200,
+          maxTokens: 500 * batch.length + 300, // a card runs about 300 tokens; a smaller cap cut replies off and saved nothing (17 Dec)
         });
         costInr += res.costInr;
         const byCode = new Map(batch.map((p) => [p.code, p]));

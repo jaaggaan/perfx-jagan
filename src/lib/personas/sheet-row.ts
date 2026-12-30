@@ -6,6 +6,13 @@ const EXTRA = ["persona_type", "origin", "pool_status", "segment_key", "role", "
 /** One header for the CSV export and the Google Sheet. */
 export const SHEET_HEADER = ["code", ...BASE_KEYS, "income_month_inr", "meta_interests", ...PERSONA_FIELDS.map((f) => f.key), "source", ...EXTRA];
 
+/**
+ * Egress (23 Dec 2026): the admin personas tab and the CSV need these columns only. `select("*")` also pulled
+ * skeleton, industry_profile, sector lists, sheet_synced_at and test flags, which neither view reads. generated_for
+ * stays whole: rebuilding it from parts is lossy (a few rows have an object with neither channel nor skeleton version).
+ */
+export const ADMIN_PERSONA_COLS = "id, code, name, age, gender, city, state, tier, languages, occupation, income, education, phone, media_habits, shopping, price_sensitivity, trusts, turn_offs, seasonal, summary, income_month_inr, meta_interests, profile, generated_for, persona_type, origin, pool_status, segment_key, enriched_at";
+
 const cell = (v: unknown) => (v === null || v === undefined ? "" : Array.isArray(v) ? v.join("; ") : String(v));
 
 /** One persona as a sheet row, same columns and order for hand-filled and generated people. */

@@ -13,12 +13,12 @@ type ImageType = (typeof IMAGE_TYPES)[number];
 /** Claude's per-image limit is 5 MB; stay under it. */
 const MAX_BYTES = 4_500_000;
 /** Most frames sent per video (keeps cost per persona call bounded). */
-const MAX_FRAMES = 6;
+const MAX_FRAMES = 8; // 17 Dec 2026: 7 frames are captured (0, 0.5, 1, 2, 3s, middle, last); 8 allows one more
 
 export type Frame = { path: string; sec: number };
 export type CreativeMedia = { blocks: Anthropic.ContentBlockParam[]; note: string | null; transcript: string | null };
 
-type CreativeRow = { id: string; kind: string; file_path: string | null; frames?: Frame[] | null; transcript?: string | null };
+type CreativeRow = { id: string; kind: string; file_path: string | null; frames?: Frame[] | null; transcript?: string | null; motion?: string | null };
 
 function mediaType(file: Blob, path: string): ImageType | null {
   const t = file.type as ImageType;
@@ -60,7 +60,7 @@ export async function loadCreativeMedia(c: CreativeRow): Promise<CreativeMedia> 
       if (blocks.length)
         return {
           blocks,
-          note: `This is a video. Key frames are attached above (${secs.map((s) => `${s}s`).join(", ")}); the first frames are what they see in the first 1.5–3 seconds while scrolling.`,
+          note: `This is a video. Key frames are attached above (${secs.map((s) => `${s}s`).join(", ")}); the first frames are what they see in the first 1.5–3 seconds while scrolling.${c.motion ? `\n${c.motion}` : ""}`,
           transcript,
         };
     }
@@ -80,7 +80,7 @@ const MEDIA_CACHE_MAX = 60;
 const mediaCache = new Map<string, { at: number; media: CreativeMedia }>();
 
 function mediaKey(c: CreativeRow) {
-  return [c.id, c.kind, c.file_path ?? "", JSON.stringify(c.frames ?? []), c.transcript ?? ""].join("|");
+  return [c.id, c.kind, c.file_path ?? "", JSON.stringify(c.frames ?? []), c.transcript ?? "", c.motion ?? ""].join("|");
 }
 
 /** Loads media for several creatives at once (one storage read per file, shared by every persona call in a step). */

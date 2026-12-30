@@ -97,17 +97,20 @@ export function UploadCreative({
       for (const [i, f] of files.entries()) {
         // Videos: pull key frames in the browser so the audience sees the first seconds, not just a description
         let frames: UploadedFrame[] = [];
+        let motion = "";
         const isVideo = f.kind === "video";
         if (isVideo) {
           setStatus(`Reading key frames (${i + 1}/${files.length})…`);
-          frames = await uploadFrames(brandId, f.file).catch(() => []);
+          const read = await uploadFrames(brandId, f.file).catch(() => ({ frames: [] as UploadedFrame[], motion: "" }));
+          frames = read.frames;
+          motion = read.motion;
         }
         setStatus(`Uploading and tagging (${i + 1}/${files.length})…`);
         const safe = f.file.name.replace(/[^\w.-]+/g, "_");
         const path = `${brandId}/${crypto.randomUUID()}-${safe}`;
         const { error: upErr } = await supabase.storage.from("creatives").upload(path, f.file, { contentType: f.file.type || undefined });
         if (upErr) throw upErr;
-        await createCreative({ name: f.name.trim(), kind: f.kind, file_path: path, frames, ...common });
+        await createCreative({ name: f.name.trim(), kind: f.kind, file_path: path, frames, motion, ...common });
       }
       setFiles([]);
       close();
