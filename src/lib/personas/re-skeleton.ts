@@ -14,29 +14,31 @@ import type { Target } from "@/lib/engine/audience";
 export const RE_SKELETON_VERSION = "re-skel-1.2";
 export const RE_POOL = "real_estate";
 
-const RE_CATEGORY_KEYWORDS = [
-  "real estate",
-  "realty",
-  "builder",
-  "developer",
-  "property",
-  "properties",
-  "apartment",
-  "flat",
-  "residential project",
-  "housing",
-  "villa",
-  "plot",
-  "bhk",
-  "rera",
-  "construction",
+/**
+ * Real-estate signals, as whole words or phrases (30 Dec 2026). The text also holds the ad's visual description,
+ * so loose substrings misfired: "flat graphic design" sent a food-agency ad to the property pool, and "villa",
+ * "plot", "builder" also match "villain", "plotted", "brand builder". Only property-selling phrases count now.
+ */
+const RE_SIGNALS: RegExp[] = [
+  /\breal[- ]estate\b/,
+  /\brealty\b/,
+  /\brera\b/,
+  /\b\d(\.\d)?\s?bhk\b|\bbhk\b/,
+  /\bresidential (project|plots?|township|apartments?)\b/,
+  /\b(apartments?|flats?|villas?|plots?|homes?|row ?houses?|penthouses?) (for sale|on sale|available|starting|from ₹|at ₹|in sector)\b/,
+  /\b(luxury|premium|affordable|gated|ready[- ]to[- ]move|under[- ]construction|new[- ]launch) (apartments?|flats?|villas?|homes?|plots?|residences?|projects?|community)\b/,
+  /\b(property|properties) (developer|dealer|consultant|for sale|listing|investment)s?\b/,
+  /\b(real[- ]estate|property|home|housing) (developer|builder)s?\b|\bbuilders? (and|&) developers?\b|\bbuilder floors?\b/,
+  /\bhousing (project|society|scheme|finance)\b/,
+  /\bsite visit\b|\bpossession (date|by|in)\b|\bcarpet area\b|\bsq\.? ?ft\b/,
 ];
 
-/** Best-guess: is this brand's free-text category real estate (a builder/developer selling property)? */
+/** Best-guess: is this brand's category, or the ad itself, selling property? Whole phrases only (see RE_SIGNALS). */
 export function realEstateFromCategory(category: string | null | undefined): typeof RE_POOL | null {
   const text = String(category ?? "").toLowerCase().trim();
   if (!text) return null;
-  return RE_CATEGORY_KEYWORDS.some((kw) => text.includes(kw)) ? RE_POOL : null;
+  if (/^(real estate|realty|property|properties|builder|developer|construction|housing)$/.test(text)) return RE_POOL; // a bare category label
+  return RE_SIGNALS.some((re) => re.test(text)) ? RE_POOL : null;
 }
 
 export const RE_SOURCES = [

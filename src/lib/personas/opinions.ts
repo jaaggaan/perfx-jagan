@@ -4,6 +4,7 @@ import { MODELS } from "@/lib/config";
 import { callClaudeStructured } from "@/lib/engine/claude";
 import { personaLine, type PersonaForPrompt } from "@/lib/engine/prompts";
 import { scrub } from "./nemotron";
+import { fetchOpinionInputs, opinionInputLine } from "./opinion-input";
 
 /**
  * Opinion bank (pilot, 15 Dec 2026): ~20 first-person opinions per person, written once from their full profile
@@ -89,6 +90,8 @@ export async function buildReOpinionBanks(people: (PersonaForPrompt & { id: stri
   await Promise.all(
     batches.map(async (batch) => {
       try {
+        // Slim input (opinion-input.ts, view persona_opinion_input): 32 fields instead of the whole profile
+        const slim = new Map((await fetchOpinionInputs(db, batch.map((p) => p.id))).map((r) => [r.id, r]));
         const res = await callClaudeStructured<{ people: ({ code: string } & Record<string, string[]>)[] }>({
           model: MODELS.nature,
           system: SYSTEM,
@@ -97,7 +100,7 @@ Categories (2 opinions each):
 ${CATS.map((c) => `- ${c}: ${RE_OPINION_CATEGORIES[c]}`).join("\n")}
 
 THE PEOPLE
-${batch.map((p) => personaLine(p)).join("\n")}`,
+${batch.map((p) => (slim.get(p.id) ? opinionInputLine(slim.get(p.id)!) : personaLine(p))).join("\n")}`,
           schema: {
             type: "object",
             properties: {

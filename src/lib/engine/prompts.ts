@@ -1,3 +1,4 @@
+import { sectorOpinionLines } from "@/lib/personas/sector-opinions";
 import { TAG_FIELDS } from "@/lib/tags";
 import { SECTORS, sectorProfileKey, type SectorKey } from "@/lib/personas/sectors";
 
@@ -160,9 +161,12 @@ const OPINION_TRIGGERS: [RegExp, string[]][] = [
   [/location|km|metro|connect|near|city/i, ["location"]],
   [/bhk|sq ?ft|villa|plot|kitchen|vastu|amenit|home/i, ["home"]],
 ];
-function opinionLines(p: PersonaForPrompt, adText: string): string[] {
+function opinionLines(p: PersonaForPrompt, adText: string, sector?: SectorKey): string[] {
   const bank = p.profile?.opinions as Record<string, string[]> | undefined;
   if (!bank || typeof bank !== "object") return [];
+  // Non-property sector banks (sector-opinions.ts): only shown when the run is in that sector
+  const sectorLines = sectorOpinionLines(bank as Record<string, unknown>, adText, sector);
+  if (sectorLines) return sectorLines;
   const want = new Set<string>();
   for (const [re, cats] of OPINION_TRIGGERS) if (re.test(adText)) cats.forEach((c) => want.add(c));
   ["price", "proof"].forEach((c) => want.add(c)); // always some view on price and proof
@@ -175,7 +179,7 @@ function opinionLines(p: PersonaForPrompt, adText: string): string[] {
  */
 export function personaCard(p: PersonaForPrompt, sector?: SectorKey, adText = "") {
   const n = natureOf(p);
-  const opinions = opinionLines(p, adText);
+  const opinions = opinionLines(p, adText, sector);
   if (!n && !opinions.length) return personaLine(p, sector);
   const lines = n
     ? [`${p.code}: ${n.who}`, `stops for: ${n.stops_for}; scrolls past: ${n.scrolls_past}; price: ${n.price}`, `trusts: ${n.trusts}; turn-offs: ${n.turn_offs}; reads: ${n.language}; shops: ${n.shops}`]
@@ -224,7 +228,7 @@ export function personaLine(p: PersonaForPrompt, sector?: SectorKey, adText = ""
     const ans = Object.entries(ip).filter(([k, v]) => k.startsWith("re_") && v);
     if (ans.length) lines.push(`property views: ${ans.map(([k, v]) => `${k.slice(3).replace(/_/g, " ")}: ${String(v)}`).join("; ")}`);
   }
-  const opinions = opinionLines(p, adText);
+  const opinions = opinionLines(p, adText, sector);
   if (opinions.length) lines.push(`their views on ads like this — ${opinions.join(" | ")}`);
   return lines.join("\n  ");
 }

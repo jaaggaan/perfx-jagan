@@ -297,16 +297,19 @@ function poolRows(industry: string | null, customerType: string): Promise<Audien
 /**
  * Egress (23 Dec 2026): matching and picking need only these columns. The full profile (~5 KB a row) is read later,
  * by id, for the people a run actually uses. Only the two profile keys the picker checks are sent: `nature` (carded
- * people) and `opinions`. b2b targets match on profile fields, so they keep the full read.
+ * people) and which opinion card they have (version and sector only). b2b targets match on profile fields, so they keep the full read.
  * Measured on 1,000 b2c rows: 5.2 MB full vs 0.9 MB lean.
  */
-const POOL_LEAN_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, relevant_sectors, persona_type, pool_status, industry_pool, nature:profile->nature, opinions:profile->opinions";
+const POOL_LEAN_COLS = "id, code, age, gender, city, state, tier, languages, income, income_month_inr, meta_interests, relevant_sectors, persona_type, pool_status, industry_pool, nature:profile->nature, op_v:profile->opinions->>v, op_sector:profile->opinions->>sector";
 
-type LeanRow = Omit<AudiencePersona, "profile"> & { nature?: unknown; opinions?: unknown; profile?: unknown };
+type LeanRow = Omit<AudiencePersona, "profile"> & { nature?: unknown; op_v?: string | null; op_sector?: string | null; profile?: unknown };
 
 /** Rebuilds the profile stub the picker reads from a lean row. Sector scoring falls back to full rows (see readPool). */
 function fromLean(r: LeanRow): AudiencePersona {
-  const { nature, opinions, ...rest } = r;
+  // Only which card a person has (version, sector): the full opinion text (~3 KB) is read later for the people picked.
+  // 30 Dec 2026: with 17k sector cards, reading every card here timed out the pool read.
+  const { nature, op_v, op_sector, ...rest } = r;
+  const opinions = op_v ? { v: op_v, ...(op_sector ? { sector: op_sector } : {}) } : null;
   return { ...rest, profile: { ...(nature ? { nature } : {}), ...(opinions ? { opinions } : {}) } } as AudiencePersona;
 }
 
@@ -504,7 +507,14 @@ async function prepareClaimed(sim: any, allowGenerate: boolean) {
   let carded: typeof matched = [];
   if (sector && target.industry !== RE_POOL) {
     carded = matched.filter((p) => hasNature(p.profile as Record<string, unknown> | null) && isSectorRelevant(p, sector));
-    if (carded.length >= need) pool = carded;
+    // Sector opinion cards (30 Dec 2026): people whose card is for THIS sector come first, so the run has their views
+    // on ads like this. Enough of them: only them. Fewer: they go in first (as "carded" below), the rest is filled.
+    const ownCards = carded.filter((p) => ((p.profile as Record<string, unknown> | null)?.opinions as { sector?: string } | undefined)?.sector === sector);
+    if (ownCards.length >= need) pool = carded = ownCards;
+    else if (carded.length >= need) {
+      pool = carded; // everyone carded and relevant...
+      if (ownCards.length) carded = ownCards; // ...with this sector's opinion holders picked first (branch below)
+    }
   }
 
   // Pick people in the proportions the real data expects for this target (no group over-represented)
@@ -1436,6 +1446,8 @@ What watchers said about buying:
 ${quotes((r) => r.watched, "intent_text", 8)}
 Main doubts:
 ${doubts}`;
+            // 600 was too tight for verdict + up to 3 won_because + 3 lost_because + fix: it was cutting the
+            // reply off mid-JSON on most ads, which made every diagnosis fail silently (28 Dec 2026)
             const res = await callClaude({ model: MODELS.diagnosis, system: DIAGNOSIS_SYSTEM, content, maxTokens: 1500 });
             cost += res.costInr;
             const d = extractJson<Diagnosis>(res.text);
@@ -1446,7 +1458,8 @@ ${doubts}`;
                 diagnosis_status: "done",
               })
               .eq("id", row.id);
-          } catch {
+          } catch (e) {
+            console.error("diagnoseStep failed for", row.id, e);
             await db.from("sim_results").update({ diagnosis_status: "failed" }).eq("id", row.id);
           }
         }),
