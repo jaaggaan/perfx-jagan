@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { stepSimulation } from "@/lib/engine/run";
 
-export const maxDuration = 60;
+// Preparing a run (pool read + pick) can pass 60 s on Vercel; 300 s is the Hobby max with Fluid compute (30 Dec 2026)
+export const maxDuration = 300;
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
